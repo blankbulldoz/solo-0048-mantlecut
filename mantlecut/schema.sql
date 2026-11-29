@@ -48,11 +48,24 @@ CREATE TABLE IF NOT EXISTS seats (
     UNIQUE (release, rank),
     FOREIGN KEY (slug, node) REFERENCES subscribers(slug, node)
 );
+CREATE TABLE IF NOT EXISTS overrides (
+    id INTEGER PRIMARY KEY,
+    slug TEXT NOT NULL,
+    node TEXT NOT NULL,
+    patch TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    created_ms INTEGER NOT NULL,
+    expires_ms INTEGER NOT NULL,
+    revoked_ms INTEGER,
+    FOREIGN KEY (slug, node) REFERENCES subscribers(slug, node)
+);
+CREATE INDEX IF NOT EXISTS overrides_by_node ON overrides(slug, node, id DESC);
 CREATE TABLE IF NOT EXISTS offers (
     seq INTEGER PRIMARY KEY AUTOINCREMENT,
     slug TEXT NOT NULL,
     node TEXT NOT NULL,
     release INTEGER NOT NULL REFERENCES releases(id),
+    override INTEGER REFERENCES overrides(id),
     sha256 TEXT NOT NULL,
     payload BLOB NOT NULL,
     issued_ms INTEGER NOT NULL,

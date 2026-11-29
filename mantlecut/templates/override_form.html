@@ -1,0 +1,10 @@
+<details id="new-override">
+  <summary>新建限时覆盖</summary>
+  <form method="post" action="$path" class="stack">
+    <input type="hidden" name="_token" value="$token">
+    <label>补丁 JSON<textarea name="patch" rows="3" spellcheck="false">{"inflight":8,"burst":4}</textarea></label>
+    <label>覆盖时长（毫秒）<input name="ttl_ms" type="number" min="1000" max="86400000" step="1000" value="600000" required></label>
+    <label>原因<input name="reason" maxlength="120" required></label>
+    <button class="primary">创建限时覆盖</button>
+  </form>
+</details>

@@ -35,4 +35,14 @@
 
 `GET /api/channels/carbon-ridge/releases/2` 查看试发席位以及当前门槛。控制面发往同一路径的 `widen`、`settle` 或 `withdraw` 子路径，使用空对象 `{}`。创建新的发布向发布集合 POST `{"revision":1,"fraction":40}`，需先结束当前在途发布。
 
+## 单端覆盖
+
+`POST /api/channels/carbon-ridge/subscribers/agate-west/overrides` 为单台代理创建限时覆盖，其余端不受影响。补丁叠加在该端当前有效配置之上，创建时按当前目标预检。同端同时只允许一个生效覆盖。
+
+```json
+{"patch": {"inflight": 8, "burst": 4}, "ttl_ms": 600000, "reason": "现场队列积压，临时压低在途与批量"}
+```
+
+覆盖期内该端的领取响应带 `override` 字段，`expires_ms` 不超过覆盖到期点；对覆盖件的回执只证明临时配置的应用，不计入发布门槛。`POST .../overrides/<id>/revoke` 提前撤回（主体 `{}`），`GET .../overrides` 查看该端覆盖历史。覆盖到期或撤回后，该端下次领取回到当时适用的主线目标。
+
 `GET /api/channels/carbon-ridge/events` 查看新到旧的事件号。下一页带 `?before=<next_before>`。

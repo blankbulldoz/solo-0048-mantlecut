@@ -5,7 +5,25 @@ from pathlib import Path
 
 from .errors import Rejected
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+
+MIGRATIONS = {
+    1: """
+CREATE TABLE IF NOT EXISTS overrides (
+    id INTEGER PRIMARY KEY,
+    slug TEXT NOT NULL,
+    node TEXT NOT NULL,
+    patch TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    created_ms INTEGER NOT NULL,
+    expires_ms INTEGER NOT NULL,
+    revoked_ms INTEGER,
+    FOREIGN KEY (slug, node) REFERENCES subscribers(slug, node)
+);
+CREATE INDEX IF NOT EXISTS overrides_by_node ON overrides(slug, node, id DESC);
+ALTER TABLE offers ADD COLUMN override INTEGER REFERENCES overrides(id);
+""",
+}
 
 
 class Storage:
@@ -18,8 +36,11 @@ class Storage:
             if current == 0:
                 script = Path(__file__).with_name("schema.sql").read_text(encoding="utf-8")
                 db.executescript(f"BEGIN IMMEDIATE;\n{script}\nPRAGMA user_version = {SCHEMA_VERSION};\nCOMMIT;")
-            elif current != SCHEMA_VERSION:
+            elif current > SCHEMA_VERSION:
                 raise RuntimeError(f"状态库版本 {current} 不受当前服务支持")
+            else:
+                for version in range(current, SCHEMA_VERSION):
+                    db.executescript(f"BEGIN IMMEDIATE;\n{MIGRATIONS[version]}\nPRAGMA user_version = {version + 1};\nCOMMIT;")
             db.execute("PRAGMA journal_mode = WAL")
 
     @contextmanager

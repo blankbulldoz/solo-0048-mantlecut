@@ -34,5 +34,8 @@ def accept(db, now, subscriber, seq, fingerprint, result, reason):
         raise conflict("superseded_offer", "领取件的发布目标已改变")
     db.execute("INSERT INTO receipts(seq, sha256, result, reason, received_ms) VALUES (?, ?, ?, ?, ?)", (seq, fingerprint, result, reason, now))
     db.execute("UPDATE offers SET state = ? WHERE seq = ?", (result, seq))
-    events.record(db, slug, now, "receipt_recorded", node=node, seq=seq, release=offer["release"], result=result)
+    detail = dict(node=node, seq=seq, release=offer["release"], result=result)
+    if offer["override"] is not None:
+        detail["override"] = offer["override"]
+    events.record(db, slug, now, "receipt_recorded", **detail)
     return {"seq": seq, "sha256": fingerprint, "result": result, "reason": reason, "received_ms": now, "replayed": False}

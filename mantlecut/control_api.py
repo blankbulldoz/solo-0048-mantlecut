@@ -1,4 +1,4 @@
-from . import channels, inspection, revisions, rollout, subscribers
+from . import channels, inspection, overrides, revisions, rollout, subscribers
 from .errors import missing, Rejected
 
 MAX_NUMBER = 2**63 - 1
@@ -18,6 +18,8 @@ def read(db, now, path, query):
             return inspection.overview(db, slug)
         case ["channels", slug, "subscribers", node]:
             return inspection.subscriber_state(db, now, slug, node)
+        case ["channels", slug, "subscribers", node, "overrides"]:
+            return {"overrides": overrides.list_for_node(db, now, slug, node)}
         case ["channels", slug, "revisions", value]:
             return revisions.get(db, slug, number(value))
         case ["channels", slug, "revisions", value, "preview"]:
@@ -41,6 +43,10 @@ def change(db, now, path, data):
             return subscribers.register(db, now, slug, value("node"), value("tags"), value("wire"))
         case ["channels", slug, "subscribers", node, "pause"]:
             return subscribers.change_pause(db, now, slug, node, value("paused"))
+        case ["channels", slug, "subscribers", node, "overrides"]:
+            return overrides.create(db, now, slug, node, value("patch"), value("ttl_ms"), value("reason"))
+        case ["channels", slug, "subscribers", node, "overrides", override, "revoke"]:
+            return overrides.revoke(db, now, slug, node, number(override))
         case ["channels", slug, "revisions"]:
             return revisions.create(db, now, slug, value("title"), value("base"), value("layers"), value("source_id"))
         case ["channels", slug, "revisions", revision, "edit"]:

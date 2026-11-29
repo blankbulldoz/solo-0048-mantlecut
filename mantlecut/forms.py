@@ -24,6 +24,10 @@ def to_control(path, form):
             if value("paused") not in {"true", "false"}:
                 raise Rejected("invalid_pause", "订阅端操作无效")
             return path, {"paused": value("paused") == "true"}
+        case ["channels", _, "subscribers", _, "overrides"]:
+            return path, {"patch": parse(value("patch", "{}")), "ttl_ms": number(value("ttl_ms", "")), "reason": value("reason")}
+        case ["channels", _, "subscribers", _, "overrides", _, "revoke"]:
+            return path, {}
         case ["channels", _, "revisions"]:
             if "source_id" in form:
                 return path, {"title": value("title"), "source_id": number(value("source_id", ""))}

@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, timezone
 
 from . import channels, control_api, forms, inspection, revisions, rollout
@@ -123,18 +124,34 @@ def _node(db, now, slug, node, token):
     status = inspection.subscriber_state(db, now, slug, node)
     subscriber = status["subscriber"]
     target = status["target"]
-    entries = table(("领取件", "发布／版本", "状态", "摘要", "签收时间", "原因"), (
-        (f"#{offer['seq']}", f"#{offer['release']} / #{offer['revision']}", badge(offer["state"]),
+    entries = table(("领取件", "发布／版本", "覆盖", "状态", "摘要", "签收时间", "原因"), (
+        (f"#{offer['seq']}", f"#{offer['release']} / #{offer['revision']}",
+         f"#{offer['override']}" if offer["override"] is not None else "—", badge(offer["state"]),
          f'<code title="{text(offer["sha256"])}">{text(offer["sha256"][:12])}</code>', text(_at(offer["received_ms"])),
          text(offer["reason"] or "—")) for offer in status["offers"]
     ))
     paused = subscriber["paused"]
-    action = forms.button(f"/lines/{slug}/subscribers/{node}/pause", "恢复取件" if paused else "暂停取件", token,
+    path = f"/lines/{slug}/subscribers/{node}"
+    action = forms.button(f"{path}/pause", "恢复取件" if paused else "暂停取件", token,
                           paused="false" if paused else "true")
+    active = status["override"]
+    if active:
+        current = render("override_current", expires=text(_at(active["expires_ms"])), reason=text(active["reason"]),
+                         patch=pretty(active["patch"]),
+                         action=forms.button(f"{path}/overrides/{active['id']}/revoke", "撤回覆盖", token, "danger"))
+    else:
+        current = '<p class="muted">当前没有生效中的单端覆盖。</p>'
+    history = table(("覆盖", "补丁", "原因", "创建", "到期", "状态"), (
+        (f"#{item['id']}", f"<code>{text(json.dumps(item['patch'], ensure_ascii=False, sort_keys=True))}</code>",
+         text(item["reason"]), text(_at(item["created_ms"])), text(_at(item["expires_ms"])),
+         badge("in_force" if item["active"] else ("revoked" if item["revoked_ms"] is not None else "ended")))
+        for item in status["overrides"]
+    ), "尚无单端覆盖")
+    override_section = current + render("override_form", path=text(f"{path}/overrides"), token=text(token)) + history
     return page(node, render("subscriber", node=text(node), state=badge("paused" if paused else "enabled"),
                 wire=subscriber["wire"], tags=pretty(subscriber["tags"]),
                 target=link(f"/lines/{slug}/releases/{target['id']}", f"发布 #{target['id']}") if target else "暂无适用发布",
-                offers=entries, action=action), slug)
+                offers=entries, action=action, overrides=override_section), slug)
 
 
 def _events(db, slug, query):
@@ -173,6 +190,8 @@ def form_result(path, result):
             back = f"/lines/{slug}/subscribers/{result['node']}"
             return back, page("领取密钥", render("key", key=text(result["key"]), back=text(back)), slug)
         case ["channels", slug, "subscribers", node, "pause"]:
+            return f"/lines/{slug}/subscribers/{node}", None
+        case ["channels", slug, "subscribers", node, "overrides", *_]:
             return f"/lines/{slug}/subscribers/{node}", None
         case ["channels", slug, ("revisions" | "releases") as section, *_]:
             return f"/lines/{slug}/{section}/{result['id']}", None

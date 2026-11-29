@@ -242,6 +242,84 @@ def expire_and_reject(demo):
     require(demo.advance(2, "widen", 409)["error"] == "receipts_pending", "拒绝不计入放量门槛")
 
 
+def events_all(demo):
+    records, before = [], None
+    while True:
+        page = demo.request(LINE + "/events" + (f"?before={before}" if before else ""))
+        records.extend(page["events"])
+        before = page["next_before"]
+        if before is None:
+            return records
+
+
+def override_window(demo):
+    spare = [seat["node"] for seat in demo.status(2)["seats"] if not seat["trial"]]
+    node, other = spare[0], spare[1]
+    require(demo.pull(node)["reason"] == "current", "覆盖前该端已应用稳态")
+    path = f"{LINE}/subscribers/{node}/overrides"
+    bad = demo.request(path, {"patch": {"burst": 128}, "ttl_ms": 60000, "reason": "超过在途"}, status=409)
+    require(bad["error"] == "override_incompatible", "批量超过在途的覆盖应被拒绝")
+    created = demo.request(path, {"patch": {"inflight": 8, "burst": 4}, "ttl_ms": 600000, "reason": "现场队列积压，临时压低在途与批量"})
+    require(created["active"] and created["expires_ms"] - created["created_ms"] == 600000, "覆盖应带明确时限")
+    clash = demo.request(path, {"patch": {"inflight": 6}, "ttl_ms": 60000, "reason": "重复"}, status=409)
+    require(clash["error"] == "override_in_progress", "同端同时只允许一个生效覆盖")
+
+    blocker = demo.status(2)["blockers"][0]
+    peer = demo.pull(blocker)
+    require(peer["release"] == 2 and "override" not in peer and payload(peer)["inflight"] == 64, "其他机器照常领取规整版本")
+
+    item = demo.pull(node)
+    require(item["release"] == 1 and item["override"] == created["id"], "覆盖件仍归属当时的主线目标")
+    values = payload(item)
+    require(values["inflight"] == 8 and values["burst"] == 4, "覆盖补丁应作用于下发配置")
+    require(item["expires_ms"] <= created["expires_ms"], "覆盖件不得超过覆盖时限")
+    demo.receipt(node, item)
+
+    for seat in demo.status(2)["seats"]:
+        if seat["trial"] and not seat["applied_seq"]:
+            demo.receipt(seat["node"], demo.pull(seat["node"]))
+    demo.advance(2, "widen")
+    moved = demo.pull(node)
+    require(moved["release"] == 2 and moved["override"] == created["id"], "主线推进后覆盖件跟随新目标")
+    moved_values = payload(moved)
+    require(moved_values["inflight"] == 8 and moved_values["burst"] == 4, "推进后覆盖补丁仍然生效")
+    demo.receipt(node, moved)
+
+    for seat in demo.status(2)["seats"]:
+        if seat["node"] != node and not seat["applied_seq"]:
+            demo.receipt(seat["node"], demo.pull(seat["node"]))
+    require(demo.status(2)["blockers"] == [node], "覆盖期的成功回执不得记为主线版本的应用")
+    require(demo.advance(2, "settle", 409)["error"] == "receipts_pending", "临时配置回执不得放行切稳")
+
+    demo.demo_time.now = created["expires_ms"]
+    restored = demo.pull(node)
+    require(restored["release"] == 2 and "override" not in restored, "覆盖到期后应领当时适用的主线目标")
+    require(payload(restored)["inflight"] == 64, "到期后恢复规整配置")
+    demo.receipt(node, restored)
+    require(demo.advance(2, "settle")["stage"] == "stable", "常规确认后切稳")
+    seat = next(s for s in demo.status(2)["seats"] if s["node"] == node)
+    require(seat["applied_seq"] == restored["seq"], "席位证据应来自规整领取件而非覆盖件")
+
+    records = events_all(demo)
+    created_event = next(e for e in records if e["kind"] == "override_created")
+    require(created_event["detail"]["node"] == node and created_event["detail"]["reason"].startswith("现场队列积压"), "覆盖创建应留痕")
+    issued = {e["detail"]["release"] for e in records if e["kind"] == "offer_issued" and e["detail"].get("override") == created["id"]}
+    require(issued == {1, 2}, "覆盖件领取应带覆盖身份")
+    noted = {e["detail"]["seq"] for e in records if e["kind"] == "receipt_recorded" and e["detail"].get("override") == created["id"]}
+    require(noted == {item["seq"], moved["seq"]}, "覆盖回执应带覆盖身份")
+
+    second = demo.request(f"{LINE}/subscribers/{other}/overrides", {"patch": {"inflight": 6, "burst": 3}, "ttl_ms": 300000, "reason": "队列告警"})
+    temp = demo.pull(other)
+    require(temp["override"] == second["id"] and payload(temp)["inflight"] == 6, "另一端的覆盖应独立生效")
+    demo.request(f"{LINE}/subscribers/{other}/overrides/{second['id']}/revoke", {})
+    require(demo.receipt(other, temp, status=409)["error"] == "superseded_offer", "撤回后覆盖件不可确认")
+    plain = demo.pull(other)
+    require("override" not in plain and payload(plain)["inflight"] == 64, "撤回后恢复规整目标")
+    demo.receipt(other, plain)
+    listing = demo.request(f"{LINE}/subscribers/{other}/overrides")["overrides"]
+    require(listing[0]["revoked_ms"] is not None and not listing[0]["active"], "覆盖列表应反映撤回")
+
+
 def concurrent_receipt(demo):
     node = demo.status()["blockers"][0]
     with ThreadPoolExecutor(max_workers=2) as pool:
@@ -289,7 +367,8 @@ SCENARIOS = {
     "agent-enroll": agent_enroll, "draft-edit": draft_edit, "layered-preview": layered_preview, "seal-check": seal_check,
     "trial-roster": trial_roster, "wire-pull": wire_pull, "pause-resume": pause_resume, "signed-receipt": signed_receipt,
     "widen-settle": widen_and_settle, "withdraw": withdraw, "expire-reject": expire_and_reject,
-    "concurrent-receipt": concurrent_receipt, "audit-cursor": audit_cursor, "html-console": html_console, "reopen": reopen,
+    "override-window": override_window, "concurrent-receipt": concurrent_receipt,
+    "audit-cursor": audit_cursor, "html-console": html_console, "reopen": reopen,
 }
 
 

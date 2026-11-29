@@ -15,9 +15,9 @@ def status(db, release):
     rows = db.execute(
         """SELECT s.node, s.rank, s.trial, u.paused,
              (SELECT state FROM offers o WHERE o.slug = s.slug AND o.node = s.node
-              AND o.release = s.release ORDER BY seq DESC LIMIT 1) AS latest,
+              AND o.release = s.release AND o.override IS NULL ORDER BY seq DESC LIMIT 1) AS latest,
              (SELECT seq FROM offers o WHERE o.slug = s.slug AND o.node = s.node
-              AND o.release = s.release AND state = 'applied' ORDER BY seq DESC LIMIT 1) AS applied_seq
+              AND o.release = s.release AND o.override IS NULL AND state = 'applied' ORDER BY seq DESC LIMIT 1) AS applied_seq
            FROM seats s JOIN subscribers u ON u.slug = s.slug AND u.node = s.node
            WHERE s.release = ? ORDER BY s.rank""", (release,),
     )
