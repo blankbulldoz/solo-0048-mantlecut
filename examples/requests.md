@@ -36,3 +36,13 @@
 `GET /api/channels/carbon-ridge/releases/2` 查看试发席位以及当前门槛。控制面发往同一路径的 `widen`、`settle` 或 `withdraw` 子路径，使用空对象 `{}`。创建新的发布向发布集合 POST `{"revision":1,"fraction":40}`，需先结束当前在途发布。
 
 `GET /api/channels/carbon-ridge/events` 查看新到旧的事件号。下一页带 `?before=<next_before>`。
+
+## 只读联合审阅
+
+联合审阅台独立于被审实例运行（`python3 -m mantlecut.federation --registry federation.json`），只发 GET 请求，注册簿中的基地址必须是本机回环地址。每个实例条目独立列出，同名站点标签不跨实例归并。
+
+`GET http://127.0.0.1:8810/api/instances` 逐实例返回配置线概览、版本清单和订阅端，每条带 `evidence.state`：`fresh` 为在线新鲜证据，`stale` 为实例离线时读取的本地旧快照（含 `detail` 和 `fetched_ms`），`unverified` 为没有证据。
+
+`GET http://127.0.0.1:8810/api/revisions/2` 选中版本号，逐实例给出该版本的 base、layers 和封存摘要。实例在线但无此版本时返回 HTTP 404 并标记 `unverified`；实例离线且本地有快照时标记 `stale`。
+
+`GET http://127.0.0.1:8810/api/revisions/2/trace?node=agate-west` 沿原环境查证样本端配置：返回该实例登记的标签与协议（`subscriber`），以及原环境 preview 接口算出的命中叠层顺序、`effective` 有效值和协议序列化制品（`preview`），各自带独立的三态证据。联合台不重算合成结果。对应的浏览器页面为 `/`、`/revisions/2` 和 `/revisions/2/trace?node=agate-west`。联合台对 POST 返回 405。

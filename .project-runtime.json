@@ -69,6 +69,10 @@
     {
       "workflow_id": "reopen",
       "command": "python3 -m examples.walkthrough reopen"
+    },
+    {
+      "workflow_id": "federation-review",
+      "command": "python3 -m examples.federation_demo"
     }
   ]
 }

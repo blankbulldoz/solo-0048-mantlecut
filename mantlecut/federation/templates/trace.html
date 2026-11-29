@@ -1,0 +1,13 @@
+<header class="heading">
+  <div>
+    <p class="eyebrow">沿原环境查证 · 版本 <code>#$revision_id</code> · 样本端 <code>$node</code></p>
+    <h1>样本端配置溯源</h1>
+  </div>
+  <a class="button" href="/revisions/$revision_id">返回版本证据</a>
+</header>
+<form class="panel inline" method="get" action="/revisions/$revision_id/trace">
+  <label class="grow">样本端 node<input name="node" value="$node" required maxlength="48"></label>
+  <button class="primary">在原环境重算</button>
+</form>
+<p class="muted narrow">合成结果直接取自各实例自己的 preview 接口（命中叠层顺序、有效值、协议制品），联合台不重算。生成于 $generated。</p>
+<div class="stack">$cards</div>

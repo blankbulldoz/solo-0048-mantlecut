@@ -26,4 +26,27 @@ python3 -m examples.walkthrough
 
 代理调用 `/agents/<slug>/<node>/pull` 和 `/agents/<slug>/<node>/receipts`，请求携带 `Authorization: Bearer <领取密钥>`。领取响应包含 `seq`、`revision`、`release`、`expires_ms`、`sha256` 及 Base64 制品 `body_b64`。代理核验 Base64 解码后 UTF-8 字节的摘要，应用后以 `seq`、`sha256` 和 `applied` 提交回执，也可提交 `rejected` 和原因。`idle` 表示当前无待应用领取件。
 
+## 只读联合审阅
+
+测试与预发布实例可以使用相似的配置线名，但同名站点标签在两个实例并不代表同一组代理。联合审阅台是一个独立的只读入口，只向各实例的回环 GET 接口取证，不持有任何写入凭据，也不跨实例归并同名标签或版本。
+
+先准备注册簿（仅允许 `127.0.0.1`、`localhost`、`::1` 等本机回环地址），再启动联合台：
+
+```json
+{"instances": [
+  {"name": "testing",    "base_url": "http://127.0.0.1:8794", "slug": "carbon-ridge"},
+  {"name": "prerelease", "base_url": "http://127.0.0.1:8795", "slug": "carbon-ridge"}
+]}
+```
+
+```sh
+python3 -m mantlecut.federation --registry federation.json --port 8810
+```
+
+- `GET /api/instances`：逐实例给出配置线、版本清单和订阅端，并附证据状态。
+- `GET /api/revisions/<id>`：选中一个具体版本，逐实例展示该版本内容和封存摘要。
+- `GET /api/revisions/<id>/trace?node=<端>`：沿原环境的 preview 接口查证该版本如何给样本端拼出有效配置（命中叠层顺序、有效值、协议制品都由原环境算出，联合台不重算），并提供原环境页面链接。
+
+每条证据分三态：`fresh` 新鲜证据（本轮在线取到，应答同时写入本地缓存）、`stale` 旧快照（实例此刻不可达，展示上一次成功取证的本地快照及取证时间）、`unverified` 没有证据（实例可达但返回 404，或实例不可达且本地从无快照）。缓存是联合台自己的 SQLite，与被审实例的状态库完全独立，任何快照都不会被标记成新鲜证据。`python3 -m examples.federation_demo` 会在临时目录启动两个独立实例和联合台，演示一个实例离线后另一实例同名版本仍可查，以及三态证据的区分。
+
 自动化测试延后。`python3 -m compileall -q mantlecut examples` 执行离线构建检查，场景复走启动真实 HTTP 服务并使用临时 SQLite 状态。

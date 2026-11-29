@@ -1,0 +1,16 @@
+{
+  "instances": [
+    {
+      "name": "testing",
+      "base_url": "http://127.0.0.1:8794",
+      "slug": "carbon-ridge",
+      "title": "脊线采集（测试）"
+    },
+    {
+      "name": "prerelease",
+      "base_url": "http://127.0.0.1:8795",
+      "slug": "carbon-ridge",
+      "title": "脊线采集（预发布）"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>$title · 层签联合审阅</title>
+  <link rel="stylesheet" href="/assets/federation.css">
+</head>
+<body>
+  <a class="skip" href="#content">跳到审阅区</a>
+  <header class="bar">
+    <a href="/" class="brand"><span class="brand-mark" aria-hidden="true"></span>层签 <span>联合审阅 · 只读</span></a>
+    <nav aria-label="主导航"><a href="/"$current>实例总览</a></nav>
+    <span class="local"><i></i> 本机回环 · 仅 GET</span>
+  </header>
+  <main id="content">$content</main>
+  <footer>联合审阅台不写入任何被审实例，缓存仅用于离线时展示旧快照 <code>v$version</code></footer>
+</body>
+</html>
