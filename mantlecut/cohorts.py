@@ -11,6 +11,24 @@ def freeze(db, slug, release, fraction, endpoints):
     return count
 
 
+def _counted_delivery(db, release, node):
+    """只认目标未变、字节未变、仍然计入灰度的离线交付结果。"""
+    return db.execute(
+        """SELECT 1 FROM deliveries d JOIN delivery_receipts r ON r.package = d.package
+           WHERE d.release = ? AND d.node = ? AND r.result = 'applied' AND r.counted = 1 LIMIT 1""",
+        (release, node),
+    ).fetchone()
+
+
+def _applied_delivery(db, release, node):
+    """曾经带回成功应用结果，无论是否仍计入灰度。"""
+    return db.execute(
+        """SELECT 1 FROM deliveries d JOIN delivery_receipts r ON r.package = d.package
+           WHERE d.release = ? AND d.node = ? AND r.result = 'applied' LIMIT 1""",
+        (release, node),
+    ).fetchone()
+
+
 def status(db, release):
     rows = db.execute(
         """SELECT s.node, s.rank, s.trial, u.paused,
@@ -21,4 +39,11 @@ def status(db, release):
            FROM seats s JOIN subscribers u ON u.slug = s.slug AND u.node = s.node
            WHERE s.release = ? ORDER BY s.rank""", (release,),
     )
-    return [dict(row, trial=bool(row["trial"]), paused=bool(row["paused"])) for row in rows]
+    result = []
+    for row in rows:
+        seat = dict(row, trial=bool(row["trial"]), paused=bool(row["paused"]))
+        seat["offline_seq"] = bool(_counted_delivery(db, release, seat["node"]))
+        seat["offline_history"] = bool(_applied_delivery(db, release, seat["node"])) and not seat["offline_seq"]
+        seat["confirmed"] = seat["applied_seq"] is not None or seat["offline_seq"]
+        result.append(seat)
+    return result

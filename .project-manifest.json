@@ -100,6 +100,11 @@
       "id": "agent_api",
       "path": "mantlecut/agent_api.py",
       "responsibility": "代理领取与回执入口"
+    },
+    {
+      "id": "deliveries",
+      "path": "mantlecut/deliveries.py",
+      "responsibility": "离线交付文件与带回结果"
     }
   ],
   "workflows": [
@@ -399,6 +404,28 @@
       "success": "继续使用原领取件并更新门槛",
       "failure": "带过期或目标已变的凭据无法新记",
       "verification": "python3 -m examples.walkthrough reopen"
+    },
+    {
+      "id": "offline-delivery",
+      "name": "离线交付与带回",
+      "module_ids": [
+        "control_api",
+        "agent_api",
+        "deliveries",
+        "cohorts",
+        "targets",
+        "wire",
+        "events"
+      ],
+      "entry": "为指定端打包",
+      "steps": [
+        "为指定端打包",
+        "代理应用",
+        "带回结果文件"
+      ],
+      "success": "及时结果计入灰度，迟到结果留作历史",
+      "failure": "非本端交付件或不同终态被拒",
+      "verification": "python3 -m examples.walkthrough offline-delivery"
     }
   ],
   "complexity": {

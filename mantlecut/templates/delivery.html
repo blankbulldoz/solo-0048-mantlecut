@@ -1,0 +1,9 @@
+<div class="sealed-actions stack">
+  <p class="muted">打包文件 <code>$filename</code>，带到站点。下次交换把代理写回的结果文件导入。</p>
+  <div class="actions">$download</div>
+  <form method="post" action="$path/delivery-results" class="stack">
+    <input type="hidden" name="_token" value="$token">
+    <label>应用结果 JSON<textarea name="content" rows="8" spellcheck="false" required>$content</textarea></label>
+    <button>导入应用结果</button>
+  </form>
+</div>

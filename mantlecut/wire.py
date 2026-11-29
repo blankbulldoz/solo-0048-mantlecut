@@ -1,9 +1,12 @@
 import base64
 import hashlib
+import re
 
 from .documents import canonical
 from .errors import Rejected
 from .rules import resolve
+
+HEX = re.compile(r"[0-9a-f]{64}\Z")
 
 
 def digest(raw: bytes) -> str:

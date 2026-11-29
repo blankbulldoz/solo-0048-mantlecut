@@ -285,11 +285,102 @@ def reopen(path, demo_time):
         require(demo.status()["confirmed"] == 2, "发布门槛应从持久回执恢复")
 
 
+def delivery(demo, node, *, status=200):
+    return demo.request(f"{LINE}/subscribers/{node}/delivery", {}, status=status)
+
+
+def results(demo, node, *entries, status=200, raw=None):
+    content = raw if raw is not None else json.dumps({
+        "kind": "mantlecut.delivery-result", "version": 1, "channel": SLUG, "node": node,
+        "files": [{"package_id": package["package"], "release": package["content"]["release"],
+                   "applied": applied, **extra} for package, applied, extra in entries],
+    }, ensure_ascii=False)
+    return demo.request(f"{LINE}/subscribers/{node}/delivery-results", {"content": content}, status=status)
+
+
+def offline_delivery(demo):
+    trial = demo.status(2)
+    pending = next(seat["node"] for seat in trial["seats"] if seat["trial"] and not seat["confirmed"])
+    outsider = next(seat["node"] for seat in trial["seats"] if not seat["trial"])
+    # 正常及时回收：打包 → 应用 → 下次交换带回，计入本轮灰度。
+    package = delivery(demo, pending)
+    require(package["content"]["kind"] == "mantlecut.delivery" and package["content"]["release"] == 2,
+            "试发席位应打包当前发布")
+    require(payload(package["content"])["sampling"] >= 1, "交付件应携带该端可应用的字节")
+    require(demo.status(2)["confirmed"] == trial["confirmed"], "仅打包不推进门槛")
+    timely = results(demo, pending, (package, True, {}))
+    require(timely["replayed"] is False and timely["accepted"][0]["counted"], "及时结果应计入本轮灰度")
+    require(pending not in demo.status(2)["blockers"], "带回的结果应更新冻结席位证据")
+    # 非席位端打包稳态，回来时不属于在途目标，只作历史。
+    outside = delivery(demo, outsider)
+    require(outside["content"]["release"] == 1, "非席位端应打包稳态")
+    history = results(demo, outsider, (outside, True, {}))
+    require(history["accepted"][0]["counted"] is False and "历史" in history["accepted"][0]["note"],
+            "非在途目标的结果只作历史事实")
+    require(demo.advance(2, "widen")["confirmed"] == 2, "离线结果可支撑扩大")
+    wide = demo.status(2)
+    for seat in wide["seats"]:
+        if not seat["confirmed"]:
+            demo.receipt(seat["node"], demo.pull(seat["node"]))
+    demo.advance(2, "settle")
+    # 撤回后才回来：发布 3 打包后撤回，结果下次交换才带回。
+    draft = demo.draft()
+    release = demo.start(demo.seal(draft)["id"], 100)
+    seeded = [seat["node"] for seat in release["seats"][:2]]
+    late = {node: delivery(demo, node) for node in seeded}
+    demo.advance(release["id"], "withdraw")
+    before = demo.status(release["id"])["confirmed"]
+    for node in seeded:
+        outcome = results(demo, node, (late[node], True, {}))
+        item = outcome["accepted"][0]
+        require(item["result"] == "applied" and item["counted"] is False, "撤回后回来的结果只作历史事实")
+        require("历史" in item["note"], "应说明结果不计入当前灰度")
+    require(demo.status(release["id"])["confirmed"] == before, "历史事实不得改写已撤回发布的门槛")
+    # 撤回后补领稳态：打包的是稳态，结果同样不进入在途灰度。
+    steady = delivery(demo, seeded[0])
+    require(steady["content"]["release"] == 2, "撤回后应为该端打包稳态")
+    restored = results(demo, seeded[0], (steady, True, {}))
+    require(restored["accepted"][0]["counted"] is False, "无在途灰度时结果只作历史")
+    # 同一结果文件重收：按首次结论回放，不新增导入记录。
+    imports = sum(1 for event in demo.request(LINE + "/events")["events"] if event["kind"] == "delivery_imported")
+    again = results(demo, seeded[0], (steady, True, {}))
+    require(again["replayed"] is True and again["accepted"] == restored["accepted"], "同一文件重收应原样回放")
+    require(sum(1 for event in demo.request(LINE + "/events")["events"] if event["kind"] == "delivery_imported") == imports,
+            "重收不得新增导入事件")
+    # 单条坏条目不影响同文件其他条目。
+    good = delivery(demo, seeded[1])
+    mixed = results(demo, seeded[1], raw=json.dumps({
+        "kind": "mantlecut.delivery-result", "version": 1, "channel": SLUG, "node": seeded[1],
+        "files": [{"package_id": good["package"], "release": good["content"]["release"], "applied": True},
+                  {"package_id": "f" * 64, "release": 2, "applied": True}],
+    }, ensure_ascii=False))
+    require(len(mixed["accepted"]) == 1 and mixed["refused"][0]["error"] == "unknown_package",
+            "未知交付件应单独拒绝，不拖累其他条目")
+    # 网页入口可下载同一份文件，端视图能同时看到计入与仅历史的记录。
+    rendered = demo.request(f"/lines/{SLUG}/subscribers/{seeded[0]}/delivery")
+    require(rendered["kind"] == "mantlecut.delivery" and rendered["node"] == seeded[0], "网页应下载同格式交付件")
+    entries = demo.request(f"{LINE}/subscribers/{pending}")["deliveries"]
+    require(entries and entries[0]["state"] == "applied" and entries[0]["counted"] is True,
+            "端视图应把及时结果标为计入本轮灰度")
+    demo.request(f"{LINE}/subscribers/{pending}/pause", {"paused": True})
+    require(delivery(demo, pending, status=409)["error"] == "paused_subscriber", "暂停端不得生成新交付件")
+    demo.request(f"{LINE}/subscribers/{pending}/pause", {"paused": False})
+    # 演示汇总：同一结果文件重收不重复落账，端视图区分历史与计入。
+    ledger = demo.request(f"{LINE}/subscribers/{pending}")["deliveries"]
+    history = demo.request(f"{LINE}/subscribers/{seeded[0]}")["deliveries"]
+    counted = [item for item in ledger if item["counted"] is True]
+    late = [item for item in history if item["counted"] is False]
+    require(counted and all(item["state"] == "applied" for item in counted), "计入灰度的交付记录应保持成功状态")
+    require(late and all(item["note"] for item in late), "历史事实应带不计入的原因")
+    print(f"  交付记录：计入灰度 {len(counted)} 件，历史事实 {len(late)} 件；重收文件未新增记录")
+
+
 SCENARIOS = {
     "agent-enroll": agent_enroll, "draft-edit": draft_edit, "layered-preview": layered_preview, "seal-check": seal_check,
     "trial-roster": trial_roster, "wire-pull": wire_pull, "pause-resume": pause_resume, "signed-receipt": signed_receipt,
     "widen-settle": widen_and_settle, "withdraw": withdraw, "expire-reject": expire_and_reject,
     "concurrent-receipt": concurrent_receipt, "audit-cursor": audit_cursor, "html-console": html_console, "reopen": reopen,
+    "offline-delivery": offline_delivery,
 }
 
 

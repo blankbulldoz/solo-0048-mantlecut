@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from . import channels, control_api, forms, inspection, revisions, rollout
+from . import channels, control_api, deliveries, forms, inspection, revisions, rollout
 from .errors import Rejected, missing
 from .seed import DEFAULT_CONFIG
 from .view import EVENTS, badge, link, page, pretty, render, table, text
@@ -101,7 +101,10 @@ def _release(db, slug, raw, token):
     roster = table(("席位", "订阅端", "试发", "领取情况", "应用回执"), (
         (str(seat["rank"]), link(f"/lines/{slug}/subscribers/{seat['node']}", seat["node"]),
          "是" if seat["trial"] else "—", badge("paused" if seat["paused"] else seat["latest"] or "unissued"),
-         f"#{seat['applied_seq']}" if seat["applied_seq"] else "—") for seat in data["seats"]
+         ("#" + str(seat["applied_seq"]) + (" + 离线" if seat["offline_seq"] and seat["applied_seq"] else ""))
+         if seat["applied_seq"] else ("离线逐周带回" if seat["offline_seq"]
+                                      else ("仅离线历史" if seat["offline_history"] else "—")))
+        for seat in data["seats"]
     ))
     actions = ""
     if data["stage"] in {"trial", "wide"}:
@@ -128,13 +131,25 @@ def _node(db, now, slug, node, token):
          f'<code title="{text(offer["sha256"])}">{text(offer["sha256"][:12])}</code>', text(_at(offer["received_ms"])),
          text(offer["reason"] or "—")) for offer in status["offers"]
     ))
+    offline = table(("交付件", "发布／版本", "打包时间", "状态", "计入灰度", "说明"), (
+        (f'<code title="{text(item["package"])}">{text(item["package"][:12])}</code>',
+         f"#{item['release']} / #{item['revision']}", text(_at(item["built_ms"])), badge(item["state"]),
+         "是" if item["counted"] else ("否" if item["counted"] is not None else "—"), text(item["note"] or "尚未带回结果"))
+        for item in status["deliveries"]
+    ))
     paused = subscriber["paused"]
     action = forms.button(f"/lines/{slug}/subscribers/{node}/pause", "恢复取件" if paused else "暂停取件", token,
                           paused="false" if paused else "true")
+    delivery = ""
+    if not paused:
+        delivery = render("delivery", path=text(f"/lines/{slug}/subscribers/{node}"),
+                          filename=text(deliveries.filename(node)),
+                          download=link(f"/lines/{slug}/subscribers/{node}/delivery", "下载交付文件"),
+                          token=text(token), content=text(""))
     return page(node, render("subscriber", node=text(node), state=badge("paused" if paused else "enabled"),
                 wire=subscriber["wire"], tags=pretty(subscriber["tags"]),
                 target=link(f"/lines/{slug}/releases/{target['id']}", f"发布 #{target['id']}") if target else "暂无适用发布",
-                offers=entries, action=action), slug)
+                offers=entries, offline=offline, delivery=delivery, action=action), slug)
 
 
 def _events(db, slug, query):
@@ -165,6 +180,12 @@ def read(db, now, path, query, token):
             raise missing("页面")
 
 
+def delivery_file(db, now, slug, node):
+    """在浏览器里直接下载打包好的交付文件。"""
+    result = deliveries.build(db, now, slug, node)
+    return result["text"], result["filename"]
+
+
 def form_result(path, result):
     match path:
         case ["channels"]:
@@ -174,6 +195,15 @@ def form_result(path, result):
             return back, page("领取密钥", render("key", key=text(result["key"]), back=text(back)), slug)
         case ["channels", slug, "subscribers", node, "pause"]:
             return f"/lines/{slug}/subscribers/{node}", None
+        case ["channels", slug, "subscribers", node, "delivery-results"]:
+            outcome = render("delivery_result", accepted=table(("交付件", "发布", "结果", "计入灰度", "说明"), (
+                (f'<code>{text(item["package_id"][:12])}</code>', f"#{item['release']}",
+                 badge(item["result"]), "是" if item["counted"] else "否", text(item["note"] or "—"))
+                for item in result["accepted"]
+            ), "没有可接收的结果"), refused=table(("序号", "原因"), (
+                (str(item["index"]), text(item["message"])) for item in result["refused"]
+            ), "全部可接收"), replayed="是（重复文件，未再次落账）" if result["replayed"] else "否")
+            return f"/lines/{slug}/subscribers/{node}", page("应用结果", outcome, slug)
         case ["channels", slug, ("revisions" | "releases") as section, *_]:
             return f"/lines/{slug}/{section}/{result['id']}", None
         case _:

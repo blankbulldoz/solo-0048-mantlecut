@@ -72,6 +72,38 @@ CREATE TABLE IF NOT EXISTS receipts (
     received_ms INTEGER NOT NULL,
     FOREIGN KEY (seq, sha256) REFERENCES offers(seq, sha256)
 );
+CREATE TABLE IF NOT EXISTS deliveries (
+    package TEXT PRIMARY KEY,
+    slug TEXT NOT NULL,
+    node TEXT NOT NULL,
+    release INTEGER NOT NULL REFERENCES releases(id),
+    revision INTEGER NOT NULL REFERENCES revisions(id),
+    sha256 TEXT NOT NULL,
+    payload BLOB NOT NULL,
+    built_ms INTEGER NOT NULL,
+    expires_ms INTEGER NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('issued', 'applied', 'rejected')),
+    FOREIGN KEY (slug, node) REFERENCES subscribers(slug, node)
+);
+CREATE INDEX IF NOT EXISTS deliveries_by_node ON deliveries(slug, node, built_ms DESC);
+CREATE TABLE IF NOT EXISTS delivery_receipts (
+    package TEXT PRIMARY KEY REFERENCES deliveries(package),
+    sha256 TEXT NOT NULL,
+    result TEXT NOT NULL CHECK (result IN ('applied', 'rejected')),
+    reason TEXT,
+    received_ms INTEGER NOT NULL,
+    counted INTEGER NOT NULL CHECK (counted IN (0, 1)),
+    note TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS delivery_imports (
+    slug TEXT NOT NULL,
+    node TEXT NOT NULL,
+    digest TEXT NOT NULL,
+    received_ms INTEGER NOT NULL,
+    report TEXT NOT NULL,
+    PRIMARY KEY (slug, node, digest),
+    FOREIGN KEY (slug, node) REFERENCES subscribers(slug, node)
+);
 CREATE TABLE IF NOT EXISTS events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     slug TEXT NOT NULL REFERENCES channels(slug),

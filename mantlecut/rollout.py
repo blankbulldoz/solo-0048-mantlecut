@@ -18,7 +18,7 @@ def status(db, slug, number):
     release = get(db, slug, number)
     seats = cohorts.status(db, number)
     required = [seat for seat in seats if release["widened_ms"] is not None or seat["trial"]]
-    blockers = [seat["node"] for seat in required if seat["applied_seq"] is None]
+    blockers = [seat["node"] for seat in required if not seat["confirmed"]]
     return dict(release, seats=seats, required=len(required), confirmed=len(required) - len(blockers), blockers=blockers)
 
 

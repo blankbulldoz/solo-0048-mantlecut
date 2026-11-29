@@ -42,6 +42,18 @@ class Handler(BaseHTTPRequestHandler):
     def _html(self, value, code=200):
         self._send(code, value.encode("utf-8"), "text/html; charset=utf-8")
 
+    def _download(self, text, filename):
+        body = text.encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+        self.end_headers()
+        self.wfile.write(body)
+
     def _redirect(self, url):
         self.send_response(303)
         self.send_header("Location", url)
@@ -76,6 +88,9 @@ class Handler(BaseHTTPRequestHandler):
             if write:
                 return self._form(path)
             with self.server.storage.transaction() as (db, now):
+                if len(path) == 5 and path[0] == "lines" and path[2] == "subscribers" and path[4] == "delivery":
+                    text_body, filename = pages.delivery_file(db, now, path[1], path[3])
+                    return self._download(text_body, filename)
                 content = pages.read(db, now, path, query, self.server.token)
             return self._html(content)
         except Rejected as exc:

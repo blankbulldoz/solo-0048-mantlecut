@@ -1,7 +1,16 @@
-from . import channels, inspection, revisions, rollout, subscribers
+from . import channels, deliveries, inspection, revisions, rollout, subscribers
 from .errors import missing, Rejected
 
 MAX_NUMBER = 2**63 - 1
+MAX_FILE = 96 * 1024
+
+
+def file_text(value, label):
+    if not isinstance(value, str) or not value.strip():
+        raise Rejected("invalid_file", f"{label}需要文件内容")
+    if len(value.encode("utf-8")) > MAX_FILE:
+        raise Rejected("file_too_large", f"{label}超过 96 KiB", 413)
+    return value
 
 
 def number(text):
@@ -41,6 +50,10 @@ def change(db, now, path, data):
             return subscribers.register(db, now, slug, value("node"), value("tags"), value("wire"))
         case ["channels", slug, "subscribers", node, "pause"]:
             return subscribers.change_pause(db, now, slug, node, value("paused"))
+        case ["channels", slug, "subscribers", node, "delivery"]:
+            return deliveries.build(db, now, slug, node)
+        case ["channels", slug, "subscribers", node, "delivery-results"]:
+            return deliveries.accept(db, now, slug, node, file_text(value("content"), "应用结果"))
         case ["channels", slug, "revisions"]:
             return revisions.create(db, now, slug, value("title"), value("base"), value("layers"), value("source_id"))
         case ["channels", slug, "revisions", revision, "edit"]:
