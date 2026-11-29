@@ -4,6 +4,7 @@ from .inputs import identifier, integer
 RANGES = {"poll_ms": (100, 60000), "flush_ms": (100, 600000), "inflight": (1, 16384), "burst": (1, 16384)}
 REQUIRED = set(RANGES) | {"upstream", "sampling"}
 OPTIONAL = {"compression"}
+ORDER = ("poll_ms", "flush_ms", "inflight", "burst", "upstream", "sampling", "compression")
 
 
 def fields(value, *, patch=False):

@@ -21,7 +21,8 @@ def read(db, now, path, query):
         case ["channels", slug, "revisions", value]:
             return revisions.get(db, slug, number(value))
         case ["channels", slug, "revisions", value, "preview"]:
-            return revisions.preview(db, slug, number(value), query.get("node", ""))
+            against = query.get("against")
+            return revisions.preview(db, slug, number(value), query.get("node", ""), number(against) if against else None)
         case ["channels", slug, "revisions", value, "preflight"]:
             return revisions.preflight(db, revisions.get(db, slug, number(value)))
         case ["channels", slug, "releases", value]:

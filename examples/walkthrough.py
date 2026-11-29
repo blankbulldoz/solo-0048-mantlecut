@@ -157,6 +157,46 @@ def layered_preview(demo):
     require(north["effective"]["compression"] == "off", "没有恢复层时应采用关闭语义")
 
 
+def preview_compare(demo):
+    clone = demo.draft(source=1)
+    layers = [
+        {"id": "west-colder", "priority": 10, "when": {"site": "west"}, "patch": {"sampling": 70}},
+        {"id": "west-window", "priority": 20, "when": {"site": "west"}, "patch": {"flush_ms": 12000}},
+        {"id": "edge-clear", "priority": 25, "when": {"tier": "edge"}, "patch": {"compression": None}},
+        {"id": "west-echo", "priority": 30, "when": {"site": "west"}, "patch": {"sampling": 70}},
+        {"id": "edge-off", "priority": 35, "when": {"tier": "edge"}, "patch": {"compression": "off"}},
+    ]
+    edited = demo.request(f"{LINE}/revisions/{clone['id']}/edit", {
+        "title": "叠层对照走查", "base": clone["base"], "layers": layers, "generation": clone["generation"]})
+    path = f"{LINE}/revisions/{edited['id']}/preview?node="
+    old = demo.request(path + LEGACY)
+    require(old["matched"] == ["west-colder", "west-window", "edge-clear", "west-echo", "edge-off"], "命中清单应按优先序排列")
+    require(old["compatible"], "同值改写并写回关闭后旧协议端应可表达")
+    fields = {row["field"]: row for row in old["fields"]}
+    require(fields["sampling"]["value"] == 70 and fields["sampling"]["source"] == "west-echo", "同值改写后字段应归属最后写入层")
+    chain = fields["compression"]["chain"]
+    require([step["action"] for step in chain] == ["delete", "set"] and chain[1]["by"] == "edge-off", "删除后应能看出由哪层写回")
+    compare = old["compare"]
+    require(compare["against"] == 1, "未指定对照版本时应落到来源版本")
+    rows = {row["field"]: row for row in compare["fields"]}
+    require(rows["flush_ms"]["value_changed"] and rows["flush_ms"]["source_changed"], "窗口改写应判为值变化")
+    require(not rows["sampling"]["value_changed"] and rows["sampling"]["source_changed"], "同值改写应只判来源变化")
+    require(not rows["compression"]["value_changed"] and rows["compression"]["source_changed"], "删除后写回同值应只判来源变化")
+    require(not rows["poll_ms"]["value_changed"] and not rows["poll_ms"]["source_changed"], "未触碰字段应判无变化")
+    artifact = compare["artifact"]
+    require(artifact["changed"] is True and artifact["before"]["compatible"] and artifact["after"]["compatible"], "旧协议端两版制品应可对照")
+    require(artifact["after"]["sha256"] == old["sha256"], "对照的当前制品应与预览制品一致")
+    modern = demo.request(path + "reed-aux")
+    mrows = {row["field"]: row for row in modern["compare"]["fields"]}
+    require(all(not row["value_changed"] for row in mrows.values()), "北区端不应出现值变化")
+    require(mrows["compression"]["source_changed"], "写回层仍应记为来源变化")
+    require(modern["compare"]["artifact"]["changed"] is False, "仅来源变化不应改变最终协议制品")
+    explicit = demo.request(path + LEGACY + "&against=1")
+    require(explicit["compare"] == compare, "显式对照版本应与自动选择一致")
+    page = demo.request(f"/lines/{SLUG}/revisions/{edited['id']}?node={LEGACY}")
+    require("字段来源" in page and "对照版本" in page and "来源变化" in page and "值与来源均变" in page, "网页应区分值变化与来源变化")
+
+
 def seal_check(demo):
     incompatible = demo.draft(base=dict(DEFAULT_CONFIG, poll_ms=1500, flush_ms=6000))
     report = demo.request(f"{LINE}/revisions/{incompatible['id']}/preflight")
@@ -286,7 +326,8 @@ def reopen(path, demo_time):
 
 
 SCENARIOS = {
-    "agent-enroll": agent_enroll, "draft-edit": draft_edit, "layered-preview": layered_preview, "seal-check": seal_check,
+    "agent-enroll": agent_enroll, "draft-edit": draft_edit, "layered-preview": layered_preview,
+    "preview-compare": preview_compare, "seal-check": seal_check,
     "trial-roster": trial_roster, "wire-pull": wire_pull, "pause-resume": pause_resume, "signed-receipt": signed_receipt,
     "widen-settle": widen_and_settle, "withdraw": withdraw, "expire-reject": expire_and_reject,
     "concurrent-receipt": concurrent_receipt, "audit-cursor": audit_cursor, "html-console": html_console, "reopen": reopen,

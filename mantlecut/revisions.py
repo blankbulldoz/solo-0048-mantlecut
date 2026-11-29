@@ -89,13 +89,71 @@ def seal(db, now, slug, number, generation):
     return get(db, slug, number)
 
 
-def preview(db, slug, number, node):
+def _reference(db, slug, revision, against):
+    if against is not None:
+        return get(db, slug, against)
+    if revision["source_id"] is not None:
+        return get(db, slug, revision["source_id"])
+    stable = channels.get(db, slug)["stable_release"]
+    if stable is None:
+        return None
+    row = db.execute("SELECT revision FROM releases WHERE id = ?", (stable,)).fetchone()
+    if row is None or row["revision"] == revision["id"]:
+        return None
+    return get(db, slug, row["revision"])
+
+
+def _artifact(value, protocol):
+    try:
+        payload = wire.encode(value, protocol)
+    except Rejected as exc:
+        return {"compatible": False, "error": exc.code, "message": str(exc)}
+    return {"compatible": True, "sha256": wire.digest(payload)}
+
+
+def _compare(reference, subscriber, current):
+    report = {"against": reference["id"], "title": reference["title"]}
+    try:
+        before_value, _, before_writes = rules.trace(reference["base"], reference["layers"], subscriber["tags"])
+    except Rejected as exc:
+        return dict(report, error=exc.code, message=str(exc))
+    before_sources = {row["field"]: row["source"] for row in rules.sources(before_value, before_writes)}
+    fields = []
+    for row in current["fields"]:
+        before = {"value": before_value[row["field"]], "source": before_sources[row["field"]]}
+        after = {"value": row["value"], "source": row["source"]}
+        fields.append({
+            "field": row["field"], "before": before, "after": after,
+            "value_changed": before["value"] != after["value"],
+            "source_changed": before["source"] != after["source"],
+        })
+    before = _artifact(before_value, subscriber["wire"])
+    after = {"compatible": True, "sha256": current["sha256"]} if current["compatible"] else {
+        "compatible": False, "error": current["error"], "message": current["message"]}
+    if before["compatible"] and after["compatible"]:
+        changed = before["sha256"] != after["sha256"]
+    elif before["compatible"] != after["compatible"]:
+        changed = True
+    else:
+        changed = None
+    return dict(report, fields=fields, artifact={"changed": changed, "before": before, "after": after})
+
+
+def preview(db, slug, number, node, against=None):
     revision = get(db, slug, number)
     subscriber = subscribers.get(db, slug, node)
-    value, matches = rules.resolve(revision["base"], revision["layers"], subscriber["tags"])
-    result = {"revision": number, "node": node, "wire": subscriber["wire"], "effective": value, "matched": matches}
+    value, matched, writes = rules.trace(revision["base"], revision["layers"], subscriber["tags"])
+    result = {
+        "revision": number, "node": node, "wire": subscriber["wire"], "effective": value,
+        "matched": matched, "fields": rules.sources(value, writes),
+    }
     try:
         payload = wire.encode(value, subscriber["wire"])
     except Rejected as exc:
-        return dict(result, compatible=False, error=exc.code, message=str(exc))
-    return dict(result, compatible=True, payload=payload.decode("utf-8"), **wire.pack(payload))
+        result.update(compatible=False, error=exc.code, message=str(exc))
+    else:
+        result.update(compatible=True, payload=payload.decode("utf-8"), **wire.pack(payload))
+    reference = _reference(db, slug, revision, against)
+    if reference is not None:
+        result["compare"] = _compare(reference, subscriber, result)
+    return result

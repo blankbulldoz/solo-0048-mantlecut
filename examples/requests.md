@@ -19,7 +19,7 @@
 }
 ```
 
-`GET /api/channels/carbon-ridge/revisions/2/preview?node=reed-aux` 预览种子版本和订阅端。压缩层只命中北区订阅端。查询 `preflight` 可获取版本在当前登记人群中的所有兼容问题。
+`GET /api/channels/carbon-ridge/revisions/2/preview?node=reed-aux` 预览种子版本和订阅端。压缩层只命中北区订阅端。响应中的 `fields` 给出每个字段的最终写入者和改写路径；`compare` 把当前版本与对照版本逐字段比较，`value_changed` 与 `source_changed` 区分值变化和来源变化，`artifact` 报告该端最终协议制品是否改变。对照版本默认取来源版本（无来源时取稳态版本），可用 `against` 指定，如 `preview?node=agate-west&against=1`。查询 `preflight` 可获取版本在当前登记人群中的所有兼容问题。
 
 `POST /api/channels/carbon-ridge/revisions/3/seal` 检查并封存演示草稿。传 `{"generation":1}`。复制封存版则在创建草稿的入口使用 `{"title":"复核副本","source_id":1}`。
 

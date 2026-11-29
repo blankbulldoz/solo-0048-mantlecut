@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import json
 
 from . import channels, control_api, forms, inspection, revisions, rollout
 from .errors import Rejected, missing
@@ -10,6 +11,56 @@ def _at(value):
     if value is None:
         return "—"
     return datetime.fromtimestamp(value / 1000, timezone.utc).strftime("%m-%d %H:%M:%S UTC")
+
+
+def _source(source):
+    return {"base": "基底", "default": "缺省"}.get(source, source)
+
+
+def _chain(chain):
+    steps = []
+    for entry in chain:
+        if entry["action"] == "delete":
+            steps.append(f"{_source(entry['by'])} 删除")
+        else:
+            steps.append(f"{_source(entry['by'])} 写 {json.dumps(entry['value'], ensure_ascii=False)}")
+    return " → ".join(steps)
+
+
+def _verdict(row):
+    if row["value_changed"] and row["source_changed"]:
+        return "值与来源均变"
+    if row["value_changed"]:
+        return "值变化"
+    if row["source_changed"]:
+        return "来源变化"
+    return "无变化"
+
+
+def _artifact_verdict(artifact):
+    before, after = artifact["before"], artifact["after"]
+    if artifact["changed"] is None:
+        return "两版均无法为该端表达协议制品"
+    if not before["compatible"]:
+        return f"对照版不可表达（{before['message']}），制品由无到有"
+    if not after["compatible"]:
+        return f"当前版不可表达（{after['message']}），制品由有到无"
+    if artifact["changed"]:
+        return f"协议制品已改变（{before['sha256'][:12]} → {after['sha256'][:12]}）"
+    return f"协议制品不变（{after['sha256'][:12]}）"
+
+
+def _compare_box(compare):
+    if "error" in compare:
+        return (f'<h3>对照版本 <code>#{compare["against"]}</code></h3>'
+                f'<p class="waiting">对照版本无法为该端合成：{text(compare["message"])}</p>')
+    rows = table(("字段", "对照值", "对照写入者", "当前值", "当前写入者", "判定"), (
+        (text(row["field"]), text(json.dumps(row["before"]["value"], ensure_ascii=False)), text(_source(row["before"]["source"])),
+         text(json.dumps(row["after"]["value"], ensure_ascii=False)), text(_source(row["after"]["source"])), text(_verdict(row)))
+        for row in compare["fields"]
+    ))
+    return render("compare", against=compare["against"], title=text(compare["title"]),
+                  verdict=text(_artifact_verdict(compare["artifact"])), rows=rows)
 
 
 def _channel_index(db, token):
@@ -63,6 +114,10 @@ def _revision(db, now, slug, raw, token, query):
     generation = data["generation"]
     options = ''.join(f'<option value="{text(s["node"])}"{" selected" if s["node"] == query.get("node") else ""}>{text(s["node"])}</option>'
                       for s in board["subscribers"])
+    against = '<option value="">自动（来源或稳态）</option>' + "".join(
+        f'<option value="{r["id"]}"{" selected" if str(r["id"]) == query.get("against") else ""}>#{r["id"]} {text(r["title"])}</option>'
+        for r in board["revisions"] if r["id"] != number
+    )
     preview_box = ""
     if query.get("node"):
         try:
@@ -72,9 +127,15 @@ def _revision(db, now, slug, raw, token, query):
                 raise
             preview_box = f'<p class="waiting" role="status">{text(str(exc))}</p>'
         else:
+            sources = table(("字段", "当前值", "写入者", "改写路径"), (
+                (text(row["field"]), text(json.dumps(row["value"], ensure_ascii=False)),
+                 text(_source(row["source"])), text(_chain(row["chain"])))
+                for row in outcome["fields"]
+            ))
             preview_box = render("preview", node=text(outcome["node"]), effective=pretty(outcome["effective"]),
-                                 hits=text(" → ".join(outcome["matched"]) or "仅使用基底"),
-                                 message=text(outcome.get("message", "协议可表达")), payload=text(outcome.get("payload", "—")))
+                                 hits=text(" → ".join(outcome["matched"]) or "仅使用基底"), fields=sources,
+                                 message=text(outcome.get("message", "协议可表达")), payload=text(outcome.get("payload", "—")),
+                                 compare=_compare_box(outcome["compare"]) if "compare" in outcome else "")
     report = revisions.preflight(db, data)
     compatibility = table(("来源", "阻挡原因"), (
         (text(item["node"] or "基底"), text(item["message"])) for item in report["failures"]
@@ -89,7 +150,7 @@ def _revision(db, now, slug, raw, token, query):
     return page(data["title"], render(
         "revision", title=text(data["title"]), revision=number, state=badge("sealed" if data["signature"] else "draft"),
         generation=generation, editor=editor, actions=actions, options=options,
-        preview_form=render("preview_form", path=path, options=options) if options else '<p class="muted">登记订阅端后可试算。</p>',
+        preview_form=render("preview_form", path=path, options=options, against=against) if options else '<p class="muted">登记订阅端后可试算。</p>',
         preview=preview_box, compatibility=compatibility, checked=report["checked"],
     ), slug)
 
