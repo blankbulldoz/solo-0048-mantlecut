@@ -1,4 +1,4 @@
-from . import channels, cohorts, events, revisions, subscribers, targets
+from . import channels, cohorts, events, preflight, revisions, subscribers, targets
 from .errors import conflict, missing
 from .inputs import integer
 
@@ -38,7 +38,7 @@ def start(db, now, slug, revision, fraction):
     candidate = revisions.get(db, slug, revision)
     if candidate["signature"] is None:
         raise conflict("draft_not_sealed", "发布前请封存版本")
-    report = revisions.preflight(db, candidate)
+    report = preflight.full(db, candidate)
     if report["failures"]:
         first = report["failures"][0]
         raise conflict("audience_incompatible", f"{first['node'] or '基底'}无法使用该版本：{first['message']}")

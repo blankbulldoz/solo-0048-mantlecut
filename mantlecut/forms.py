@@ -30,6 +30,8 @@ def to_control(path, form):
             return path, revision_fields(form)
         case ["channels", _, "revisions", _, "edit"]:
             return path, dict(revision_fields(form), generation=number(value("generation", "")))
+        case ["channels", _, "revisions", _, "preflight"]:
+            return path, {}
         case ["channels", _, "revisions", _, "seal"]:
             return path, {"generation": number(value("generation", ""))}
         case ["channels", _, "releases"]:

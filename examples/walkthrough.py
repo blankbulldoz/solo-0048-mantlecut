@@ -14,6 +14,7 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+from mantlecut import preflight, revisions
 from mantlecut.seed import DEFAULT_CONFIG, NODES, SLUG, key, seed
 from mantlecut.server import Handler, Server
 from mantlecut.storage import Storage
@@ -31,9 +32,10 @@ class DemoTime:
 
 
 class Demo:
-    def __init__(self, url, demo_time):
+    def __init__(self, url, demo_time, state_path=None):
         self.url = url
         self.demo_time = demo_time
+        self.state_path = state_path
 
     def request(self, path, data=None, *, token=None, status=200):
         headers = {"Authorization": f"Bearer {token}"} if token is not None else {}
@@ -63,6 +65,16 @@ class Demo:
     def seal(self, revision, status=200):
         return self.request(f"{LINE}/revisions/{revision['id']}/seal", {"generation": revision["generation"]}, status=status)
 
+    def preflight(self, revision):
+        return self.request(f"{LINE}/revisions/{revision['id']}/preflight")
+
+    def run_preflight(self, revision, data=None, status=200):
+        return self.request(f"{LINE}/revisions/{revision['id']}/preflight", data or {}, status=status)
+
+    def seal_ready(self, revision):
+        self.run_preflight(revision)
+        return self.seal(revision)
+
     def start(self, revision, fraction=100, status=200):
         return self.request(LINE + "/releases", {"revision": revision, "fraction": fraction}, status=status)
 
@@ -90,7 +102,7 @@ def serve(path, demo_time, *, initialize=True):
         worker = Thread(target=server.serve_forever, kwargs={"poll_interval": .02}, daemon=True)
         worker.start()
         try:
-            yield Demo(f"http://127.0.0.1:{server.server_port}", demo_time)
+            yield Demo(f"http://127.0.0.1:{server.server_port}", demo_time, path)
         finally:
             server.shutdown()
             worker.join(timeout=2)
@@ -99,6 +111,21 @@ def serve(path, demo_time, *, initialize=True):
 def require(condition, message):
     if not condition:
         raise RuntimeError(message)
+
+
+def full_preflight(demo, revision_id):
+    """在同一状态库上用当前输入完整重算预检，作为接续预检的对照。"""
+    with Storage(demo.state_path).transaction() as (db, _):
+        return preflight.full(db, revisions.get(db, SLUG, revision_id))
+
+
+def require_consistent(demo, revision):
+    report = demo.preflight(revision)
+    full = full_preflight(demo, revision["id"])
+    require(report["complete"] and not report["pending"], "接续预检应覆盖基底与全部已登记端")
+    require(report["failures"] == full["failures"] and report["checked"] == full["checked"],
+            "接续预检结果应与同一输入的完整预检一致")
+    return report
 
 
 def payload(offer):
@@ -159,20 +186,86 @@ def layered_preview(demo):
 
 def seal_check(demo):
     incompatible = demo.draft(base=dict(DEFAULT_CONFIG, poll_ms=1500, flush_ms=6000))
-    report = demo.request(f"{LINE}/revisions/{incompatible['id']}/preflight")
+    require(demo.seal(incompatible, 409)["error"] == "preflight_pending", "预检未齐备不得封存")
+    report = demo.run_preflight(incompatible)
     require({f["node"] for f in report["failures"]} == {LEGACY, "moraine-hub"}, "精度拒绝范围应匹配实际旧端")
+    require_consistent(demo, incompatible)
     require(demo.seal(incompatible, 409)["error"] == "compatibility_blocked", "旧代际不允许近似转换")
-    sealed = demo.seal(demo.draft())
+    sealed = demo.seal_ready(demo.draft())
     path = f"{LINE}/revisions/{sealed['id']}/edit"
     immutable = demo.request(path, {}, status=409)
     require(bool(sealed["signature"]) and immutable["error"] == "sealed_revision", "封存不可原位修改")
+
+
+def preflight_rescope(demo):
+    layers = [{"id": "west-window", "priority": 10, "when": {"site": "west"}, "patch": {"flush_ms": 12000}}]
+    revision = demo.draft(layers=layers)
+    first = demo.run_preflight(revision)
+    require(first["ready"] and first["checked"] == 5 and first["ran"] == 6, "首轮预检应覆盖基底与全部端")
+    demo.demo_time.now += 60000
+    changed = [dict(layers[0], when={"tier": "core"}, patch={"flush_ms": 13000})]
+    edited = demo.request(f"{LINE}/revisions/{revision['id']}/edit", {
+        "title": "改换匹配范围", "base": DEFAULT_CONFIG, "layers": changed, "generation": revision["generation"],
+    })
+    midway = demo.preflight(edited)
+    affected = ["agate-west", "ember-fan", "fir-remote", "moraine-hub"]
+    require(midway["pending"] == affected, "规则变换后只有匹配范围波及的端需要重检")
+    require([c["node"] for c in midway["checks"]] == ["reed-aux"] and midway["base"]["outcome"] == "ok",
+            "范围外端与基底的结果应保持有效")
+    require(demo.seal(edited, 409)["error"] == "preflight_pending", "存在待重检端不得封存")
+    rerun = demo.run_preflight(edited)
+    require(rerun["ran"] == 4, "接续预检只重检受影响端")
+    require({f["node"] for f in rerun["failures"]} == {"ember-fan", "moraine-hub"}, "新命中端应暴露对齐问题")
+    kept = next(c for c in demo.preflight(edited)["checks"] if c["node"] == "reed-aux")
+    require(kept["checked_ms"] < demo.demo_time.now, "范围外端不应被重复检查")
+    events = demo.request(LINE + "/events")["events"]
+    runs = [e for e in events if e["kind"] == "preflight_run"]
+    require(runs[0]["detail"] == {"revision": edited["id"], "checked": 4, "pending": 0}, "审计应记录接续预检进度")
+    edits = [e for e in events if e["kind"] == "draft_edited"]
+    require(edits[0]["detail"]["recheck"] == affected and edits[0]["detail"]["recheck_base"] is False,
+            "审计应记录被作废的检查范围")
+    require_consistent(demo, edited)
+    fixed = demo.request(f"{LINE}/revisions/{edited['id']}/edit", {
+        "title": "修复窗口", "base": DEFAULT_CONFIG,
+        "layers": [dict(changed[0], patch={"flush_ms": 16000})], "generation": edited["generation"],
+    })
+    require(demo.preflight(fixed)["pending"] == ["ember-fan", "moraine-hub"], "改值只需重检当前匹配端")
+    require(demo.run_preflight(fixed)["ready"], "修复后预检应齐备")
+    require_consistent(demo, fixed)
+    require(bool(demo.seal(fixed)["signature"]), "齐备后应可封存")
+
+
+def preflight_legacy_joins(demo):
+    layers = [{"id": "east-compress", "priority": 10, "when": {"site": "east"}, "patch": {"compression": "gzip"}}]
+    revision = demo.draft(layers=layers)
+    require(demo.run_preflight(revision)["ready"], "无东区端时预检应齐备")
+    demo.demo_time.now += 60000
+    registered = demo.request(LINE + "/subscribers", {"node": "delta-east", "wire": 1, "tags": {"site": "east", "tier": "edge"}})
+    require(registered["wire"] == 1, "旧代际端应登记成功")
+    midway = demo.preflight(revision)
+    require(midway["pending"] == ["delta-east"] and midway["checked"] == 5, "新登记旧端单独待检，其余结果保持有效")
+    rerun = demo.run_preflight(revision)
+    require(rerun["ran"] == 1, "接续预检只检查新端")
+    require(rerun["failures"][0]["node"] == "delta-east" and rerun["failures"][0]["error"] == "legacy_compression",
+            "新端应暴露协议表达问题")
+    require_consistent(demo, revision)
+    blocked = demo.seal(revision, 409)
+    require(blocked["error"] == "compatibility_blocked" and "delta-east" in blocked["message"], "旧端失败应阻挡封存")
+    fixed = demo.request(f"{LINE}/revisions/{revision['id']}/edit", {
+        "title": "东区关闭压缩", "base": DEFAULT_CONFIG,
+        "layers": [dict(layers[0], patch={"compression": None})], "generation": rerun["generation"],
+    })
+    require(demo.preflight(fixed)["pending"] == ["delta-east"], "改稿后只需重检命中端")
+    require(demo.run_preflight(fixed)["ready"], "修复后预检应齐备")
+    require_consistent(demo, fixed)
+    require(bool(demo.seal(fixed)["signature"]), "齐备后应可封存")
 
 
 def trial_roster(demo):
     demo.advance(2, "withdraw")
     draft = demo.draft()
     require(demo.start(draft["id"], status=409)["error"] == "draft_not_sealed", "草稿不可直接发布")
-    trial = demo.start(demo.seal(draft)["id"], 25)
+    trial = demo.start(demo.seal_ready(draft)["id"], 25)
     require(len(trial["seats"]) == 5 and trial["required"] == 2, "试发席位向上取整")
     require(demo.start(1, status=409)["error"] == "release_in_progress", "同线不得同时发布")
     chosen = [seat["node"] for seat in trial["seats"] if seat["trial"]]
@@ -271,6 +364,10 @@ def html_console(demo):
     demo.request(route, urlencode(dict(form, _token="old")), status=403)
     rendered = demo.request(route, urlencode(form))
     require("来自网页的草稿" in rendered and "协议预检" in rendered and "更新草稿" in rendered, "网页应写入真实草稿并跳转到结果")
+    require("接续预检" in rendered and "封存版本" not in rendered, "预检齐备前网页不应放出封存按钮")
+    revision_id = demo.request(LINE)["revisions"][0]["id"]
+    followed = demo.request(f"/lines/{SLUG}/revisions/{revision_id}/preflight", urlencode({"_token": token}))
+    require("预检齐备，可以封存" in followed and "封存版本" in followed, "网页表单应能接续预检并放出封存")
     release = demo.request(f"/lines/{SLUG}/releases/2")
     require("冻结席位" in release and "撤回发布" in release, "网页应反映实际发布阶段")
 
@@ -285,11 +382,30 @@ def reopen(path, demo_time):
         require(demo.status()["confirmed"] == 2, "发布门槛应从持久回执恢复")
 
 
+def storage_migrate(path, demo_time):
+    storage = Storage(path, demo_time)
+    seed(storage)
+    with storage.connection() as db:
+        db.execute("DROP TABLE preflight_checks")
+        db.execute("PRAGMA user_version = 1")
+    with serve(path, demo_time, initialize=False) as demo:
+        revision = demo.draft()
+        report = demo.run_preflight(revision)
+        require(report["ready"] and report["checked"] == 5, "旧版状态库迁移后应可接续预检")
+        require_consistent(demo, revision)
+        require(bool(demo.seal(revision)["signature"]), "迁移后应可封存")
+
+
+STATEFUL = {"reopen": reopen, "storage-migrate": storage_migrate}
+
+
 SCENARIOS = {
     "agent-enroll": agent_enroll, "draft-edit": draft_edit, "layered-preview": layered_preview, "seal-check": seal_check,
+    "preflight-rescope": preflight_rescope, "preflight-legacy-joins": preflight_legacy_joins,
     "trial-roster": trial_roster, "wire-pull": wire_pull, "pause-resume": pause_resume, "signed-receipt": signed_receipt,
     "widen-settle": widen_and_settle, "withdraw": withdraw, "expire-reject": expire_and_reject,
-    "concurrent-receipt": concurrent_receipt, "audit-cursor": audit_cursor, "html-console": html_console, "reopen": reopen,
+    "concurrent-receipt": concurrent_receipt, "audit-cursor": audit_cursor, "html-console": html_console,
+    "reopen": reopen, "storage-migrate": storage_migrate,
 }
 
 
@@ -302,8 +418,8 @@ def main():
         with tempfile.TemporaryDirectory(prefix="mantlecut-") as directory:
             state = Path(directory) / "state.sqlite3"
             demo_time = DemoTime()
-            if name == "reopen":
-                reopen(state, demo_time)
+            if name in STATEFUL:
+                STATEFUL[name](state, demo_time)
             else:
                 with serve(state, demo_time) as demo:
                     SCENARIOS[name](demo)

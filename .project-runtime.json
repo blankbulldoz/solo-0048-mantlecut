@@ -27,6 +27,14 @@
       "command": "python3 -m examples.walkthrough seal-check"
     },
     {
+      "workflow_id": "preflight-rescope",
+      "command": "python3 -m examples.walkthrough preflight-rescope"
+    },
+    {
+      "workflow_id": "preflight-legacy-joins",
+      "command": "python3 -m examples.walkthrough preflight-legacy-joins"
+    },
+    {
       "workflow_id": "trial-roster",
       "command": "python3 -m examples.walkthrough trial-roster"
     },
@@ -69,6 +77,10 @@
     {
       "workflow_id": "reopen",
       "command": "python3 -m examples.walkthrough reopen"
+    },
+    {
+      "workflow_id": "storage-migrate",
+      "command": "python3 -m examples.walkthrough storage-migrate"
     }
   ]
 }

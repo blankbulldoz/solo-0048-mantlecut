@@ -1,4 +1,4 @@
-from . import channels, offers, receipts, revisions, rollout, subscribers
+from . import channels, offers, preflight, receipts, revisions, rollout, subscribers
 
 SLUG = "carbon-ridge"
 DEFAULT_CONFIG = {"poll_ms": 2000, "flush_ms": 8000, "inflight": 64, "burst": 24, "upstream": "collector-main", "sampling": 100}
@@ -24,6 +24,7 @@ def seed(storage):
             subscribers.register(db, now, SLUG, node, tags, protocol, demo_key=key(node))
         layers = [{"id": "west-colder", "priority": 10, "when": {"site": "west"}, "patch": {"sampling": 70}}]
         initial = revisions.create(db, now, SLUG, "稳态 · 主采集窗口", DEFAULT_CONFIG, layers)
+        preflight.run(db, now, initial)
         revisions.seal(db, now, SLUG, initial["id"], initial["generation"])
         first = rollout.start(db, now, SLUG, initial["id"], 100)
         for node in NODES:
@@ -34,6 +35,7 @@ def seed(storage):
         rollout.advance(db, now, SLUG, first["id"], "settle")
         north_layer = {"id": "north-batch", "priority": 20, "when": {"site": "north"}, "patch": {"burst": 32, "compression": "gzip"}}
         candidate = revisions.create(db, now, SLUG, "北区压缩试发", DEFAULT_CONFIG, layers + [north_layer])
+        preflight.run(db, now, candidate)
         revisions.seal(db, now, SLUG, candidate["id"], candidate["generation"])
         second = rollout.start(db, now, SLUG, candidate["id"], 40)
         first_trial = next(seat for seat in second["seats"] if seat["trial"])

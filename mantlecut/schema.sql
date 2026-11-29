@@ -72,6 +72,19 @@ CREATE TABLE IF NOT EXISTS receipts (
     received_ms INTEGER NOT NULL,
     FOREIGN KEY (seq, sha256) REFERENCES offers(seq, sha256)
 );
+CREATE TABLE IF NOT EXISTS preflight_checks (
+    slug TEXT NOT NULL,
+    revision INTEGER NOT NULL REFERENCES revisions(id),
+    node TEXT,
+    generation INTEGER NOT NULL,
+    outcome TEXT NOT NULL CHECK (outcome IN ('ok', 'failed')),
+    error TEXT,
+    message TEXT,
+    checked_ms INTEGER NOT NULL,
+    PRIMARY KEY (revision, node),
+    FOREIGN KEY (slug, node) REFERENCES subscribers(slug, node),
+    CHECK ((outcome = 'failed') = (error IS NOT NULL))
+);
 CREATE TABLE IF NOT EXISTS events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     slug TEXT NOT NULL REFERENCES channels(slug),

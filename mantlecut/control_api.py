@@ -1,4 +1,4 @@
-from . import channels, inspection, revisions, rollout, subscribers
+from . import channels, inspection, preflight, revisions, rollout, subscribers
 from .errors import missing, Rejected
 
 MAX_NUMBER = 2**63 - 1
@@ -23,7 +23,7 @@ def read(db, now, path, query):
         case ["channels", slug, "revisions", value, "preview"]:
             return revisions.preview(db, slug, number(value), query.get("node", ""))
         case ["channels", slug, "revisions", value, "preflight"]:
-            return revisions.preflight(db, revisions.get(db, slug, number(value)))
+            return preflight.report(db, revisions.get(db, slug, number(value)))
         case ["channels", slug, "releases", value]:
             return rollout.status(db, slug, number(value))
         case ["channels", slug, "events"]:
@@ -45,6 +45,8 @@ def change(db, now, path, data):
             return revisions.create(db, now, slug, value("title"), value("base"), value("layers"), value("source_id"))
         case ["channels", slug, "revisions", revision, "edit"]:
             return revisions.update(db, now, slug, number(revision), value("generation"), value("title"), value("base"), value("layers"))
+        case ["channels", slug, "revisions", revision, "preflight"]:
+            return preflight.run(db, now, revisions.get(db, slug, number(revision)), value("limit"))
         case ["channels", slug, "revisions", revision, "seal"]:
             return revisions.seal(db, now, slug, number(revision), value("generation"))
         case ["channels", slug, "releases"]:

@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from . import channels, control_api, forms, inspection, revisions, rollout
+from . import channels, control_api, forms, inspection, preflight, revisions, rollout
 from .errors import Rejected, missing
 from .seed import DEFAULT_CONFIG
 from .view import EVENTS, badge, link, page, pretty, render, table, text
@@ -75,22 +75,44 @@ def _revision(db, now, slug, raw, token, query):
             preview_box = render("preview", node=text(outcome["node"]), effective=pretty(outcome["effective"]),
                                  hits=text(" → ".join(outcome["matched"]) or "仅使用基底"),
                                  message=text(outcome.get("message", "协议可表达")), payload=text(outcome.get("payload", "—")))
-    report = revisions.preflight(db, data)
-    compatibility = table(("来源", "阻挡原因"), (
-        (text(item["node"] or "基底"), text(item["message"])) for item in report["failures"]
-    ), "全部已登记端可用")
+    report = preflight.report(db, data)
+    rows = []
+    base = report["base"]
+    if base is None:
+        rows.append((text("基底"), '<span class="muted">待检查</span>', "—"))
+    else:
+        outcome = "通过" if base["outcome"] == "ok" else f"失败：{text(base['message'])}"
+        rows.append((text("基底"), outcome, _at(base["checked_ms"])))
+    for item in report["checks"]:
+        outcome = "通过" if item["outcome"] == "ok" else f"失败：{text(item['message'])}"
+        rows.append((link(f"{line}/subscribers/{item['node']}", item["node"]), outcome, _at(item["checked_ms"])))
+    for node in report["pending"]:
+        rows.append((link(f"{line}/subscribers/{node}", node), '<span class="muted">待检查</span>', "—"))
+    summary = f"有效 {report['checked']} / {report['total']} 端"
+    if report["pending"]:
+        summary += f"，{len(report['pending'])} 端待检"
     if data["signature"]:
         editor = render("sealed", base=pretty(data["base"]), layers=pretty(data["layers"]), signature=text(data["signature"]))
         actions = render("sealed_actions", line=text(line), token=text(token), revision=number, fork=text(f"{data['title'][:75]} · 副本"))
+        preflight_action = ""
     else:
         fields = render("revision_fields", title=text(data["title"]), base=pretty(data["base"]), layers=pretty(data["layers"]))
         editor = render("edit", path=path, fields=fields, generation=generation, token=text(token))
-        actions = forms.button(f"{path}/seal", "封存版本", token, "primary", generation=generation)
+        if report["pending"] or report["base"] is None:
+            preflight_action = forms.button(f"{path}/preflight", "接续预检", token, "primary")
+            actions = '<p class="muted">预检齐备后才能封存。</p>'
+        elif report["ready"]:
+            preflight_action = '<p class="muted">预检齐备，可以封存。</p>'
+            actions = forms.button(f"{path}/seal", "封存版本", token, "primary", generation=generation)
+        else:
+            preflight_action = '<p class="waiting" role="status">存在兼容失败，请改稿后重新预检。</p>'
+            actions = '<p class="muted">预检齐备后才能封存。</p>'
     return page(data["title"], render(
         "revision", title=text(data["title"]), revision=number, state=badge("sealed" if data["signature"] else "draft"),
         generation=generation, editor=editor, actions=actions, options=options,
         preview_form=render("preview_form", path=path, options=options) if options else '<p class="muted">登记订阅端后可试算。</p>',
-        preview=preview_box, compatibility=compatibility, checked=report["checked"],
+        preview=preview_box, preflight=table(("对象", "结果", "检查时间"), rows, "尚无预检结果"),
+        preflight_summary=text(summary), preflight_action=preflight_action,
     ), slug)
 
 
@@ -174,6 +196,8 @@ def form_result(path, result):
             return back, page("领取密钥", render("key", key=text(result["key"]), back=text(back)), slug)
         case ["channels", slug, "subscribers", node, "pause"]:
             return f"/lines/{slug}/subscribers/{node}", None
+        case ["channels", slug, "revisions", revision, "preflight"]:
+            return f"/lines/{slug}/revisions/{revision}", None
         case ["channels", slug, ("revisions" | "releases") as section, *_]:
             return f"/lines/{slug}/{section}/{result['id']}", None
         case _:

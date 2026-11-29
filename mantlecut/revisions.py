@@ -1,6 +1,6 @@
 import json
 
-from . import channels, events, rules, subscribers, wire
+from . import channels, events, preflight, rules, subscribers, wire
 from .documents import canonical
 from .errors import Rejected, conflict, missing
 from .inputs import integer, short_text
@@ -51,35 +51,27 @@ def _writable(db, slug, number, generation):
 
 
 def update(db, now, slug, number, generation, title, base, layers):
-    _writable(db, slug, number, generation)
+    revision = _writable(db, slug, number, generation)
     title = short_text(title, "版本标题", 80)
     base, layers = rules.normalize(base, layers)
+    recheck, recheck_base = preflight.invalidate_for_edit(
+        db, slug, number, revision["base"], revision["layers"], base, layers
+    )
     db.execute(
         "UPDATE revisions SET generation = generation + 1, title = ?, base = ?, layers = ? WHERE id = ?",
         (title, canonical(base), canonical(layers), number),
     )
-    events.record(db, slug, now, "draft_edited", revision=number, generation=generation + 1)
+    events.record(db, slug, now, "draft_edited", revision=number, generation=generation + 1,
+                  recheck=recheck, recheck_base=recheck_base)
     return get(db, slug, number)
-
-
-def preflight(db, revision):
-    failures = []
-    try:
-        rules.resolve(revision["base"], revision["layers"], {})
-    except Rejected as exc:
-        failures.append({"node": None, "error": exc.code, "message": str(exc)})
-    endpoints = subscribers.list_subscribers(db, revision["slug"])
-    for endpoint in endpoints:
-        try:
-            wire.compile_for(revision["base"], revision["layers"], endpoint["tags"], endpoint["wire"])
-        except Rejected as exc:
-            failures.append({"node": endpoint["node"], "error": exc.code, "message": str(exc)})
-    return {"checked": len(endpoints), "failures": failures}
 
 
 def seal(db, now, slug, number, generation):
     revision = _writable(db, slug, number, generation)
-    report = preflight(db, revision)
+    report = preflight.report(db, revision)
+    if not report["complete"]:
+        items = (["基底"] if report["base"] is None else []) + report["pending"]
+        raise conflict("preflight_pending", "预检未齐备，待检查：" + "、".join(items[:10]))
     if report["failures"]:
         first = report["failures"][0]
         raise conflict("compatibility_blocked", f"{first['node'] or '基底'}无法封存：{first['message']}")

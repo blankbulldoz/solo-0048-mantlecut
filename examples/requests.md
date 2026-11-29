@@ -19,9 +19,9 @@
 }
 ```
 
-`GET /api/channels/carbon-ridge/revisions/2/preview?node=reed-aux` 预览种子版本和订阅端。压缩层只命中北区订阅端。查询 `preflight` 可获取版本在当前登记人群中的所有兼容问题。
+`GET /api/channels/carbon-ridge/revisions/2/preview?node=reed-aux` 预览种子版本和订阅端。压缩层只命中北区订阅端。查询 `preflight` 可查看按端保留的预检状态：仍有效的结果与待检查的端。向同一路径 POST `{}`（或 `{"limit":5}` 限量）接续检查待检端，齐备后的结果与全量重算一致。
 
-`POST /api/channels/carbon-ridge/revisions/3/seal` 检查并封存演示草稿。传 `{"generation":1}`。复制封存版则在创建草稿的入口使用 `{"title":"复核副本","source_id":1}`。
+`POST /api/channels/carbon-ridge/revisions/3/seal` 在预检齐备后封存演示草稿。传 `{"generation":1}`。复制封存版则在创建草稿的入口使用 `{"title":"复核副本","source_id":1}`。
 
 ## 代理取件
 
