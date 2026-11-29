@@ -179,6 +179,96 @@ def trial_roster(demo):
     require(chosen == sorted(NODES, key=lambda node: hashlib.sha256(f"{SLUG}/{trial['id']}/{node}".encode()).digest())[:2], "试发席位应可复算")
 
 
+COVERAGE_LINE = "coverage-trial"
+# 大机房 hub-east 有 8 台代际 2 端，小机房 north 只有 1 台代际 1 旧协议端。
+COVERAGE_NODES = [
+    (f"hub-east-{index}", {"site": "east"}, 2) for index in range(1, 9)
+] + [("legacy-north", {"site": "north"}, 1), ("spare-north", {"site": "north"}, 2)]
+
+
+def _ranked(slug, release, nodes):
+    return sorted(nodes, key=lambda node: (hashlib.sha256(f"{slug}/{release}/{node}".encode()).digest(), node))
+
+
+def coverage_quota(demo):
+    """大小差异明显的机房：预看、预算冲突与暂停后冻结名单仍可解释。"""
+    line = "/api/channels/" + COVERAGE_LINE
+    demo.request("/api/channels", {"slug": COVERAGE_LINE, "title": "覆盖试发"})
+    keys = {}
+    for node, tags, wire in COVERAGE_NODES:
+        keys[node] = demo.request(line + "/subscribers", {"node": node, "wire": wire, "tags": tags})["key"]
+    draft = demo.request(line + "/revisions", {
+        "title": "覆盖试发稿", "base": DEFAULT_CONFIG, "layers": [],
+    })
+    revision = demo.request(line + f"/revisions/{draft['id']}/seal",
+                            {"generation": draft["generation"]})["id"]
+    releases_before = len(demo.request(line)["releases"])
+    # 两条要求分别需要旧协议小机房和大机房各一台，至少占两个不同席位。
+    requirements = [{"site": "north", "wire": 1}, {"site": "east"}]
+
+    # 10% 预算在 10 个端上只有 1 个席位，两条覆盖要求需要 2 台不同的端，预算不足。
+    blocked = demo.request(line + "/releases/preview",
+                           {"revision": revision, "fraction": 10, "coverage": requirements}, status=409)
+    require(blocked["error"] == "coverage_budget", "预算不足时应在启动前给出冲突")
+    require(len(demo.request(line)["releases"]) == releases_before, "预看冲突不得写入发布")
+
+    # 无匹配端时同样在启动前说明，不产生发布。
+    unmatched = demo.request(line + "/releases/preview",
+                             {"revision": revision, "fraction": 100, "coverage": [{"site": "west"}]}, status=409)
+    require(unmatched["error"] == "coverage_unmatched" and len(demo.request(line)["releases"]) == releases_before,
+            "无法覆盖的站点应在启动前拒绝")
+
+    # 30% 预算有 3 个席位，足以同时容纳大机房和旧协议小机房。
+    preview = demo.request(line + "/releases/preview",
+                           {"revision": revision, "fraction": 30, "coverage": requirements})
+    east_nodes = [node for node, tags, _ in COVERAGE_NODES if tags["site"] == "east"]
+    expected_east = _ranked(COVERAGE_LINE, preview["projected_release"], east_nodes)[0]
+    require(preview["budget"] == 3 and preview["required"] == ["legacy-north", expected_east],
+            "预看应说明每条要求必须纳入的端")
+    trial_nodes = [row["node"] for row in preview["roster"] if row["trial"]]
+    require({"legacy-north", expected_east} <= set(trial_nodes),
+            "覆盖要求应把旧协议小机房保进试发名单")
+    require(len(trial_nodes) == preview["budget"] + 1, "比例席位之外应只追加满足覆盖所需的最少席位")
+    legacy_row = next(row for row in preview["roster"] if row["node"] == "legacy-north")
+    east_row = next(row for row in preview["roster"] if row["node"] == expected_east)
+    require(legacy_row["coverage"] == [0] and east_row["coverage"] == [1], "预看名单应标出每条席位命中的覆盖要求")
+
+    # 预看与启动之间暂停一台端；冻结只看启用端，重算后的名单仍可解释。
+    demo.request(line + "/subscribers/spare-north/pause", {"paused": True})
+    release = demo.request(line + "/releases",
+                           {"revision": revision, "fraction": 30, "coverage": requirements})
+    active_nodes = [node for node, _, _ in COVERAGE_NODES if node != "spare-north"]
+    expected = _ranked(COVERAGE_LINE, release["id"], active_nodes)
+    actual = [seat["node"] for seat in release["seats"]]
+    require(actual == expected, "冻结名单应按订阅端 ID 与本轮 ID 复算")
+    paused_seat = next(seat for seat in release["seats"] if seat["node"] == "legacy-north")
+    require(paused_seat["trial"] and paused_seat["coverage"] == [0], "覆盖席位应保留并标明命中要求")
+    require(all(seat["node"] != "spare-north" for seat in release["seats"]), "暂停端不进入冻结名单")
+    require(demo.request(f"/agents/{COVERAGE_LINE}/legacy-north/pull", {}, token=keys["legacy-north"])["kind"] == "offer",
+            "未暂停的覆盖端应可领取")
+    demo.request(line + "/subscribers/spare-north/pause", {"paused": False})
+
+    # 不带覆盖要求时回到纯比例行为，小机房旧端可能完全排不进试发。
+    demo.request(line + f"/releases/{release['id']}/withdraw", {})
+    plain = demo.request(line + "/releases", {"revision": revision, "fraction": 10})
+    require(len([seat for seat in plain["seats"] if seat["trial"]]) == 1 and plain["coverage"] == [],
+            "省略覆盖要求时维持单席位纯比例试发")
+    demo.request(line + f"/releases/{plain['id']}/withdraw", {})
+    require(len(demo.request(line)["releases"]) == releases_before + 2, "被拒预看不应产生发布记录")
+
+    # 暂停唯一满足某条要求的端后，预看与直接启动都必须在冻结前拒绝。
+    demo.request(line + "/subscribers/legacy-north/pause", {"paused": True})
+    orphan = [{"wire": 1}]
+    blocked_preview = demo.request(line + "/releases/preview",
+                                   {"revision": revision, "fraction": 100, "coverage": orphan}, status=409)
+    blocked_start = demo.request(line + "/releases",
+                                 {"revision": revision, "fraction": 100, "coverage": orphan}, status=409)
+    require(blocked_preview["error"] == blocked_start["error"] == "coverage_unmatched",
+            "唯一匹配端暂停后预看和启动应给出相同冲突")
+    require(len(demo.request(line)["releases"]) == releases_before + 2, "冲突启动不得写入发布")
+    demo.request(line + "/subscribers/legacy-north/pause", {"paused": False})
+
+
 def wire_pull(demo):
     demo.advance(2, "withdraw")
     for node, interval in ((LEGACY, "poll_s"), (MODERN, "poll_ms")):
@@ -287,9 +377,10 @@ def reopen(path, demo_time):
 
 SCENARIOS = {
     "agent-enroll": agent_enroll, "draft-edit": draft_edit, "layered-preview": layered_preview, "seal-check": seal_check,
-    "trial-roster": trial_roster, "wire-pull": wire_pull, "pause-resume": pause_resume, "signed-receipt": signed_receipt,
-    "widen-settle": widen_and_settle, "withdraw": withdraw, "expire-reject": expire_and_reject,
-    "concurrent-receipt": concurrent_receipt, "audit-cursor": audit_cursor, "html-console": html_console, "reopen": reopen,
+    "trial-roster": trial_roster, "coverage-quota": coverage_quota, "wire-pull": wire_pull, "pause-resume": pause_resume,
+    "signed-receipt": signed_receipt, "widen-settle": widen_and_settle, "withdraw": withdraw,
+    "expire-reject": expire_and_reject, "concurrent-receipt": concurrent_receipt, "audit-cursor": audit_cursor,
+    "html-console": html_console, "reopen": reopen,
 }
 
 

@@ -31,6 +31,10 @@
       "command": "python3 -m examples.walkthrough trial-roster"
     },
     {
+      "workflow_id": "coverage-quota",
+      "command": "python3 -m examples.walkthrough coverage-quota"
+    },
+    {
       "workflow_id": "wire-pull",
       "command": "python3 -m examples.walkthrough wire-pull"
     },

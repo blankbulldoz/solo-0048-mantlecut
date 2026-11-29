@@ -5,7 +5,15 @@ from pathlib import Path
 
 from .errors import Rejected
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+
+
+def _migrate(db, current):
+    if current == 1:
+        db.execute("ALTER TABLE releases ADD COLUMN coverage TEXT NOT NULL DEFAULT '[]'")
+        current = 2
+    if current != SCHEMA_VERSION:
+        raise RuntimeError(f"状态库版本 {current} 不受当前服务支持")
 
 
 class Storage:
@@ -19,7 +27,14 @@ class Storage:
                 script = Path(__file__).with_name("schema.sql").read_text(encoding="utf-8")
                 db.executescript(f"BEGIN IMMEDIATE;\n{script}\nPRAGMA user_version = {SCHEMA_VERSION};\nCOMMIT;")
             elif current != SCHEMA_VERSION:
-                raise RuntimeError(f"状态库版本 {current} 不受当前服务支持")
+                db.execute("BEGIN IMMEDIATE")
+                try:
+                    _migrate(db, current)
+                    db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+                    db.commit()
+                except BaseException:
+                    db.rollback()
+                    raise
             db.execute("PRAGMA journal_mode = WAL")
 
     @contextmanager

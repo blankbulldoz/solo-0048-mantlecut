@@ -33,7 +33,10 @@ def to_control(path, form):
         case ["channels", _, "revisions", _, "seal"]:
             return path, {"generation": number(value("generation", ""))}
         case ["channels", _, "releases"]:
-            return path, {"revision": number(value("revision", "")), "fraction": number(value("fraction", ""))}
+            payload = {"revision": number(value("revision", "")), "fraction": number(value("fraction", ""))}
+            if value("coverage", "").strip():
+                payload["coverage"] = parse(value("coverage", ""))
+            return path, payload
         case ["channels", _, "releases", _, "widen" | "settle" | "withdraw"]:
             return path, {}
         case _:

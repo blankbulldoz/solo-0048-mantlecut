@@ -35,4 +35,6 @@
 
 `GET /api/channels/carbon-ridge/releases/2` 查看试发席位以及当前门槛。控制面发往同一路径的 `widen`、`settle` 或 `withdraw` 子路径，使用空对象 `{}`。创建新的发布向发布集合 POST `{"revision":1,"fraction":40}`，需先结束当前在途发布。
 
+试发可携带 `coverage` 覆盖要求，每项只允许 `site`（站点标签）和 `wire`（协议代际 1 或 2），例如 `[{"site":"north"},{"wire":1}]`。启动前先向 `POST /api/channels/carbon-ridge/releases/preview` 发送同样的 `revision`、`fraction` 与 `coverage`，返回确定性排序后的预看名单、比例席位预算 `budget`、每条要求必选的 `required` 端及各席位命中的覆盖下标。预算容纳不下必需端或没有启用端匹配时返回 409（`coverage_budget` 或 `coverage_unmatched`），预看不写入任何发布；此时直接启动也会得到同一冲突。省略 `coverage` 或留空数组维持纯比例试发。
+
 `GET /api/channels/carbon-ridge/events` 查看新到旧的事件号。下一页带 `?before=<next_before>`。

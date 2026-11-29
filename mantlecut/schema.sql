@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS releases (
     slug TEXT NOT NULL REFERENCES channels(slug),
     revision INTEGER NOT NULL REFERENCES revisions(id),
     fraction INTEGER NOT NULL CHECK (fraction BETWEEN 1 AND 100),
+    coverage TEXT NOT NULL DEFAULT '[]',
     stage TEXT NOT NULL CHECK (stage IN ('trial', 'wide', 'stable', 'withdrawn')),
     started_ms INTEGER NOT NULL,
     widened_ms INTEGER,

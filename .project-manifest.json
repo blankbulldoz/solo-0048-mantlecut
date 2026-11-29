@@ -37,6 +37,11 @@
       "responsibility": "协议字节、摘要及制品封装"
     },
     {
+      "id": "coverage",
+      "path": "mantlecut/coverage.py",
+      "responsibility": "试发覆盖要求的规范化、匹配与预算冲突核对"
+    },
+    {
       "id": "rollout",
       "path": "mantlecut/rollout.py",
       "responsibility": "灰度状态切换与门槛"
@@ -201,6 +206,28 @@
       "success": "名单稳定且新端留在稳态",
       "failure": "不满足兼容条件或并行发布时拒绝",
       "verification": "python3 -m examples.walkthrough trial-roster"
+    },
+    {
+      "id": "coverage-quota",
+      "name": "覆盖试发与预算冲突",
+      "module_ids": [
+        "control_api",
+        "rollout",
+        "cohorts",
+        "coverage",
+        "subscribers",
+        "events"
+      ],
+      "entry": "封存版本并预看试发名单",
+      "steps": [
+        "按站点与协议提出覆盖要求",
+        "预看确定性名单和比例预算",
+        "预算不足或无匹配端时在启动前拒绝",
+        "预看后暂停一台端再启动并复算冻结名单"
+      ],
+      "success": "覆盖端进入冻结名单且每条席位的命中可解释",
+      "failure": "预算冲突或无匹配端不产生发布",
+      "verification": "python3 -m examples.walkthrough coverage-quota"
     },
     {
       "id": "wire-pull",

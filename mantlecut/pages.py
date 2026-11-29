@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from . import channels, control_api, forms, inspection, revisions, rollout
+from . import channels, control_api, coverage, forms, inspection, revisions, rollout
 from .errors import Rejected, missing
 from .seed import DEFAULT_CONFIG
 from .view import EVENTS, badge, link, page, pretty, render, table, text
@@ -98,9 +98,12 @@ def _release(db, slug, raw, token):
     number = control_api.number(raw)
     data = rollout.status(db, slug, number)
     path = f"/lines/{slug}/releases/{number}"
-    roster = table(("席位", "订阅端", "试发", "领取情况", "应用回执"), (
+    requirement_labels = [coverage.describe(item) for item in data["coverage"]]
+    roster = table(("席位", "订阅端", "试发", "覆盖要求", "领取情况", "应用回执"), (
         (str(seat["rank"]), link(f"/lines/{slug}/subscribers/{seat['node']}", seat["node"]),
-         "是" if seat["trial"] else "—", badge("paused" if seat["paused"] else seat["latest"] or "unissued"),
+         "是" if seat["trial"] else "—",
+         text("、".join(requirement_labels[index] for index in seat["coverage"]) or "—"),
+         badge("paused" if seat["paused"] else seat["latest"] or "unissued"),
          f"#{seat['applied_seq']}" if seat["applied_seq"] else "—") for seat in data["seats"]
     ))
     actions = ""
@@ -112,10 +115,11 @@ def _release(db, slug, raw, token):
         waiting = "、".join(data["blockers"]) or "本阶段已满足应用门槛"
     else:
         waiting = "本轮已结束，席位保留供复核。"
+    coverage_text = "；".join(requirement_labels) if requirement_labels else "仅按比例，无额外覆盖要求"
     return page(f"发布 #{number}", render(
         "release", revision=link(f"/lines/{slug}/revisions/{data['revision']}", f"版本 #{data['revision']}"),
         release=number, badge=badge(data["stage"]), done=data["confirmed"], needed=data["required"], fraction=data["fraction"],
-        waiting=text(waiting), seats=roster, actions=actions,
+        coverage=text(coverage_text), waiting=text(waiting), seats=roster, actions=actions,
     ), slug)
 
 

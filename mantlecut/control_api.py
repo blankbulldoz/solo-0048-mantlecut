@@ -48,7 +48,9 @@ def change(db, now, path, data):
         case ["channels", slug, "revisions", revision, "seal"]:
             return revisions.seal(db, now, slug, number(revision), value("generation"))
         case ["channels", slug, "releases"]:
-            return rollout.start(db, now, slug, value("revision"), value("fraction"))
+            return rollout.start(db, now, slug, value("revision"), value("fraction"), value("coverage"))
+        case ["channels", slug, "releases", "preview"]:
+            return rollout.preview(db, slug, value("revision"), value("fraction"), value("coverage"))
         case ["channels", slug, "releases", release, ("widen" | "settle" | "withdraw") as action]:
             return rollout.advance(db, now, slug, number(release), action)
         case _:

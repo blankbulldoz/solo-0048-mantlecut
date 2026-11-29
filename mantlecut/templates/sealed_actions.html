@@ -3,6 +3,9 @@
     <input type="hidden" name="_token" value="$token">
     <input type="hidden" name="revision" value="$revision">
     <label>试发比例（%）<input name="fraction" type="number" min="1" max="100" value="25" required></label>
+    <label class="grow">覆盖要求（JSON，可留空）
+      <input name="coverage" type="text" placeholder='[{"site":"north"},{"wire":1}]'>
+    </label>
     <button class="primary">启动试发</button>
   </form>
   <form method="post" action="$line/revisions" class="inline">
