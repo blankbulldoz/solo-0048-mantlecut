@@ -8,8 +8,12 @@
     ".sql"
   ],
   "testing": "deferred",
-  "build_command": "python3 -m compileall -q mantlecut examples",
+  "build_command": "python3 -m compileall -q mantlecut examples edgeproxy",
   "workflow_checks": [
+    {
+      "workflow_id": "agent-drill",
+      "command": "python3 -m examples.agent_drill"
+    },
     {
       "workflow_id": "agent-enroll",
       "command": "python3 -m examples.walkthrough agent-enroll"

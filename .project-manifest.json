@@ -100,6 +100,21 @@
       "id": "agent_api",
       "path": "mantlecut/agent_api.py",
       "responsibility": "代理领取与回执入口"
+    },
+    {
+      "id": "edgeproxy_store",
+      "path": "edgeproxy/store.py",
+      "responsibility": "代理本地落盘与可重开收敛状态"
+    },
+    {
+      "id": "edgeproxy_client",
+      "path": "edgeproxy/client.py",
+      "responsibility": "代理侧领取与回执 HTTP 客户端"
+    },
+    {
+      "id": "edgeproxy_engine",
+      "path": "edgeproxy/engine.py",
+      "responsibility": "单调水位、回执补送与落盘复验"
     }
   ],
   "workflows": [
@@ -399,6 +414,29 @@
       "success": "继续使用原领取件并更新门槛",
       "failure": "带过期或目标已变的凭据无法新记",
       "verification": "python3 -m examples.walkthrough reopen"
+    },
+    {
+      "id": "agent-drill",
+      "name": "代理落盘重启与撤回回退",
+      "module_ids": [
+        "edgeproxy_store",
+        "edgeproxy_client",
+        "edgeproxy_engine",
+        "agent_api",
+        "offers",
+        "receipts",
+        "rollout"
+      ],
+      "entry": "两代代理各自落盘并收敛",
+      "steps": [
+        "落盘成功但回执丢失后重启幂等补送",
+        "撤回后处理编号更晚的更旧稳态",
+        "回执已送达但应答丢失后命中同一笔持久回执",
+        "复验落盘内容、回执归属与运行版本"
+      ],
+      "success": "重启后继续收敛且最终落盘与回执归属一致",
+      "failure": "旧序号覆盖新结果或重放产生第二笔回执",
+      "verification": "python3 -m examples.agent_drill"
     }
   ],
   "complexity": {
