@@ -43,6 +43,10 @@
       "command": "python3 -m examples.walkthrough signed-receipt"
     },
     {
+      "workflow_id": "matched-pull",
+      "command": "python3 -m examples.walkthrough matched-pull"
+    },
+    {
       "workflow_id": "widen-settle",
       "command": "python3 -m examples.walkthrough widen-settle"
     },

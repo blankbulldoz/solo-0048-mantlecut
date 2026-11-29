@@ -58,6 +58,7 @@ CREATE TABLE IF NOT EXISTS offers (
     issued_ms INTEGER NOT NULL,
     expires_ms INTEGER NOT NULL,
     state TEXT NOT NULL CHECK (state IN ('open', 'expired', 'superseded', 'applied', 'rejected')),
+    matched_seq INTEGER REFERENCES offers(seq),
     UNIQUE (seq, sha256),
     FOREIGN KEY (slug, node) REFERENCES subscribers(slug, node)
 );

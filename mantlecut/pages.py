@@ -124,7 +124,8 @@ def _node(db, now, slug, node, token):
     subscriber = status["subscriber"]
     target = status["target"]
     entries = table(("领取件", "发布／版本", "状态", "摘要", "签收时间", "原因"), (
-        (f"#{offer['seq']}", f"#{offer['release']} / #{offer['revision']}", badge(offer["state"]),
+        (f"#{offer['seq']}" + (f" ↔ #{offer['matched_seq']}" if offer["matched_seq"] else ""),
+         f"#{offer['release']} / #{offer['revision']}", badge(offer["state"]),
          f'<code title="{text(offer["sha256"])}">{text(offer["sha256"][:12])}</code>', text(_at(offer["received_ms"])),
          text(offer["reason"] or "—")) for offer in status["offers"]
     ))

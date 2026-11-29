@@ -181,10 +181,21 @@ def trial_roster(demo):
 
 def wire_pull(demo):
     demo.advance(2, "withdraw")
-    for node, interval in ((LEGACY, "poll_s"), (MODERN, "poll_ms")):
+    # 新登记、从未应用过制品的端必须收到完整下载，分别核对两代协议的编码形态。
+    modern = demo.request(LINE + "/subscribers", {"node": "probe-modern", "wire": 2, "tags": {"site": "east"}})
+    legacy = demo.request(LINE + "/subscribers", {"node": "probe-legacy", "wire": 1, "tags": {"site": "east"}})
+    for node, interval, token in (("probe-legacy", "poll_s", legacy["key"]),
+                                  ("probe-modern", "poll_ms", modern["key"])):
+        full = demo.pull(node, token=token)
+        require(interval in payload(full) and "matched_seq" not in full, "同稿须按协议代际完整下发")
+    # 已应用过同字节稳态的两代端重发时走免下载匹配，不再重传制品。
+    for node in (LEGACY, MODERN):
         release = demo.start(1, 100) if node == LEGACY else demo.request(LINE)["active"]
         item = demo.pull(node)
-        require(item["release"] == release["id"] and interval in payload(item), "同稿须按协议代际下发")
+        prior = next(row for row in demo.request(f"{LINE}/subscribers/{node}")["offers"]
+                     if row["state"] == "applied" and row["sha256"] == item["sha256"])
+        require(item["release"] == release["id"] and item.get("matched_seq") == prior["seq"], "同字节重发应给出匹配领取件")
+        require("body_b64" not in item, "匹配领取件不应再携带完整制品")
         require(demo.pull(node) == item, "同目标且未过期的领取件应重送")
     require(demo.pull(LEGACY, token="wrong", status=401)["error"] == "invalid_key", "订阅端凭据应绑定身份")
 
@@ -210,6 +221,66 @@ def signed_receipt(demo):
     replay = demo.receipt(node, offer)
     require(not first["replayed"] and replay["replayed"] and replay["received_ms"] == first["received_ms"], "重送不应改写回执")
     require(demo.receipt(node, offer, "rejected", reason="执行拒绝", status=409)["error"] == "receipt_conflict", "重送不得改写终态")
+
+
+def matched_pull(demo):
+    # 用与稳态封存版完全相同的内容启动新发布：同标签同协议会合成同字节制品。
+    demo.advance(2, "withdraw")
+    source = demo.request(f"{LINE}/revisions/1")
+    sealed = demo.seal(demo.draft(base=source["base"], layers=source["layers"]))
+    trial = demo.start(sealed["id"], 100)
+    prior_digests = {}
+    for node in (LEGACY, MODERN):
+        matched = demo.pull(node)
+        prior = next(item for item in demo.request(f"{LINE}/subscribers/{node}")["offers"]
+                     if item["state"] == "applied" and item["sha256"] == matched["sha256"])
+        require(matched["kind"] == "offer" and matched["release"] == trial["id"], "同内容应仍按本轮发布发件")
+        require(matched.get("matched_seq") == prior["seq"] and "body_b64" not in matched,
+                "已应用同字节制品的端应免下载，并指回原应用轮次")
+        require(matched["sha256"] == prior["sha256"], "匹配件与原应用件必须是同字节摘要")
+        prior_digests[node] = prior["sha256"]
+        # 验收一：已应用但应答丢失——同一未过期领取件原样可重取，回执重送幂等返回原记录。
+        require(demo.pull(node) == matched, "匹配领取件在签收前应可原样重送")
+        record = demo.receipt(node, matched)
+        require(not record["replayed"] and record["seq"] == matched["seq"], "免下载签收仍应是本轮新回执")
+        replay = demo.receipt(node, matched)
+        require(replay["replayed"] and replay["seq"] == matched["seq"], "应答丢失后的回执重送应幂等")
+    for seat in demo.status(trial["id"])["seats"]:
+        if seat["applied_seq"] is None:
+            node = seat["node"]
+            offer = demo.pull(node)
+            require(offer.get("matched_seq") and "body_b64" not in offer, "其余已应用过稳态的端同样应免下载")
+            demo.receipt(node, offer)
+    status = demo.status(trial["id"])
+    require(status["confirmed"] == 5 and not status["blockers"], "免下载回执应计入本轮发布门槛")
+    releases = {seat["node"]: seat for seat in status["seats"]}
+    for node in (LEGACY, MODERN):
+        history = demo.request(f"{LINE}/subscribers/{node}")["offers"]
+        rounds = [item for item in history if item["state"] == "applied"]
+        require(len({item["release"] for item in rounds}) >= 2, "报告应能分清每轮确认")
+        require(releases[node]["applied_seq"] == rounds[0]["seq"], "各轮应用证据应按发布分别留存")
+
+    # 验收二：仅下载从未应用——同摘要的旧件处于 open/expired，不得当作已持有。
+    green = "late-green"
+    registered = demo.request(LINE + "/subscribers", {"node": green, "wire": 2, "tags": {"site": "west"}})
+    first = demo.pull(green, token=registered["key"])
+    require("body_b64" in first and "matched_seq" not in first, "从未应用的新端必须走完整下载")
+    demo.demo_time.now = first["expires_ms"]
+    stale = demo.pull(green, token=registered["key"])
+    require(stale["seq"] > first["seq"] and "body_b64" in stale and "matched_seq" not in stale,
+            "仅下载未应用的过期件不能触发免下载匹配")
+    demo.receipt(green, stale, token=registered["key"])
+
+    # 验收三：两代代理各自的相同内容——代际 1 与代际 2 字节不同，匹配只在各自代际内成立。
+    require(prior_digests[LEGACY] != prior_digests[MODERN], "两代协议即使配置相同也应合成不同字节")
+    for name in (LEGACY, MODERN):
+        history = demo.request(f"{LINE}/subscribers/{name}")["offers"]
+        matched_rows = [item for item in history if item["matched_seq"] is not None]
+        require(matched_rows and all(item["sha256"] == prior_digests[name] for item in matched_rows),
+                f"{name} 的匹配件只能引用本端本代际的同字节应用记录")
+    events_page = demo.request(LINE + "/events")
+    require(any(e["kind"] == "offer_matched" and e["detail"].get("matched_seq") for e in events_page["events"]),
+            "免下载匹配应留下可按轮次追查的审计事件")
 
 
 def widen_and_settle(demo):
@@ -288,6 +359,7 @@ def reopen(path, demo_time):
 SCENARIOS = {
     "agent-enroll": agent_enroll, "draft-edit": draft_edit, "layered-preview": layered_preview, "seal-check": seal_check,
     "trial-roster": trial_roster, "wire-pull": wire_pull, "pause-resume": pause_resume, "signed-receipt": signed_receipt,
+    "matched-pull": matched_pull,
     "widen-settle": widen_and_settle, "withdraw": withdraw, "expire-reject": expire_and_reject,
     "concurrent-receipt": concurrent_receipt, "audit-cursor": audit_cursor, "html-console": html_console, "reopen": reopen,
 }

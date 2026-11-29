@@ -5,7 +5,7 @@ from pathlib import Path
 
 from .errors import Rejected
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 class Storage:
@@ -19,8 +19,19 @@ class Storage:
                 script = Path(__file__).with_name("schema.sql").read_text(encoding="utf-8")
                 db.executescript(f"BEGIN IMMEDIATE;\n{script}\nPRAGMA user_version = {SCHEMA_VERSION};\nCOMMIT;")
             elif current != SCHEMA_VERSION:
-                raise RuntimeError(f"状态库版本 {current} 不受当前服务支持")
+                self._migrate(db, current)
             db.execute("PRAGMA journal_mode = WAL")
+
+    def _migrate(self, db, current):
+        if current == 1:
+            db.executescript(
+                "BEGIN IMMEDIATE;\n"
+                "ALTER TABLE offers ADD COLUMN matched_seq INTEGER REFERENCES offers(seq);\n"
+                f"PRAGMA user_version = {SCHEMA_VERSION};\n"
+                "COMMIT;"
+            )
+            return
+        raise RuntimeError(f"状态库版本 {current} 不受当前服务支持")
 
     @contextmanager
     def connection(self):

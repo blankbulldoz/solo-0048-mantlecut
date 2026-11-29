@@ -26,4 +26,6 @@ python3 -m examples.walkthrough
 
 代理调用 `/agents/<slug>/<node>/pull` 和 `/agents/<slug>/<node>/receipts`，请求携带 `Authorization: Bearer <领取密钥>`。领取响应包含 `seq`、`revision`、`release`、`expires_ms`、`sha256` 及 Base64 制品 `body_b64`。代理核验 Base64 解码后 UTF-8 字节的摘要，应用后以 `seq`、`sha256` 和 `applied` 提交回执，也可提交 `rejected` 和原因。`idle` 表示当前无待应用领取件。
 
+若本端此前已应用过同 SHA-256 字节的制品，新一轮发布即使内容完全相同也会下发新的领取件（新的 `seq` 与 `release`），但响应省略 `body_b64` 并附带 `matched_seq` 指回原应用轮次：代理用本地已持有字节核对 `sha256` 后即可直接签收，免走一次完整下载。签收仍是本轮发布的新回执，门槛、审计和端视图按新 `seq` 分别留痕；只下载但从未成功应用的领取件不会触发免下载。
+
 自动化测试延后。`python3 -m compileall -q mantlecut examples` 执行离线构建检查，场景复走启动真实 HTTP 服务并使用临时 SQLite 状态。
