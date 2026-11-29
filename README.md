@@ -14,7 +14,7 @@ python3 -m mantlecut --seed
 
 ## 动手操作
 
-在「配置线」创建草稿，粘贴基础 JSON 和标签叠层数组，选择已登记订阅端预览。可从封存版复制草稿。封存后可启动指定比例的试发。「发布」显示端是否属于试发席位、是否已成功应用，以及扩大和切稳门槛。「订阅端」可以暂停或恢复取件。「审计记录」按持久事件号列出实际发生的操作。
+在「配置线」创建草稿，粘贴基础 JSON 和标签叠层数组，选择已登记订阅端预览。可从封存版复制草稿。封存后可启动指定比例的试发，也可填写「预约激活时刻」提前送包、把实际应用留到夜间维护窗：预约阶段代理能先领到制品，但到点前回执会被拒绝；激活以服务端时钟为准，到点由下一次代理交互自动开闸，或在发布页点「立即激活」。「发布」显示端是否属于试发席位、是否已提前拿到包、是否已成功应用（两组名单分别可查）以及扩大和切稳门槛，错过维护窗的端会标注漏窗并在扩大后补应用。「订阅端」可以暂停或恢复取件。「审计记录」按持久事件号列出实际发生的操作。
 
 ## HTTP 接口
 
@@ -24,6 +24,6 @@ python3 -m mantlecut --seed
 python3 -m examples.walkthrough
 ```
 
-代理调用 `/agents/<slug>/<node>/pull` 和 `/agents/<slug>/<node>/receipts`，请求携带 `Authorization: Bearer <领取密钥>`。领取响应包含 `seq`、`revision`、`release`、`expires_ms`、`sha256` 及 Base64 制品 `body_b64`。代理核验 Base64 解码后 UTF-8 字节的摘要，应用后以 `seq`、`sha256` 和 `applied` 提交回执，也可提交 `rejected` 和原因。`idle` 表示当前无待应用领取件。
+代理调用 `/agents/<slug>/<node>/pull` 和 `/agents/<slug>/<node>/receipts`，请求携带 `Authorization: Bearer <领取密钥>`。领取响应包含 `seq`、`revision`、`release`、`expires_ms`、`sha256` 及 Base64 制品 `body_b64`；预约发布的领取件另含 `mode: "scheduled"`、`activate_at_ms` 和 `server_now_ms`，其 `expires_ms` 自激活时刻起算。代理核验 Base64 解码后 UTF-8 字节的摘要，应用后以 `seq`、`sha256` 和 `applied` 提交回执，也可提交 `rejected` 和原因。激活点前提交的回执返回 409 `activation_pending`，不写入终局；时间以服务端为准，端时钟偏差不影响判定。`idle` 表示当前无待应用领取件。
 
 自动化测试延后。`python3 -m compileall -q mantlecut examples` 执行离线构建检查，场景复走启动真实 HTTP 服务并使用临时 SQLite 状态。

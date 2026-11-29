@@ -30,13 +30,15 @@ CREATE TABLE IF NOT EXISTS releases (
     slug TEXT NOT NULL REFERENCES channels(slug),
     revision INTEGER NOT NULL REFERENCES revisions(id),
     fraction INTEGER NOT NULL CHECK (fraction BETWEEN 1 AND 100),
-    stage TEXT NOT NULL CHECK (stage IN ('trial', 'wide', 'stable', 'withdrawn')),
+    stage TEXT NOT NULL CHECK (stage IN ('scheduled', 'trial', 'wide', 'stable', 'withdrawn')),
     started_ms INTEGER NOT NULL,
+    activate_at_ms INTEGER,
+    activated_ms INTEGER,
     widened_ms INTEGER,
     ended_ms INTEGER
 );
 CREATE UNIQUE INDEX IF NOT EXISTS one_inflight_release ON releases(slug)
-    WHERE stage IN ('trial', 'wide');
+    WHERE stage IN ('scheduled', 'trial', 'wide');
 CREATE INDEX IF NOT EXISTS releases_by_channel ON releases(slug, id DESC);
 CREATE TABLE IF NOT EXISTS seats (
     release INTEGER NOT NULL REFERENCES releases(id),
@@ -48,6 +50,15 @@ CREATE TABLE IF NOT EXISTS seats (
     UNIQUE (release, rank),
     FOREIGN KEY (slug, node) REFERENCES subscribers(slug, node)
 );
+-- 预约件在激活窗口内未被应用的端：本轮试发期间退回稳态，扩大后才重新适用。
+CREATE TABLE IF NOT EXISTS rollout_misses (
+    release INTEGER NOT NULL REFERENCES releases(id),
+    slug TEXT NOT NULL,
+    node TEXT NOT NULL,
+    at_ms INTEGER NOT NULL,
+    PRIMARY KEY (release, node),
+    FOREIGN KEY (slug, node) REFERENCES subscribers(slug, node)
+);
 CREATE TABLE IF NOT EXISTS offers (
     seq INTEGER PRIMARY KEY AUTOINCREMENT,
     slug TEXT NOT NULL,
@@ -56,6 +67,7 @@ CREATE TABLE IF NOT EXISTS offers (
     sha256 TEXT NOT NULL,
     payload BLOB NOT NULL,
     issued_ms INTEGER NOT NULL,
+    activate_at_ms INTEGER,
     expires_ms INTEGER NOT NULL,
     state TEXT NOT NULL CHECK (state IN ('open', 'expired', 'superseded', 'applied', 'rejected')),
     UNIQUE (seq, sha256),

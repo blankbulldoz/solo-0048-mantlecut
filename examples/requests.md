@@ -35,4 +35,16 @@
 
 `GET /api/channels/carbon-ridge/releases/2` 查看试发席位以及当前门槛。控制面发往同一路径的 `widen`、`settle` 或 `withdraw` 子路径，使用空对象 `{}`。创建新的发布向发布集合 POST `{"revision":1,"fraction":40}`，需先结束当前在途发布。
 
+## 预约激活（维护窗送包）
+
+创建发布时附加 `activate_at_ms` 即可预约，取值为维护窗开始的服务端 epoch 毫秒，必须晚于当前时间：
+
+```json
+{"revision": 3, "fraction": 40, "activate_at_ms": 1760086400000}
+```
+
+发布先处于 `scheduled` 阶段，席位立即冻结。代理 `pull` 会提前拿到 `mode: "scheduled"` 的领取件，其中 `activate_at_ms` 是激活时刻、`server_now_ms` 是服务端当前时钟、`expires_ms` 等于激活时刻加 TTL。激活点前提交任何回执都得到 409 `activation_pending`，不留终局也不计入灰度；端本地时钟快慢都不参与判定。
+
+到点后下一次代理交互自动激活，也可由运维 `POST /api/channels/carbon-ridge/releases/3/activate`（空对象）提前开闸。激活前可 `withdraw` 撤回，预约件随即目标失效，该轮不产生任何应用证据。激活窗口内未应用的预约件过期后，该端在发布详情中列入漏窗名单，试发期间退回稳态，扩大后重新适用并补应用。
+
 `GET /api/channels/carbon-ridge/events` 查看新到旧的事件号。下一页带 `?before=<next_before>`。

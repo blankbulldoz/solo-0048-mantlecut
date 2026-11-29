@@ -25,7 +25,7 @@ def read(db, now, path, query):
         case ["channels", slug, "revisions", value, "preflight"]:
             return revisions.preflight(db, revisions.get(db, slug, number(value)))
         case ["channels", slug, "releases", value]:
-            return rollout.status(db, slug, number(value))
+            return rollout.status(db, slug, number(value), now)
         case ["channels", slug, "events"]:
             return inspection.audit_page(db, slug, number(query["before"]) if "before" in query else MAX_NUMBER)
         case _:
@@ -48,8 +48,8 @@ def change(db, now, path, data):
         case ["channels", slug, "revisions", revision, "seal"]:
             return revisions.seal(db, now, slug, number(revision), value("generation"))
         case ["channels", slug, "releases"]:
-            return rollout.start(db, now, slug, value("revision"), value("fraction"))
-        case ["channels", slug, "releases", release, ("widen" | "settle" | "withdraw") as action]:
+            return rollout.start(db, now, slug, value("revision"), value("fraction"), value("activate_at"))
+        case ["channels", slug, "releases", release, ("activate" | "widen" | "settle" | "withdraw") as action]:
             return rollout.advance(db, now, slug, number(release), action)
         case _:
             raise missing("接口")

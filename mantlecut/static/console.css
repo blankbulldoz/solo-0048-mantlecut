@@ -70,6 +70,7 @@ th { color: var(--muted); font-size: 12px; font-weight: 700; white-space: nowrap
 td { overflow-wrap: anywhere; }
 .badge { display: inline-block; border: 1px solid #d9dfd1; border-radius: .35rem; padding: .15rem .43rem; color: #354939; background: #eef0e7; font-weight: 650; font-size: 12px; white-space: nowrap; }
 .badge.trial, .badge.wide { color: #55431a; background: var(--gold); border-color: #e5d28f; }
+.badge.scheduled { color: #2c435e; background: #e2eaf4; border-color: #c3d2e4; }
 .badge.stable, .badge.applied, .badge.enabled { color: #204f31; background: var(--fresh); border-color: #cedcb3; }
 .badge.rejected, .badge.withdrawn { color: #703429; background: #f8e6df; border-color: #eac8bc; }
 .current-release { border-top: .3rem solid #60824b; background: #f3f5e7; }

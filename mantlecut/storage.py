@@ -5,7 +5,24 @@ from pathlib import Path
 
 from .errors import Rejected
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+
+# 代际 2 增加预约激活列与漏窗标记。旧库中的发布与领取件均为即时语义，新列保持 NULL。
+MIGRATIONS = {
+    2: (
+        "ALTER TABLE releases ADD COLUMN activate_at_ms INTEGER",
+        "ALTER TABLE releases ADD COLUMN activated_ms INTEGER",
+        "ALTER TABLE offers ADD COLUMN activate_at_ms INTEGER",
+        """CREATE TABLE IF NOT EXISTS rollout_misses (
+               release INTEGER NOT NULL REFERENCES releases(id),
+               slug TEXT NOT NULL,
+               node TEXT NOT NULL,
+               at_ms INTEGER NOT NULL,
+               PRIMARY KEY (release, node),
+               FOREIGN KEY (slug, node) REFERENCES subscribers(slug, node)
+           )""",
+    ),
+}
 
 
 class Storage:
@@ -18,6 +35,13 @@ class Storage:
             if current == 0:
                 script = Path(__file__).with_name("schema.sql").read_text(encoding="utf-8")
                 db.executescript(f"BEGIN IMMEDIATE;\n{script}\nPRAGMA user_version = {SCHEMA_VERSION};\nCOMMIT;")
+            elif current < SCHEMA_VERSION:
+                db.execute("BEGIN IMMEDIATE")
+                for version in range(current + 1, SCHEMA_VERSION + 1):
+                    for statement in MIGRATIONS[version]:
+                        db.execute(statement)
+                db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+                db.commit()
             elif current != SCHEMA_VERSION:
                 raise RuntimeError(f"状态库版本 {current} 不受当前服务支持")
             db.execute("PRAGMA journal_mode = WAL")

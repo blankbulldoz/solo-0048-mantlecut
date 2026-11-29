@@ -63,8 +63,11 @@ class Demo:
     def seal(self, revision, status=200):
         return self.request(f"{LINE}/revisions/{revision['id']}/seal", {"generation": revision["generation"]}, status=status)
 
-    def start(self, revision, fraction=100, status=200):
-        return self.request(LINE + "/releases", {"revision": revision, "fraction": fraction}, status=status)
+    def start(self, revision, fraction=100, status=200, activate_at=None):
+        data = {"revision": revision, "fraction": fraction}
+        if activate_at is not None:
+            data["activate_at"] = activate_at
+        return self.request(LINE + "/releases", data, status=status)
 
     def advance(self, release, action, status=200):
         return self.request(f"{LINE}/releases/{release}/{action}", {}, status=status)
@@ -242,6 +245,103 @@ def expire_and_reject(demo):
     require(demo.advance(2, "widen", 409)["error"] == "receipts_pending", "拒绝不计入放量门槛")
 
 
+def scheduled_clock_skew(demo):
+    """时钟有偏差的端：权威时间只认服务端，预约期回执一律挂起，到点后才计入灰度。"""
+    demo.advance(2, "withdraw")
+    sealed = demo.seal(demo.draft())
+    activate_at = demo.demo_time.now + 60_000
+    release = demo.start(sealed["id"], 25, activate_at=activate_at)
+    require(release["stage"] == "scheduled" and release["scheduled"] and release["required"] == 0, "预约发布在激活前不计任何灰度门槛")
+    trial_nodes = [seat["node"] for seat in release["seats"] if seat["trial"]]
+    node = trial_nodes[0]
+    early = demo.pull(node)
+    require(early["mode"] == "scheduled" and early["activate_at_ms"] == activate_at, "预约领取件应显式告知激活时刻")
+    require(early["server_now_ms"] == demo.demo_time.now and early["expires_ms"] == activate_at + 1000, "响应回传服务端时钟，TTL 自激活时刻起算")
+    # 端本地时钟快了 10 分钟：它自以为维护窗已到，但服务端尚未放行。
+    require(demo.receipt(node, early, status=409)["error"] == "activation_pending", "激活点前的应用回执必须拒绝且不留终局")
+    board = demo.status(release["id"])
+    require(node in board["staged_nodes"] and node in board["delivered_nodes"] and node not in board["applied_nodes"],
+            "提前拿到包的代理与实际应用的代理必须分别可查")
+    require(demo.advance(release["id"], "widen", 409)["error"] == "release_stage", "预约未激活时扩大操作本身不成立，门槛仍全部挂起")
+    # 端本地时钟慢了 5 分钟也无妨：服务端时钟已到点，下一次交互惰性激活。
+    demo.demo_time.now = activate_at
+    applied = demo.receipt(node, early)
+    require(not applied["replayed"], "激活当刻同一件即可落账，无需重新领取")
+    active = demo.status(release["id"])
+    require(active["stage"] == "trial" and active["activated_ms"] == activate_at and node in active["applied_nodes"],
+            "激活后应用回执才计入灰度")
+    events = demo.request(f"{LINE}/events")["events"]
+    require(any(e["kind"] == "release_activated" and e["detail"]["release"] == release["id"] for e in events), "激活应留持久审计事件")
+
+
+def scheduled_missed_window(demo):
+    """错过整段维护窗的端：预约件过期失效并退回稳态，该端不计入本轮灰度，其余端可推进。"""
+    demo.advance(2, "withdraw")
+    sealed = demo.seal(demo.draft())
+    activate_at = demo.demo_time.now + 60_000
+    release = demo.start(sealed["id"], 25, activate_at=activate_at)
+    trial_nodes = [seat["node"] for seat in release["seats"] if seat["trial"]]
+    node = trial_nodes[0]
+    early = demo.pull(node)
+    require(early["mode"] == "scheduled" and early["expires_ms"] == activate_at + 1000, "维护窗前先把包送到端上，TTL 自激活时刻起算")
+    # 该端整个维护窗都离线：跨过激活点和 TTL 之后才回来。
+    demo.demo_time.now = early["expires_ms"] + 30_000
+    require(demo.receipt(node, early, status=409)["error"] == "offer_expired", "过期预约件不得再提交回执")
+    again = demo.pull(node)
+    require(again["kind"] == "offer" and again["mode"] == "immediate" and again["seq"] > early["seq"] and again["release"] == 1,
+            "错过窗口的端重新取到的是当前稳态 #1，而非已失效的候选")
+    demo.receipt(node, again)
+    require(demo.pull(node)["reason"] == "current", "稳态应用后进入 current，不再重复发件")
+    board = demo.status(release["id"])
+    require(node in board["missed_nodes"] and node not in board["applied_nodes"], "漏窗事实落账，该端不持有本轮任何应用证据")
+    history = demo.request(f"{LINE}/subscribers/{node}")["offers"]
+    require(history[1]["seq"] == early["seq"] and history[1]["state"] == "expired" and history[1]["activate_at_ms"] == activate_at,
+            "预约与失效事实保留在端视图，激活时刻可追溯")
+    # 其余试发席位正常确认后可以扩大；扩大后漏窗端重新适用本轮版本。
+    for seat in board["seats"]:
+        if seat["trial"] and not seat["applied_seq"] and not seat["missed"]:
+            demo.receipt(seat["node"], demo.pull(seat["node"]))
+    widened = demo.advance(release["id"], "widen")
+    require(widened["stage"] == "wide", "漏窗端不阻塞其他试发席位的扩大决策")
+    catch_up = demo.pull(node)
+    require(catch_up["release"] == release["id"] and catch_up["seq"] > again["seq"], "扩大后漏窗端才重新领取候选版本")
+    demo.receipt(node, catch_up)
+    # 扩大后全部冻结席位（含此前留在稳态的非试发端）都须确认才能切稳。
+    for seat in demo.status(release["id"])["seats"]:
+        if not seat["applied_seq"]:
+            demo.receipt(seat["node"], demo.pull(seat["node"]))
+    settled = demo.advance(release["id"], "settle")
+    require(settled["stage"] == "stable" and settled["confirmed"] == len(settled["seats"]),
+            "全量确认后切稳；漏窗端的灰度计入时点是扩大后的补应用，而非预约激活时刻")
+
+
+def scheduled_withdraw_before_activation(demo):
+    """到点前撤回的一次试发：预约件全部目标失效，该发布永不产生应用、永不计入灰度。"""
+    demo.advance(2, "withdraw")
+    sealed = demo.seal(demo.draft())
+    activate_at = demo.demo_time.now + 90_000
+    release = demo.start(sealed["id"], 100, activate_at=activate_at)
+    first_node = release["seats"][0]["node"]
+    staged = demo.pull(first_node)
+    require(staged["mode"] == "scheduled", "撤回前已把预约包送到端上")
+    result = demo.advance(release["id"], "withdraw")
+    require(result["stage"] == "withdrawn", "预约发布可在激活前撤回")
+    require(demo.receipt(first_node, staged, status=409)["error"] == "superseded_offer", "撤回后预约件不可再确认")
+    demo.demo_time.now = activate_at + 10_000
+    late = demo.pull(first_node)
+    require(late["release"] == 1 and late["mode"] == "immediate" and late["seq"] > staged["seq"],
+            "到点后端不会应用候选，而是重新领取稳态 #1")
+    board = demo.status(release["id"])
+    require(board["confirmed"] == 0 and board["applied_nodes"] == [] and board["required"] == 0,
+            "被撤回的预约发布没有任何应用证据，也不形成灰度门槛")
+    demo.receipt(first_node, late)
+    require(demo.pull(first_node)["reason"] == "current", "最终生效的是撤回前的稳态版本")
+    # 撤回后可立即用新稿重新预约下一个维护窗。
+    next_sealed = demo.seal(demo.draft())
+    next_release = demo.start(next_sealed["id"], 50, activate_at=demo.demo_time.now + 120_000)
+    require(next_release["stage"] == "scheduled", "撤回释放在途名额后应能重新预约发布")
+
+
 def concurrent_receipt(demo):
     node = demo.status()["blockers"][0]
     with ThreadPoolExecutor(max_workers=2) as pool:
@@ -289,6 +389,8 @@ SCENARIOS = {
     "agent-enroll": agent_enroll, "draft-edit": draft_edit, "layered-preview": layered_preview, "seal-check": seal_check,
     "trial-roster": trial_roster, "wire-pull": wire_pull, "pause-resume": pause_resume, "signed-receipt": signed_receipt,
     "widen-settle": widen_and_settle, "withdraw": withdraw, "expire-reject": expire_and_reject,
+    "scheduled-clock-skew": scheduled_clock_skew, "scheduled-missed-window": scheduled_missed_window,
+    "scheduled-withdraw-early": scheduled_withdraw_before_activation,
     "concurrent-receipt": concurrent_receipt, "audit-cursor": audit_cursor, "html-console": html_console, "reopen": reopen,
 }
 

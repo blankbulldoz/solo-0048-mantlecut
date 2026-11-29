@@ -20,16 +20,19 @@ def _channel_index(db, token):
     return page("配置线", render("index", tiles=tiles or '<p class="muted">建一条配置线，开始登记代理。</p>', token=text(token)))
 
 
-def _overview(db, slug, token):
+def _overview(db, now, slug, token):
     board = inspection.overview(db, slug)
     path = f"/lines/{slug}"
     active = board["active"]
     steady = board["channel"]["stable_release"]
     if active:
-        status = rollout.status(db, slug, active["id"])
-        work = render("active", label=badge(active["stage"]), release=link(f'{path}/releases/{active["id"]}', f'发布 #{active["id"]}'),
+        status = rollout.status(db, slug, active["id"], now)
+        stage_key = "scheduled" if status["scheduled"] else active["stage"]
+        work = render("active", label=badge(stage_key), release=link(f'{path}/releases/{active["id"]}', f'发布 #{active["id"]}'),
                       done=status["confirmed"], required=status["required"],
                       meter=status["confirmed"] * 100 // max(status["required"], 1), revision=active["revision"])
+        if status["scheduled"]:
+            work += f'<p class="waiting">预约激活 {text(_at(active["activate_at_ms"]))}：可提前送包，激活后回执才计入灰度。</p>'
     else:
         work = '<p class="muted">当前没有在途发布。</p>'
     table_revisions = table(("版本", "阶段", "来源", "封存时间"), (
@@ -94,17 +97,34 @@ def _revision(db, now, slug, raw, token, query):
     ), slug)
 
 
-def _release(db, slug, raw, token):
+def _release(db, now, slug, raw, token):
     number = control_api.number(raw)
-    data = rollout.status(db, slug, number)
+    # 页面读路径按服务端时钟判断预约是否到点，但不在这里触发状态切换。
+    data = rollout.status(db, slug, number, now)
     path = f"/lines/{slug}/releases/{number}"
-    roster = table(("席位", "订阅端", "试发", "领取情况", "应用回执"), (
+    roster = table(("席位", "订阅端", "试发", "领取情况", "应用回执", "漏窗"), (
         (str(seat["rank"]), link(f"/lines/{slug}/subscribers/{seat['node']}", seat["node"]),
          "是" if seat["trial"] else "—", badge("paused" if seat["paused"] else seat["latest"] or "unissued"),
-         f"#{seat['applied_seq']}" if seat["applied_seq"] else "—") for seat in data["seats"]
+         f"#{seat['applied_seq']}" if seat["applied_seq"] else "—", "是" if seat["missed"] else "—")
+        for seat in data["seats"]
+    ))
+    schedule = (
+        f'<p class="waiting">预约激活时刻 {_at(data["activate_at_ms"])}'
+        + (f'，已于 {_at(data["activated_ms"])} 激活' if data["activated_ms"] else "，到点前回执挂起、不计入灰度")
+        + "</p>"
+    ) if data["activate_at_ms"] is not None else ""
+    delivery = table(("分组", "订阅端"), (
+        ("提前拿到包（持有开放领取件）", text("、".join(data["staged_nodes"]) or "—")),
+        ("已领取过本轮制品", text("、".join(data["delivered_nodes"]) or "—")),
+        ("已成功应用并计入灰度", text("、".join(data["applied_nodes"]) or "—")),
+        ("错过激活窗口（扩大后补应用）", text("、".join(data["missed_nodes"]) or "—")),
     ))
     actions = ""
-    if data["stage"] in {"trial", "wide"}:
+    if data["stage"] == "scheduled":
+        actions += forms.button(f"{path}/activate", "立即激活", token, "primary")
+        actions += forms.button(f"{path}/withdraw", "撤回试发", token, "danger")
+        waiting = "预约未激活：可提前送达制品，激活后应用回执才计入灰度。"
+    elif data["stage"] in {"trial", "wide"}:
         action, label = ("widen", "扩大到冻结全量") if data["stage"] == "trial" else ("settle", "切为稳态")
         if not data["blockers"]:
             actions += forms.button(f"{path}/{action}", label, token, "primary")
@@ -114,8 +134,9 @@ def _release(db, slug, raw, token):
         waiting = "本轮已结束，席位保留供复核。"
     return page(f"发布 #{number}", render(
         "release", revision=link(f"/lines/{slug}/revisions/{data['revision']}", f"版本 #{data['revision']}"),
-        release=number, badge=badge(data["stage"]), done=data["confirmed"], needed=data["required"], fraction=data["fraction"],
-        waiting=text(waiting), seats=roster, actions=actions,
+        release=number, badge=badge("scheduled" if data["scheduled"] else data["stage"]),
+        done=data["confirmed"], needed=data["required"], fraction=data["fraction"],
+        waiting=text(waiting), seats=roster, actions=actions, schedule=schedule, delivery=delivery,
     ), slug)
 
 
@@ -123,8 +144,9 @@ def _node(db, now, slug, node, token):
     status = inspection.subscriber_state(db, now, slug, node)
     subscriber = status["subscriber"]
     target = status["target"]
-    entries = table(("领取件", "发布／版本", "状态", "摘要", "签收时间", "原因"), (
+    entries = table(("领取件", "发布／版本", "状态", "预约激活", "摘要", "签收时间", "原因"), (
         (f"#{offer['seq']}", f"#{offer['release']} / #{offer['revision']}", badge(offer["state"]),
+         text(_at(offer["activate_at_ms"]) if offer["activate_at_ms"] else "—"),
          f'<code title="{text(offer["sha256"])}">{text(offer["sha256"][:12])}</code>', text(_at(offer["received_ms"])),
          text(offer["reason"] or "—")) for offer in status["offers"]
     ))
@@ -152,11 +174,11 @@ def read(db, now, path, query, token):
         case []:
             return _channel_index(db, token)
         case ["lines", slug]:
-            return _overview(db, slug, token)
+            return _overview(db, now, slug, token)
         case ["lines", slug, "revisions", number]:
             return _revision(db, now, slug, number, token, query)
         case ["lines", slug, "releases", number]:
-            return _release(db, slug, number, token)
+            return _release(db, now, slug, number, token)
         case ["lines", slug, "subscribers", node]:
             return _node(db, now, slug, node, token)
         case ["lines", slug, "events"]:

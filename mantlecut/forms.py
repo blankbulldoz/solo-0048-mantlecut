@@ -33,8 +33,12 @@ def to_control(path, form):
         case ["channels", _, "revisions", _, "seal"]:
             return path, {"generation": number(value("generation", ""))}
         case ["channels", _, "releases"]:
-            return path, {"revision": number(value("revision", "")), "fraction": number(value("fraction", ""))}
-        case ["channels", _, "releases", _, "widen" | "settle" | "withdraw"]:
+            data = {"revision": number(value("revision", "")), "fraction": number(value("fraction", ""))}
+            scheduled = value("activate_at", "")
+            if scheduled:
+                data["activate_at"] = number(scheduled)
+            return path, data
+        case ["channels", _, "releases", _, "activate" | "widen" | "settle" | "withdraw"]:
             return path, {}
         case _:
             raise missing("表单")

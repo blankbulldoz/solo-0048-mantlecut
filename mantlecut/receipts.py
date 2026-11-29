@@ -1,7 +1,7 @@
 import hmac
 import re
 
-from . import events, offers, targets
+from . import cohorts, events, offers, rollout, targets
 from .errors import Rejected, conflict
 from .inputs import integer, short_text
 
@@ -27,7 +27,18 @@ def accept(db, now, subscriber, seq, fingerprint, result, reason):
         return dict(existing, replayed=True)
     if subscriber["paused"]:
         raise conflict("paused_subscriber", "订阅端处于暂停状态")
+    # 到点先激活，保证激活当刻的回执可落账；端时钟不参与判定。
+    rollout.activate_due(db, now, slug)
+    release = db.execute("SELECT * FROM releases WHERE id = ?", (offer["release"],)).fetchone()
+    if rollout.is_scheduled(dict(release), now):
+        raise conflict(
+            "activation_pending",
+            f"预约发布尚未到激活时刻 {release['activate_at_ms']}，请在维护窗开启后再提交回执",
+        )
     if offer["state"] == "expired" or (offer["state"] == "open" and offer["expires_ms"] <= now):
+        # 预约件在激活窗口开启后仍未应用才算漏窗；此时发布必然已离开预约阶段。
+        if offer["activate_at_ms"] is not None and now >= offer["activate_at_ms"]:
+            cohorts.mark_missed(db, offer["release"], slug, node, now)
         raise conflict("offer_expired", "领取件已过期，请重新领取")
     desired = targets.for_node(db, slug, node)
     if offer["state"] != "open" or desired is None or desired["id"] != offer["release"]:

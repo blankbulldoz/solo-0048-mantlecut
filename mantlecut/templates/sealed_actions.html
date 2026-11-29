@@ -3,6 +3,7 @@
     <input type="hidden" name="_token" value="$token">
     <input type="hidden" name="revision" value="$revision">
     <label>试发比例（%）<input name="fraction" type="number" min="1" max="100" value="25" required></label>
+    <label>预约激活时刻（毫秒，留空立即试发）<input name="activate_at" type="number" min="1" placeholder="例如维护窗开始的 epoch ms"></label>
     <button class="primary">启动试发</button>
   </form>
   <form method="post" action="$line/revisions" class="inline">
