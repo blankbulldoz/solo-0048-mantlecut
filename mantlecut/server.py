@@ -4,7 +4,7 @@ import secrets
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import agent_api, control_api, forms, http_input, pages
+from . import agent_api, capacity_pages, control_api, forms, http_input, pages
 from .errors import Rejected, missing
 from .view import page, render, text
 
@@ -76,7 +76,8 @@ class Handler(BaseHTTPRequestHandler):
             if write:
                 return self._form(path)
             with self.server.storage.transaction() as (db, now):
-                content = pages.read(db, now, path, query, self.server.token)
+                content = capacity_pages.read(db, path, query, self.server.token) if path[:1] == ["capacity"] \
+                    else pages.read(db, now, path, query, self.server.token)
             return self._html(content)
         except Rejected as exc:
             if self.path.startswith(("/api/", "/agents/", "/health")):
@@ -100,14 +101,19 @@ class Handler(BaseHTTPRequestHandler):
             return control_api.read(db, now, path[1:], query)
 
     def _form(self, path):
-        if not path or path[0] != "lines":
+        if not path or path[0] not in {"lines", "capacity"}:
             raise missing("表单")
         body = http_input.read_data(self, "application/x-www-form-urlencoded")
         if not hmac.compare_digest(body.get("_token", "").encode("utf-8"), self.server.token.encode("ascii")):
             raise Rejected("invalid_form_token", "页面凭据已失效，请重新打开表单", 403)
-        route, data = forms.to_control(["channels", *path[1:]], body)
+        if path[0] == "capacity":
+            route, data = forms.capacity_control(path, body)
+        else:
+            route, data = forms.to_control(["channels", *path[1:]], body)
         with self.server.storage.transaction(write=True) as (db, now):
             result = control_api.change(db, now, route, data)
+        if route[:1] == ["capacity"]:
+            return self._redirect(capacity_pages.form_result(result))
         url, message = pages.form_result(route, result)
         return self._html(message) if message else self._redirect(url)
 

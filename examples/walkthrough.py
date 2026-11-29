@@ -285,11 +285,57 @@ def reopen(path, demo_time):
         require(demo.status()["confirmed"] == 2, "发布门槛应从持久回执恢复")
 
 
+def capacity_plan(demo):
+    demo.request("/api/channels", {"slug": "base-echo", "title": "回波采集"})
+    for node, wire in (("echo-a", 2), ("echo-b", 1), ("echo-c", 2)):
+        demo.request("/api/channels/base-echo/subscribers", {"node": node, "wire": wire, "tags": {"site": "east"}})
+    echo_base = dict(DEFAULT_CONFIG, inflight=48, burst=24, upstream="echo-main")
+    echo = demo.request("/api/channels/base-echo/revisions", {"title": "回波目标", "base": echo_base, "layers": []})
+    ridge = demo.draft(layers=[
+        {"id": "edge-limits", "priority": 20, "when": {"tier": "edge"}, "patch": {"inflight": 72, "burst": 32}},
+    ])
+    machines = [
+        {"machine": "edge-a", "capacity": 100, "members": [
+            {"slug": SLUG, "node": "agate-west"}, {"slug": "base-echo", "node": "echo-a"}]},
+        {"machine": "edge-b", "capacity": 90, "members": [
+            {"slug": SLUG, "node": "moraine-hub"}, {"slug": "base-echo", "node": "echo-b"}]},
+        {"machine": "edge-c", "capacity": 200, "members": [
+            {"slug": SLUG, "node": "fir-remote"}, {"slug": "base-echo", "node": "echo-c"}]},
+    ]
+    targets = {SLUG: ridge["id"], "base-echo": echo["id"]}
+    plan = demo.request("/api/capacity/plans", {"machines": machines, "targets": targets})
+    require([m["total"] for m in plan["machines"]] == [120, 112, 120], "整机在途合计应逐台复算")
+    require(plan["machines"][0]["over"] and not plan["machines"][2]["over"], "容量比较应逐台给出")
+    require(plan["machines"][2]["members"][1]["matched"] == ["edge-limits"], "叠层应按端标签命中")
+    advice = {(g["when"]["site"], g["when"]["tier"]): g["patch"]["inflight"] for g in plan["advice"][0]["groups"]}
+    require(advice[("west", "edge")] == 52 and advice[("south", "core")] == 42, "建议叠层应可复算到具体值")
+    simulated = plan["simulation"]
+    require([m["total"] for m in simulated["machines"]] == [100, 90, 100], "应用建议后应逐台复核到容量内")
+    require(simulated["fits"] and simulated["valid"] and not simulated["conflicts"], "建议应用后应可导向容量内")
+    require(simulated["applied"] and simulated["applied"][0]["slug"] == SLUG, "复核应列出实际应用的叠层")
+    require(demo.request(f"/api/capacity/plans/{plan['id']}")["stale"] is False, "未编辑的目标草稿不应标为过时")
+    edited = dict(echo["base"], inflight=60)
+    demo.request(f"/api/channels/base-echo/revisions/{echo['id']}/edit", {
+        "title": "回波目标 v2", "base": edited, "layers": echo["layers"], "generation": echo["generation"]})
+    stale = demo.request(f"/api/capacity/plans/{plan['id']}")
+    require(stale["stale"] and stale["stale_lines"][0]["slug"] == "base-echo", "编辑目标草稿后计划应过时")
+    require(stale["machines"] == plan["machines"], "过时计划的既有数字应保持原样待重新生成")
+    listed = demo.request("/api/capacity/plans")["plans"][0]
+    require(listed["stale"] and listed["stale_lines"][0]["reason"] == "edited", "计划列表应提示过时线路")
+    page = demo.request("/capacity")
+    token = re.search(r'name="_token" value="([a-f0-9]+)"', page)[1]
+    form = {"machines": json.dumps(machines), "targets": json.dumps(targets), "_token": token}
+    rendered = demo.request("/capacity/plans", urlencode(form))
+    require("建议调整" in rendered and "在容量内" in rendered, "网页应显示建议与容量结论")
+    require("计划已过时" in demo.request(f"/capacity/plans/{plan['id']}"), "网页应标注过时计划")
+
+
 SCENARIOS = {
     "agent-enroll": agent_enroll, "draft-edit": draft_edit, "layered-preview": layered_preview, "seal-check": seal_check,
     "trial-roster": trial_roster, "wire-pull": wire_pull, "pause-resume": pause_resume, "signed-receipt": signed_receipt,
     "widen-settle": widen_and_settle, "withdraw": withdraw, "expire-reject": expire_and_reject,
     "concurrent-receipt": concurrent_receipt, "audit-cursor": audit_cursor, "html-console": html_console, "reopen": reopen,
+    "capacity-plan": capacity_plan,
 }
 
 

@@ -1,4 +1,4 @@
-from . import channels, inspection, revisions, rollout, subscribers
+from . import capacity, channels, inspection, revisions, rollout, subscribers
 from .errors import missing, Rejected
 
 MAX_NUMBER = 2**63 - 1
@@ -28,6 +28,10 @@ def read(db, now, path, query):
             return rollout.status(db, slug, number(value))
         case ["channels", slug, "events"]:
             return inspection.audit_page(db, slug, number(query["before"]) if "before" in query else MAX_NUMBER)
+        case ["capacity", "plans"]:
+            return capacity.listing(db)
+        case ["capacity", "plans", value]:
+            return capacity.get(db, number(value))
         case _:
             raise missing("接口")
 
@@ -35,6 +39,8 @@ def read(db, now, path, query):
 def change(db, now, path, data):
     value = data.get
     match path:
+        case ["capacity", "plans"]:
+            return capacity.create(db, now, value("machines"), value("targets"))
         case ["channels"]:
             return channels.create(db, now, value("slug"), value("title"))
         case ["channels", slug, "subscribers"]:

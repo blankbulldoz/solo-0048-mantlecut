@@ -62,6 +62,11 @@
       "responsibility": "端回执校验与幂等"
     },
     {
+      "id": "capacity",
+      "path": "mantlecut/capacity.py",
+      "responsibility": "跨配置线机器容量复算、调整建议与计划时效"
+    },
+    {
       "id": "inspection",
       "path": "mantlecut/inspection.py",
       "responsibility": "配置线和端状态聚合"
@@ -399,6 +404,28 @@
       "success": "继续使用原领取件并更新门槛",
       "failure": "带过期或目标已变的凭据无法新记",
       "verification": "python3 -m examples.walkthrough reopen"
+    },
+    {
+      "id": "capacity-planning",
+      "name": "多线容量规划",
+      "module_ids": [
+        "control_api",
+        "capacity",
+        "rules",
+        "revisions",
+        "subscribers",
+        "events"
+      ],
+      "entry": "提供机器归属与各线目标草稿",
+      "steps": [
+        "校验机器归属和成员唯一性",
+        "按目标草稿合成每个成员端在途限额",
+        "逐台机器比较容量并生成叠层调整建议",
+        "目标草稿编辑后标记计划过时"
+      ],
+      "success": "每台机器的在途总和与建议可复算，过时计划可识别",
+      "failure": "重复成员、未知线路或无法合成的成员端被拒",
+      "verification": "python3 -m examples.walkthrough capacity-plan"
     }
   ],
   "complexity": {

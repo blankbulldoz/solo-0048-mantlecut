@@ -36,3 +36,25 @@
 `GET /api/channels/carbon-ridge/releases/2` 查看试发席位以及当前门槛。控制面发往同一路径的 `widen`、`settle` 或 `withdraw` 子路径，使用空对象 `{}`。创建新的发布向发布集合 POST `{"revision":1,"fraction":40}`，需先结束当前在途发布。
 
 `GET /api/channels/carbon-ridge/events` 查看新到旧的事件号。下一页带 `?before=<next_before>`。
+
+## 多线容量规划
+
+同机多线共用一份在途配额。`POST /api/capacity/plans` 给出机器归属和每条线的目标版本，按目标草稿的基底与叠层换算每个成员端的 `inflight`，再逐台机器比较在途总和与容量。
+
+```json
+{
+  "machines": [
+    {"machine": "edge-a", "capacity": 100, "members": [
+      {"slug": "carbon-ridge", "node": "agate-west"},
+      {"slug": "base-echo", "node": "echo-a"}]},
+    {"machine": "edge-b", "capacity": 90, "members": [
+      {"slug": "carbon-ridge", "node": "moraine-hub"},
+      {"slug": "base-echo", "node": "echo-b"}]}
+  ],
+  "targets": {"carbon-ridge": 3, "base-echo": 1}
+}
+```
+
+响应中的 `machines` 逐台列出成员端、命中叠层、`total` 与容量对比。`advice` 是可直接落到目标草稿上的调整建议：按标签条件 `when` 合并同组端，给出应写入的 `patch.inflight` 与逐端下调量，且不会低于该端批量上限 `burst`。若某台机器即使全员降到批量下限仍超出，`feasible` 为 `false` 并提示拆分归属或提高容量。`simulation` 会把建议叠层套回每台机器逐台复核合计，并给出应用后会低于批量上限或仍有超额的项；建议按标签生效，`peers` 列出同标签但未登记在本机名单、同样会被叠层影响的端。
+
+`GET /api/capacity/plans` 按新到旧列出计划，`GET /api/capacity/plans/<id>` 返回完整就地数据。生成计划后若任一目标草稿被编辑或删除，再次读取时 `stale` 为 `true`，`stale_lines` 指明线路、记录世代和当前世代；已保存的数值保持不变，需按当前草稿重新生成。控制台入口为 `/capacity`，生成的计划也会写入各线路的审计记录。

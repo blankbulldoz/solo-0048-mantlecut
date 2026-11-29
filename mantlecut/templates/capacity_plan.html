@@ -1,0 +1,29 @@
+<header class="heading">
+  <div><p class="eyebrow"><a href="/capacity">容量规划</a></p><h1>计划 #$plan_id</h1></div>
+  <span class="muted">生成于 $created</span>
+</header>
+$stale
+<div class="workspace">
+  <div class="stack">
+    <section class="panel stack">
+      <h2>整机在途配额</h2>
+      <p class="muted">在途合计取每台机器上全部成员端按目标草稿合成出的 <code>inflight</code> 之和；机器容量表示不能超出的在途总和。</p>
+      $machines
+    </section>
+    <section class="panel stack">
+      <h2>建议调整</h2>
+      <p class="muted">建议以目标草稿的标签叠层表达：给同标签条件的成员端添加或合并一条叠层，下调 <code>inflight</code> 且不低于批量上限 <code>burst</code>。按本机超出量优先从余量最大的端回收。</p>
+      $advice
+    </section>
+    <section class="panel stack">
+      <h2>应用建议后的复核</h2>
+      $simulation
+    </section>
+    $budgets
+  </div>
+  <aside class="panel stack">
+    <h2>目标草稿快照</h2>
+    $targets
+    <a class="button" href="/capacity">返回容量规划</a>
+  </aside>
+</div>

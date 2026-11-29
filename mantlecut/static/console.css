@@ -113,3 +113,13 @@ dd { margin: 0; }
   .heading { align-items: start; }
   .local { font-size: 11px; }
 }
+.capacity-machine { display: grid; gap: .45rem; padding: .75rem 0; border-top: 1px solid var(--line); }
+.capacity-machine:first-of-type { border-top: 0; }
+.capacity-machine.over progress::-webkit-progress-value { background: #b0573f; }
+.capacity-machine.over progress { accent-color: var(--red); }
+.capacity-machine.over strong { color: var(--red); }
+.stale-box { border: 1px solid #e2c59a; background: #fbf0d8; border-radius: .5rem; padding: .9rem 1.1rem; margin-bottom: 1.25rem; }
+.stale-box strong { color: #7a4a12; font-size: 15px; }
+.stale-box p { margin: .3rem 0; color: #6a5333; }
+.stale-box ul { margin: .35rem 0 0; padding-left: 1.1rem; color: #6a5333; }
+.fresh-note { border-left: .25rem solid #719653; padding-left: .7rem; margin-bottom: 1.25rem; color: var(--muted); }

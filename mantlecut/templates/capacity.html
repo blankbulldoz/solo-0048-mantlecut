@@ -1,0 +1,19 @@
+<header class="heading">
+  <div><p class="eyebrow">跨线运维</p><h1>容量规划</h1></div>
+</header>
+<div class="workspace">
+  <section class="panel">
+    <div class="section-head"><h2>历史计划</h2></div>
+    $history
+  </section>
+  <aside class="panel stack">
+    <h2>新建计划</h2>
+    <p class="muted">给出机器归属和每条线的目标草稿，按目标配置的基底与叠层复算整机在途配额。计划生成后若目标草稿被编辑，计划会标记为过时。</p>
+    <form method="post" action="$path" class="stack">
+      <input type="hidden" name="_token" value="$token">
+      <label>机器归属 JSON<textarea name="machines" rows="10" spellcheck="false" required>$machines</textarea></label>
+      <label>目标草稿 JSON<textarea name="targets" rows="4" spellcheck="false" required>$targets</textarea></label>
+      <button class="primary">生成计划</button>
+    </form>
+  </aside>
+</div>

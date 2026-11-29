@@ -13,6 +13,13 @@ def revision_fields(form):
     return {"title": form.get("title"), "base": parse(form.get("base", "")), "layers": parse(form.get("layers", ""))}
 
 
+def capacity_control(path, form):
+    if path != ["capacity", "plans"]:
+        raise missing("表单")
+    value = form.get
+    return ["capacity", "plans"], {"machines": parse(value("machines", "")), "targets": parse(value("targets", ""))}
+
+
 def to_control(path, form):
     value = form.get
     match path:
