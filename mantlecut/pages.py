@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from . import channels, control_api, forms, inspection, revisions, rollout
+from . import channels, control_api, forms, inspection, provenance, revisions, rollout, transfer
 from .errors import Rejected, missing
 from .seed import DEFAULT_CONFIG
 from .view import EVENTS, badge, link, page, pretty, render, table, text
@@ -79,6 +79,15 @@ def _revision(db, now, slug, raw, token, query):
     compatibility = table(("来源", "阻挡原因"), (
         (text(item["node"] or "基底"), text(item["message"])) for item in report["failures"]
     ), "全部已登记端可用")
+    lineage = provenance.view(db, slug, number)["layers"]
+    origin_rows = []
+    for item in lineage:
+        origin = item["origin"]
+        home = f"{origin['instance']} / {origin['channel']}" if origin.get("instance") else origin["channel"]
+        same = "、".join(f"#{entry['revision']}" for entry in item["same_name"]) or "—"
+        origin_rows.append((text(item["id"]), text(" · ".join(f"{key}={value}" for key, value in item["when"].items())),
+                            text(f"{home} · #{origin['revision']} / {origin['layer']}"), text(same)))
+    origins = table(("叠层", "定义", "来源", "同名规则"), origin_rows, "基底没有叠层")
     if data["signature"]:
         editor = render("sealed", base=pretty(data["base"]), layers=pretty(data["layers"]), signature=text(data["signature"]))
         actions = render("sealed_actions", line=text(line), token=text(token), revision=number, fork=text(f"{data['title'][:75]} · 副本"))
@@ -90,7 +99,7 @@ def _revision(db, now, slug, raw, token, query):
         "revision", title=text(data["title"]), revision=number, state=badge("sealed" if data["signature"] else "draft"),
         generation=generation, editor=editor, actions=actions, options=options,
         preview_form=render("preview_form", path=path, options=options) if options else '<p class="muted">登记订阅端后可试算。</p>',
-        preview=preview_box, compatibility=compatibility, checked=report["checked"],
+        preview=preview_box, compatibility=compatibility, checked=report["checked"], origins=origins,
     ), slug)
 
 
@@ -147,6 +156,23 @@ def _events(db, slug, query):
     return page("审计记录", render("events", events=rows, more=more), slug)
 
 
+def _provenance(db, slug, query):
+    board = provenance.line_view(db, slug, query.get("layer") or None)
+    rows = []
+    for item in board["layers"]:
+        for source in item["sources"]:
+            origin = source["origin"]
+            home = f"{origin['instance']} / {origin['channel']}" if origin.get("instance") else origin["channel"]
+            definition = " · ".join(f"{key}={value}" for key, value in source["when"].items())
+            rows.append((text(item["id"]), text(definition), text(f"{home} · #{origin['revision']} / {origin['layer']}"),
+                         link(f"/lines/{slug}/revisions/{source['revision']}", f"#{source['revision']} {source['title']}")))
+    conflicts = "、".join(item["id"] for item in board["conflicts"]) or "无"
+    return page("叠层来源", render(
+        "provenance", path=text(f"/lines/{slug}/provenance"), rows=table(("叠层", "标签", "来源", "版本"), rows, "没有同名叠层"),
+        conflicts=text(conflicts),
+    ), slug)
+
+
 def read(db, now, path, query, token):
     match path:
         case []:
@@ -161,6 +187,8 @@ def read(db, now, path, query, token):
             return _node(db, now, slug, node, token)
         case ["lines", slug, "events"]:
             return _events(db, slug, query)
+        case ["lines", slug, "provenance"]:
+            return _provenance(db, slug, query)
         case _:
             raise missing("页面")
 

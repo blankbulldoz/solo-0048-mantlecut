@@ -1,4 +1,4 @@
-from . import channels, inspection, revisions, rollout, subscribers
+from . import channels, inspection, provenance, revisions, rollout, subscribers, transfer
 from .errors import missing, Rejected
 
 MAX_NUMBER = 2**63 - 1
@@ -24,6 +24,16 @@ def read(db, now, path, query):
             return revisions.preview(db, slug, number(value), query.get("node", ""))
         case ["channels", slug, "revisions", value, "preflight"]:
             return revisions.preflight(db, revisions.get(db, slug, number(value)))
+        case ["channels", slug, "revisions", value, "export"]:
+            return transfer.export_bundle(db, slug, number(value), query.get("instance") or None)
+        case ["channels", slug, "revisions", value, "provenance"]:
+            return provenance.view(db, slug, number(value), query.get("layer") or None)
+        case ["channels", slug, "provenance"]:
+            return provenance.line_view(db, slug, query.get("layer") or None)
+        case ["channels", slug, "imports"]:
+            return {"imports": transfer.list_imports(db, slug)}
+        case ["channels", slug, "imports", key]:
+            return transfer.get_import(db, slug, key)
         case ["channels", slug, "releases", value]:
             return rollout.status(db, slug, number(value))
         case ["channels", slug, "events"]:
@@ -49,6 +59,10 @@ def change(db, now, path, data):
             return revisions.seal(db, now, slug, number(revision), value("generation"))
         case ["channels", slug, "releases"]:
             return rollout.start(db, now, slug, value("revision"), value("fraction"))
+        case ["channels", slug, "imports"]:
+            return transfer.import_bundle(db, now, slug, value("idempotency_key"), value("bundle"))
+        case ["channels", slug, "imports", "verify"]:
+            return transfer.verify(db, slug, value("bundle"))
         case ["channels", slug, "releases", release, ("widen" | "settle" | "withdraw") as action]:
             return rollout.advance(db, now, slug, number(release), action)
         case _:

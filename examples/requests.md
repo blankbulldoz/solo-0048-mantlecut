@@ -31,6 +31,28 @@
 
 代理单路处理领取件。应用前应校验摘要，验证尚在到期窗口内并防止旧领取件覆盖本地较高序号的应用结果。收到目标变化或过期的拒绝后，重新查询下发目标。
 
+## 导出与导入评审
+
+`GET /api/channels/carbon-ridge/revisions/2/export?instance=laptop-a` 导出封存版本，返回 `bundle`、`samples` 和按目标实例计算的 `review`。将 `bundle` 原样交给评审实例。
+
+评审方先核对：
+
+```json
+POST /api/channels/carbon-ridge/imports/verify
+{"bundle": {"format": "mantlecut.sealed-bundle", "format_version": 1, "instance": "laptop-a", "...": "..."}}
+```
+
+响应 `valid` 为真才继续。`failures` 逐项指出内容摘要、规范值、命中清单或协议字节与重算不一致的地方。
+
+确认后导入。请求键相同且配置包相同即认回原候选；换用另一份配置包返回 `import_key_reused`。
+
+```json
+POST /api/channels/carbon-ridge/imports
+{"idempotency_key": "review-1", "bundle": {"format": "mantlecut.sealed-bundle", "...": "..."}}
+```
+
+导入候选是独立草稿，可按原样预检：`GET /api/channels/carbon-ridge/revisions/<候选>/preflight`。`GET /api/channels/carbon-ridge/imports/review-1` 在重试或事后重开时返回同一候选。`GET /api/channels/carbon-ridge/provenance` 按规则名列出各版本的标签、来源实例和版本。
+
 ## 发布决策
 
 `GET /api/channels/carbon-ridge/releases/2` 查看试发席位以及当前门槛。控制面发往同一路径的 `widen`、`settle` 或 `withdraw` 子路径，使用空对象 `{}`。创建新的发布向发布集合 POST `{"revision":1,"fraction":40}`，需先结束当前在途发布。

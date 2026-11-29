@@ -80,6 +80,9 @@ class Demo:
     def status(self, release=2):
         return self.request(f"{LINE}/releases/{release}")
 
+    def export(self, revision, instance="north-instance"):
+        return self.request(f"{LINE}/revisions/{revision}/export?instance={instance}")
+
 
 @contextmanager
 def serve(path, demo_time, *, initialize=True):
@@ -275,6 +278,62 @@ def html_console(demo):
     require("冻结席位" in release and "撤回发布" in release, "网页应反映实际发布阶段")
 
 
+def bundle_transfer(demo):
+    demo.advance(2, "withdraw")
+    source = demo.draft(base=DEFAULT_CONFIG, layers=[
+        {"id": "west-window", "priority": 10, "when": {"site": "west"}, "patch": {"flush_ms": 12000}},
+        {"id": "north-gzip", "priority": 20, "when": {"site": "north"}, "patch": {"compression": "gzip"}},
+    ])
+    sealed = demo.seal(source)
+    exported = demo.export(sealed["id"])
+    samples = {(s["protocol"], tuple(sorted(s["tags"].items()))): s for s in exported["samples"]}
+    old = samples[(1, (("site", "west"), ("tier", "edge")))]
+    modern = samples[(2, (("site", "north"), ("tier", "edge")))]
+    require(old["preflight"] == "ready" and modern["preflight"] == "ready", "约定样本都应可编码")
+    require(old["matched"] == ["west-window"] and modern["matched"] == ["north-gzip"], "两个样本应命中不同规则")
+    require(b'"flush_s":12' in base64.b64decode(old["bytes_b64"]), "旧代理应下发整秒字段")
+    require(b'"compression":"gzip"' in base64.b64decode(modern["bytes_b64"]), "新代理样本应命中压缩规则")
+    require(old["sha256"] != modern["sha256"], "不同命中应产生不同字节摘要")
+
+    local = demo.draft(base=DEFAULT_CONFIG, layers=[
+        {"id": "west-window", "priority": 40, "when": {"site": "south"}, "patch": {"sampling": 80}},
+        {"id": "north-batch", "priority": 20, "when": {"site": "north"}, "patch": {"burst": 32}},
+    ])
+    reviewed = demo.request(LINE + "/imports/verify", {"bundle": exported["bundle"]})
+    require(reviewed["valid"], "核对通过的配置包才可导入")
+    names = {item["layer"]: item for item in reviewed["review"]}
+    require(names["west-window"]["imported"]["when"] == {"site": "west"} and names["west-window"]["local"][0]["when"] == {"site": "south"}, "同名规则应显示各自标签")
+    require("west-window" in names and names["west-window"]["local"][0]["differs_in"], "同名规则差异应逐项列出")
+    require("north-batch" not in names, "只报告与配置包同名的规则")
+
+    tampered = json.loads(json.dumps(exported["bundle"]))
+    tampered["layers"][0]["patch"] = {"flush_ms": 4000}
+    broken = demo.request(LINE + "/imports/verify", {"bundle": tampered})
+    require(not broken["valid"] and broken["failures"][0]["check"] == "content_digest", "核对应报告被改动的摘要")
+    require(demo.request(LINE + "/imports", {"idempotency_key": "review-1", "bundle": tampered}, status=422)["error"] == "bundle_mismatch", "被改动的配置包不得导入")
+
+    first = demo.request(LINE + "/imports", {"idempotency_key": "review-1", "bundle": exported["bundle"]})
+    candidate = first["candidate"]
+    require(not candidate["sealed"] and candidate["layers"][0]["origin"]["revision"] == sealed["id"], "导入候选应保留来源归属")
+    retried = demo.request(LINE + "/imports", {"idempotency_key": "review-1", "bundle": exported["bundle"]})
+    require(retried["candidate"]["id"] == candidate["id"] and retried["replayed"], "导入应答丢失后的重试应认回同一候选")
+    assert_same = demo.request(f"{LINE}/imports/review-1")
+    require(assert_same["candidate"]["id"] == candidate["id"] and assert_same["replayed"], "重开导入记录应认回同一候选")
+    require(len(demo.request(f"{LINE}/imports")["imports"]) == 1, "一次请求键只留一条导入记录")
+    require(demo.request(LINE + "/imports", {"idempotency_key": "review-1", "bundle": tampered}, status=409)["error"] == "import_key_reused", "同一请求键不得改用其他配置包")
+
+    report = demo.request(f"{LINE}/revisions/{candidate['id']}/preflight")
+    require(report["failures"] == [], "导入候选应可单独预检")
+    lineage = demo.request(f"{LINE}/revisions/{candidate['id']}/provenance")
+    require(all(item["origin"]["instance"] == "north-instance" for item in lineage["layers"]), "导入候选保留来源实例")
+    returned = demo.seal(candidate)
+    require(returned["signature"] == sealed["signature"], "同一内容再次封存得到同一摘要")
+    require(demo.request(LINE + "/provenance")["conflicts"], "同线同名但标签不同的规则应被指出")
+
+    source_release = demo.start(sealed["id"], 100)
+    require(source_release["revision"] == sealed["id"], "原目标草稿照常预检并可发布")
+
+
 def reopen(path, demo_time):
     with serve(path, demo_time) as demo:
         node = demo.status()["blockers"][0]
@@ -289,7 +348,8 @@ SCENARIOS = {
     "agent-enroll": agent_enroll, "draft-edit": draft_edit, "layered-preview": layered_preview, "seal-check": seal_check,
     "trial-roster": trial_roster, "wire-pull": wire_pull, "pause-resume": pause_resume, "signed-receipt": signed_receipt,
     "widen-settle": widen_and_settle, "withdraw": withdraw, "expire-reject": expire_and_reject,
-    "concurrent-receipt": concurrent_receipt, "audit-cursor": audit_cursor, "html-console": html_console, "reopen": reopen,
+    "concurrent-receipt": concurrent_receipt, "audit-cursor": audit_cursor, "html-console": html_console,
+    "bundle-transfer": bundle_transfer, "reopen": reopen,
 }
 
 

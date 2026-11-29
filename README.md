@@ -24,6 +24,12 @@ python3 -m mantlecut --seed
 python3 -m examples.walkthrough
 ```
 
+## 导出与导入评审
+
+`GET /api/channels/carbon-ridge/revisions/2/export?instance=laptop-a` 导出封存版本。响应含 `bundle`、`samples` 和按目标实例当前版本计算的 `review`。`bundle` 内的 `samples` 覆盖空标签、每条叠层条件以及本机已登记端，记录命中清单、协议代际、规范值和协议字节。
+
+对方实例先 `POST /api/channels/carbon-ridge/imports/verify`，主体为 `{"bundle": ...}`。`valid` 表示内容摘要、来源版本摘要以及每个样本的命中、规范值和字节都与本机重算一致；不一致时 `failures` 逐项列出。确认后以 `{"idempotency_key": "review-1", "bundle": ...}` POST `/api/channels/carbon-ridge/imports`。相同请求键和内容的重试或 `GET /api/channels/carbon-ridge/imports/review-1` 返回同一候选草稿，`replayed` 为 `true`。候选草稿可走 `preflight`、编辑和封存；`GET /api/channels/carbon-ridge/provenance` 按规则名列出本线各版本的标签与来源。
+
 代理调用 `/agents/<slug>/<node>/pull` 和 `/agents/<slug>/<node>/receipts`，请求携带 `Authorization: Bearer <领取密钥>`。领取响应包含 `seq`、`revision`、`release`、`expires_ms`、`sha256` 及 Base64 制品 `body_b64`。代理核验 Base64 解码后 UTF-8 字节的摘要，应用后以 `seq`、`sha256` 和 `applied` 提交回执，也可提交 `rejected` 和原因。`idle` 表示当前无待应用领取件。
 
 自动化测试延后。`python3 -m compileall -q mantlecut examples` 执行离线构建检查，场景复走启动真实 HTTP 服务并使用临时 SQLite 状态。

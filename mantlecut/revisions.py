@@ -1,6 +1,6 @@
 import json
 
-from . import channels, events, rules, subscribers, wire
+from . import channels, events, provenance, rules, subscribers, wire
 from .documents import canonical
 from .errors import Rejected, conflict, missing
 from .inputs import integer, short_text
@@ -10,7 +10,7 @@ def get(db, slug, number):
     row = db.execute("SELECT * FROM revisions WHERE slug = ? AND id = ?", (slug, number)).fetchone()
     if row is None:
         raise missing("版本")
-    return dict(row, base=json.loads(row["base"]), layers=json.loads(row["layers"]))
+    return dict(row, base=json.loads(row["base"]), layers=json.loads(row["layers"]), origins=provenance.stored(db, number))
 
 
 def list_revisions(db, slug):
@@ -20,9 +20,11 @@ def list_revisions(db, slug):
     )]
 
 
-def create(db, now, slug, title, base, layers, source_id=None):
+def create(db, now, slug, title, base, layers, source_id=None, origins=None):
     channels.get(db, slug)
     title = short_text(title, "版本标题", 80)
+    if source_id is not None and origins is not None:
+        raise Rejected("ambiguous_source", "复制草稿时只提供标题和来源版本")
     if source_id is not None:
         integer(source_id, 1, 2**63 - 1, "来源版本")
         source = get(db, slug, source_id)
@@ -31,12 +33,20 @@ def create(db, now, slug, title, base, layers, source_id=None):
         if base is not None or layers is not None:
             raise Rejected("ambiguous_source", "复制草稿时只提供标题和来源版本")
         base, layers = source["base"], source["layers"]
+        origins = {layer["id"]: source["origins"].get(layer["id"]) or
+                   {"channel": slug, "revision": source_id, "layer": layer["id"]} for layer in layers}
     base, layers = rules.normalize(base, layers)
+    if origins is not None:
+        if set(origins) != {layer["id"] for layer in layers}:
+            raise Rejected("invalid_origin", "每个叠层都应带一条来源")
+        origins = {layer["id"]: provenance.validate(origins[layer["id"]]) for layer in layers}
     number = db.execute(
         "INSERT INTO revisions(slug, title, base, layers, source_id) VALUES (?, ?, ?, ?, ?)",
         (slug, title, canonical(base), canonical(layers), source_id),
     ).lastrowid
-    events.record(db, slug, now, "draft_created", revision=number, source=source_id)
+    if origins is not None:
+        provenance.record(db, number, origins)
+    events.record(db, slug, now, "draft_created", revision=number, source=source_id, origin="import" if origins else "local")
     return get(db, slug, number)
 
 
@@ -51,13 +61,20 @@ def _writable(db, slug, number, generation):
 
 
 def update(db, now, slug, number, generation, title, base, layers):
-    _writable(db, slug, number, generation)
+    previous = _writable(db, slug, number, generation)
     title = short_text(title, "版本标题", 80)
     base, layers = rules.normalize(base, layers)
+    retained = {layer["id"]: layer for layer in layers}
+    kept = {name: origin for name, origin in previous["origins"].items()
+            if name in retained and canonical(retained[name]) == canonical(
+                next(layer for layer in previous["layers"] if layer["id"] == name))}
     db.execute(
         "UPDATE revisions SET generation = generation + 1, title = ?, base = ?, layers = ? WHERE id = ?",
         (title, canonical(base), canonical(layers), number),
     )
+    db.execute("DELETE FROM layer_origins WHERE revision = ?", (number,))
+    if kept:
+        provenance.record(db, number, kept)
     events.record(db, slug, now, "draft_edited", revision=number, generation=generation + 1)
     return get(db, slug, number)
 
@@ -83,7 +100,7 @@ def seal(db, now, slug, number, generation):
     if report["failures"]:
         first = report["failures"][0]
         raise conflict("compatibility_blocked", f"{first['node'] or '基底'}无法封存：{first['message']}")
-    fingerprint = wire.digest(canonical({"base": revision["base"], "layers": revision["layers"]}).encode("utf-8"))
+    fingerprint = provenance.fingerprint(revision)
     db.execute("UPDATE revisions SET signature = ?, sealed_ms = ? WHERE id = ?", (fingerprint, now, number))
     events.record(db, slug, now, "revision_sealed", revision=number, signature=fingerprint, checked=report["checked"])
     return get(db, slug, number)

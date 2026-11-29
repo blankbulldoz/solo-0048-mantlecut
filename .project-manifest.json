@@ -100,6 +100,16 @@
       "id": "agent_api",
       "path": "mantlecut/agent_api.py",
       "responsibility": "代理领取与回执入口"
+    },
+    {
+      "id": "provenance",
+      "path": "mantlecut/provenance.py",
+      "responsibility": "叠层来源、同名规则对照与导入后归属"
+    },
+    {
+      "id": "transfer",
+      "path": "mantlecut/transfer.py",
+      "responsibility": "封存配置包导出、导入核对与导入记录"
     }
   ],
   "workflows": [
@@ -399,6 +409,30 @@
       "success": "继续使用原领取件并更新门槛",
       "failure": "带过期或目标已变的凭据无法新记",
       "verification": "python3 -m examples.walkthrough reopen"
+    },
+    {
+      "id": "bundle-transfer",
+      "name": "导出与导入评审",
+      "module_ids": [
+        "control_api",
+        "transfer",
+        "provenance",
+        "revisions",
+        "rules",
+        "wire",
+        "events"
+      ],
+      "entry": "导出封存版",
+      "steps": [
+        "导出封存版并约定样本",
+        "核对内容摘要与协议样本",
+        "用请求键导入",
+        "重开或重试导入记录",
+        "单独预检导入候选"
+      ],
+      "success": "同名规则保留各自来源且导入候选独立预检",
+      "failure": "被改动的配置包或复用的请求键被拒",
+      "verification": "python3 -m examples.walkthrough bundle-transfer"
     }
   ],
   "complexity": {

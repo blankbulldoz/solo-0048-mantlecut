@@ -80,3 +80,25 @@ CREATE TABLE IF NOT EXISTS events (
     detail TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS events_by_channel ON events(slug, id DESC);
+CREATE TABLE IF NOT EXISTS layer_origins (
+    revision INTEGER NOT NULL REFERENCES revisions(id),
+    layer TEXT NOT NULL,
+    origin_instance TEXT,
+    origin_channel TEXT NOT NULL,
+    origin_revision INTEGER NOT NULL,
+    origin_layer TEXT NOT NULL,
+    PRIMARY KEY (revision, layer)
+);
+CREATE TABLE IF NOT EXISTS imports (
+    id INTEGER PRIMARY KEY,
+    slug TEXT NOT NULL REFERENCES channels(slug),
+    idempotency_key TEXT NOT NULL,
+    digest TEXT NOT NULL,
+    source_channel TEXT NOT NULL,
+    source_revision INTEGER NOT NULL,
+    source_instance TEXT,
+    payload TEXT NOT NULL,
+    revision INTEGER NOT NULL REFERENCES revisions(id),
+    created_ms INTEGER NOT NULL,
+    UNIQUE (slug, idempotency_key)
+);
