@@ -100,6 +100,11 @@
       "id": "agent_api",
       "path": "mantlecut/agent_api.py",
       "responsibility": "代理领取与回执入口"
+    },
+    {
+      "id": "attest",
+      "path": "mantlecut/attest.py",
+      "responsibility": "应用证明的字段范围、差异对照与证据查询"
     }
   ],
   "workflows": [
@@ -399,6 +404,50 @@
       "success": "继续使用原领取件并更新门槛",
       "failure": "带过期或目标已变的凭据无法新记",
       "verification": "python3 -m examples.walkthrough reopen"
+    },
+    {
+      "id": "attested-receipt",
+      "name": "应用证明与证据查询",
+      "module_ids": [
+        "control_api",
+        "agent_api",
+        "attest",
+        "receipts",
+        "offers",
+        "inspection",
+        "subscribers",
+        "events"
+      ],
+      "entry": "登记证明范围",
+      "steps": [
+        "登记证明范围",
+        "按范围随回执回报有效值",
+        "按发布或端查询证据"
+      ],
+      "success": "回执和证据绑定同一领取件并可对照有效值与下发值",
+      "failure": "越界字段、不可观察字段或同一领取件的另一份证明被拒",
+      "verification": "python3 -m examples.walkthrough attested-receipt"
+    },
+    {
+      "id": "schema-upgrade",
+      "name": "状态库升级",
+      "module_ids": [
+        "storage",
+        "subscribers",
+        "offers",
+        "receipts",
+        "inspection",
+        "control_api"
+      ],
+      "entry": "用旧代状态库启动",
+      "steps": [
+        "就地升级结构和证明表",
+        "读取既有端",
+        "验证旧端无证明语义"
+      ],
+      "success": "旧库升级后既有端不产生证明且新能力可用",
+      "failure": "旧库版本不受支持时拒绝启动",
+      "verification": "python3 -m examples.walkthrough schema-upgrade"
     }
   ],
   "complexity": {

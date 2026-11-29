@@ -31,6 +31,24 @@
 
 代理单路处理领取件。应用前应校验摘要，验证尚在到期窗口内并防止旧领取件覆盖本地较高序号的应用结果。收到目标变化或过期的拒绝后，重新查询下发目标。
 
+## 应用证明
+
+登记时用 `attest` 声明该端允许回报的字段。示例中的 `fir-remote` 只回报 `inflight` 与 `burst`，可用于查看部分字段的证明范围。
+
+```json
+{"node": "probe-partial", "wire": 2, "tags": {"site": "west"}, "attest": ["inflight", "burst"]}
+```
+
+成功应用回执可附带 `reported`。以下代理因机器内存把批量上限从下发的 24 调到 8，证明会留下差异。
+
+```json
+{"seq": 12, "sha256": "<领取件的 sha256>", "result": "applied", "reported": {"inflight": 64, "burst": 8}}
+```
+
+只回报部分字段合法，被省略的字段记入证据的 `omitted`。范围外字段、该次下发不存在的字段或类型不一致的值返回 422。未声明 `attest` 的端只能回到旧的 `applied` 回执，不产生证明。
+
+`GET /api/channels/carbon-ridge/releases/3/evidence` 返回该发布席位与额外应用端的证明对照及计数。`GET /api/channels/carbon-ridge/subscribers/probe-partial/evidence` 返回该端各领取件的证明，带 `?release=<发布>` 可只看一轮。`GET /api/channels/carbon-ridge/subscribers/probe-partial` 同时返回紧凑的 `attestations` 摘要。
+
 ## 发布决策
 
 `GET /api/channels/carbon-ridge/releases/2` 查看试发席位以及当前门槛。控制面发往同一路径的 `widen`、`settle` 或 `withdraw` 子路径，使用空对象 `{}`。创建新的发布向发布集合 POST `{"revision":1,"fraction":40}`，需先结束当前在途发布。

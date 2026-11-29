@@ -1,9 +1,21 @@
 from datetime import datetime, timezone
 
-from . import channels, control_api, forms, inspection, revisions, rollout
+from . import attest, channels, control_api, forms, inspection, revisions, rollout
 from .errors import Rejected, missing
 from .seed import DEFAULT_CONFIG
 from .view import EVENTS, badge, link, page, pretty, render, table, text
+
+
+def proof_cell(node, proofs, applied_seq):
+    if applied_seq is None:
+        return badge("pending")
+    return badge(proofs[node])
+
+
+def offer_cell(offer):
+    if offer["state"] != "applied":
+        return "—"
+    return badge("unattested" if offer["attestation"] is None else offer["attestation"]["proof"])
 
 
 def _at(value):
@@ -98,11 +110,18 @@ def _release(db, slug, raw, token):
     number = control_api.number(raw)
     data = rollout.status(db, slug, number)
     path = f"/lines/{slug}/releases/{number}"
-    roster = table(("席位", "订阅端", "试发", "领取情况", "应用回执"), (
+    proof = attest.release_evidence(db, slug, number)
+    proof_rows = {entry["node"]: entry["proof"] for entry in proof["seats"]}
+    roster = table(("席位", "订阅端", "试发", "领取情况", "应用回执", "应用证明"), (
         (str(seat["rank"]), link(f"/lines/{slug}/subscribers/{seat['node']}", seat["node"]),
          "是" if seat["trial"] else "—", badge("paused" if seat["paused"] else seat["latest"] or "unissued"),
-         f"#{seat['applied_seq']}" if seat["applied_seq"] else "—") for seat in data["seats"]
+         f"#{seat['applied_seq']}" if seat["applied_seq"] else "—", proof_cell(seat["node"], proof_rows, seat["applied_seq"]))
+        for seat in data["seats"]
     ))
+    counts = render(
+        "proof_counts", matched=proof["counts"]["matched"], mismatched=proof["counts"]["mismatched"],
+        unattested=proof["counts"]["unattested"], pending=proof["counts"]["pending"],
+    )
     actions = ""
     if data["stage"] in {"trial", "wide"}:
         action, label = ("widen", "扩大到冻结全量") if data["stage"] == "trial" else ("settle", "切为稳态")
@@ -112,10 +131,23 @@ def _release(db, slug, raw, token):
         waiting = "、".join(data["blockers"]) or "本阶段已满足应用门槛"
     else:
         waiting = "本轮已结束，席位保留供复核。"
+    proof_box = render(
+        "proof", counts=counts,
+        detail=table(("订阅端", "领取件", "字段范围", "回报字段", "省略字段", "差异"), (
+            (link(f"/lines/{slug}/subscribers/{entry['node']}", entry["node"]),
+             f"#{entry['applied_seq']}" if entry["applied_seq"] else "—",
+             text("、".join(entry["attestation"]["scope"]) or "—") if entry["attestation"] else "—",
+             text("、".join(sorted(entry["attestation"]["reported"])) or "—") if entry["attestation"] else "—",
+             text("、".join(entry["attestation"]["omitted"]) or "—") if entry["attestation"] else "—",
+             text("；".join(f"{d['field']}: {d['delivered']} → {d['reported']}" for d in entry["attestation"]["differences"]) or "—") if entry["attestation"] else "—")
+            for entry in proof["seats"] if entry["applied_seq"] is not None
+        ), "尚无已应用的席位"),
+        evidence=link(f"/api/channels/{slug}/releases/{number}/evidence", "证明证据（JSON）"),
+    )
     return page(f"发布 #{number}", render(
         "release", revision=link(f"/lines/{slug}/revisions/{data['revision']}", f"版本 #{data['revision']}"),
         release=number, badge=badge(data["stage"]), done=data["confirmed"], needed=data["required"], fraction=data["fraction"],
-        waiting=text(waiting), seats=roster, actions=actions,
+        waiting=text(waiting), seats=roster, actions=actions, proof=proof_box,
     ), slug)
 
 
@@ -123,16 +155,25 @@ def _node(db, now, slug, node, token):
     status = inspection.subscriber_state(db, now, slug, node)
     subscriber = status["subscriber"]
     target = status["target"]
-    entries = table(("领取件", "发布／版本", "状态", "摘要", "签收时间", "原因"), (
+    entries = table(("领取件", "发布／版本", "状态", "摘要", "签收时间", "原因", "应用证明"), (
         (f"#{offer['seq']}", f"#{offer['release']} / #{offer['revision']}", badge(offer["state"]),
          f'<code title="{text(offer["sha256"])}">{text(offer["sha256"][:12])}</code>', text(_at(offer["received_ms"])),
-         text(offer["reason"] or "—")) for offer in status["offers"]
+         text(offer["reason"] or "—"), offer_cell(offer)) for offer in status["offers"]
     ))
     paused = subscriber["paused"]
     action = forms.button(f"/lines/{slug}/subscribers/{node}/pause", "恢复取件" if paused else "暂停取件", token,
                           paused="false" if paused else "true")
+    scope = "、".join(subscriber["attest"]) or "未开通（只回报 applied）"
+    evidence_rows = table(("领取件", "字段范围", "回报字段", "省略字段", "差异"), (
+        (f"#{item['sequence']}", text("、".join(item["scope"]) or "—"), text("、".join(sorted(item["reported"])) or "—"),
+         text("、".join(item["omitted"]) or "—"),
+         text("；".join(f"{d['field']}: {d['delivered']} → {d['reported']}" for d in item["differences"]) or "—"))
+        for item in status["attestations"]
+    ), "该端尚无应用证明")
+    evidence_box = render("proof", counts="", detail=evidence_rows,
+                          evidence=link(f"/api/channels/{slug}/subscribers/{node}/evidence", "证据接口（JSON）"))
     return page(node, render("subscriber", node=text(node), state=badge("paused" if paused else "enabled"),
-                wire=subscriber["wire"], tags=pretty(subscriber["tags"]),
+                wire=subscriber["wire"], tags=pretty(subscriber["tags"]), scope=text(scope), evidence=evidence_box,
                 target=link(f"/lines/{slug}/releases/{target['id']}", f"发布 #{target['id']}") if target else "暂无适用发布",
                 offers=entries, action=action), slug)
 

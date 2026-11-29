@@ -69,6 +69,14 @@
     {
       "workflow_id": "reopen",
       "command": "python3 -m examples.walkthrough reopen"
+    },
+    {
+      "workflow_id": "attested-receipt",
+      "command": "python3 -m examples.walkthrough attested-receipt"
+    },
+    {
+      "workflow_id": "schema-upgrade",
+      "command": "python3 -m examples.walkthrough schema-upgrade"
     }
   ]
 }

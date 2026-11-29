@@ -5,7 +5,24 @@ from pathlib import Path
 
 from .errors import Rejected
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+
+ADDED_COLUMNS = (
+    ("subscribers", "attest", "TEXT NOT NULL DEFAULT '[]'"),
+)
+
+
+def _upgrade(db, current):
+    if current != 1:
+        raise RuntimeError(f"状态库版本 {current} 不受当前服务支持")
+    statements = []
+    for table, column, definition in ADDED_COLUMNS:
+        present = {row["name"] for row in db.execute(f"PRAGMA table_info({table})")}
+        if column not in present:
+            statements.append(f"ALTER TABLE {table} ADD COLUMN {column} {definition};")
+    script = Path(__file__).with_name("schema.sql").read_text(encoding="utf-8")
+    body = "\n".join([*statements, script, f"PRAGMA user_version = {SCHEMA_VERSION};"])
+    db.executescript(f"BEGIN IMMEDIATE;\n{body}\nCOMMIT;")
 
 
 class Storage:
@@ -19,7 +36,14 @@ class Storage:
                 script = Path(__file__).with_name("schema.sql").read_text(encoding="utf-8")
                 db.executescript(f"BEGIN IMMEDIATE;\n{script}\nPRAGMA user_version = {SCHEMA_VERSION};\nCOMMIT;")
             elif current != SCHEMA_VERSION:
-                raise RuntimeError(f"状态库版本 {current} 不受当前服务支持")
+                try:
+                    _upgrade(db, current)
+                except BaseException:
+                    try:
+                        db.execute("ROLLBACK")
+                    except sqlite3.OperationalError:
+                        pass
+                    raise
             db.execute("PRAGMA journal_mode = WAL")
 
     @contextmanager

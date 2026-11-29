@@ -26,4 +26,12 @@ python3 -m examples.walkthrough
 
 代理调用 `/agents/<slug>/<node>/pull` 和 `/agents/<slug>/<node>/receipts`，请求携带 `Authorization: Bearer <领取密钥>`。领取响应包含 `seq`、`revision`、`release`、`expires_ms`、`sha256` 及 Base64 制品 `body_b64`。代理核验 Base64 解码后 UTF-8 字节的摘要，应用后以 `seq`、`sha256` 和 `applied` 提交回执，也可提交 `rejected` 和原因。`idle` 表示当前无待应用领取件。
 
+## 应用证明
+
+登记订阅端时用 `attest` 声明可回报字段（例如 `["inflight", "burst"]`），留空或省略表示不收集证明。代际 1 端只能用 `poll_s`、`flush_s`，代际 2 端可用 `poll_ms`、`flush_ms` 和 `compression`，两端共用 `inflight`、`burst`、`upstream`、`sampling`；越界字段在登记时被拒。
+
+开通证明的端在成功应用回执中附带 `reported`，内容为它实际生效的字段值。服务按该端声明的范围校验：范围外字段、该次下发字节中不存在的字段、以及类型不一致的值都会被拒。证明与领取序号和字节摘要绑定，记录下发值、回报值、被省略字段和差异，之后同一领取件的重送必须一致。
+
+`GET /api/channels/<slug>/releases/<id>/evidence` 按发布汇总证明，覆盖冻结席位和该发布上实际应用过的其他端；`GET /api/channels/<slug>/subscribers/<node>/evidence[?release=<id>]` 按端查询，返回该端陆续领到的各版领取件各自的证明。页面在发布与订阅端详情中展示对照结果。
+
 自动化测试延后。`python3 -m compileall -q mantlecut examples` 执行离线构建检查，场景复走启动真实 HTTP 服务并使用临时 SQLite 状态。

@@ -15,6 +15,7 @@ class Server(ThreadingHTTPServer):
     def __init__(self, port, storage, *, ttl_ms=45000):
         self.storage = storage
         self.token = secrets.token_hex(24)
+        self.state = storage.path
         self.ttl_ms = ttl_ms
         super().__init__(("127.0.0.1", port), Handler)
         self.hosts = {f"127.0.0.1:{self.server_port}", f"localhost:{self.server_port}"}

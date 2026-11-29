@@ -38,6 +38,7 @@
         <label>订阅端 ID<input name="node" pattern="[a-z][a-z0-9\-]{0,47}" required></label>
         <label>协议代际<select name="wire"><option value="2">2 · 毫秒</option><option value="1">1 · 整数秒</option></select></label>
         <label>标签 JSON<textarea name="tags" rows="3" spellcheck="false">{"site":"west"}</textarea></label>
+        <label>可回报字段<input name="attest" placeholder="inflight,burst（留空不收集证明）"></label>
         <button class="primary">登记并生成领取密钥</button>
       </form>
     </details>

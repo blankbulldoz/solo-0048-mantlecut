@@ -1,4 +1,4 @@
-from . import events, revisions, targets, wire
+from . import attest, events, revisions, targets, wire
 from .errors import missing
 
 
@@ -16,7 +16,14 @@ def list_offers(db, slug, node, now):
            FROM offers o JOIN releases r ON r.id = o.release LEFT JOIN receipts a ON o.seq = a.seq
            WHERE o.slug = ? AND o.node = ? ORDER BY o.seq DESC LIMIT 40""", (slug, node),
     )
-    return [dict(row, state="expired" if row["state"] == "open" and row["expires_ms"] <= now else row["state"]) for row in rows]
+    return [
+        dict(
+            row,
+            state="expired" if row["state"] == "open" and row["expires_ms"] <= now else row["state"],
+            attestation=attest.summary(attest.evidence_for_seq(db, row["seq"])) if row["state"] == "applied" else None,
+        )
+        for row in rows
+    ]
 
 
 def _envelope(row, revision):

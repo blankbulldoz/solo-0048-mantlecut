@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS subscribers (
     node TEXT NOT NULL,
     tags TEXT NOT NULL,
     wire INTEGER NOT NULL CHECK (wire IN (1, 2)),
+    attest TEXT NOT NULL DEFAULT '[]',
     key_sha256 TEXT NOT NULL,
     paused INTEGER NOT NULL DEFAULT 0 CHECK (paused IN (0, 1)),
     PRIMARY KEY (slug, node)
@@ -71,6 +72,17 @@ CREATE TABLE IF NOT EXISTS receipts (
     reason TEXT,
     received_ms INTEGER NOT NULL,
     FOREIGN KEY (seq, sha256) REFERENCES offers(seq, sha256)
+);
+CREATE TABLE IF NOT EXISTS attestations (
+    sequence INTEGER PRIMARY KEY REFERENCES receipts(seq),
+    scope TEXT NOT NULL,
+    delivered TEXT NOT NULL,
+    reported TEXT NOT NULL,
+    omitted TEXT NOT NULL,
+    unobservable TEXT NOT NULL,
+    matches INTEGER NOT NULL CHECK (matches IN (0, 1)),
+    differences TEXT NOT NULL,
+    recorded_ms INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

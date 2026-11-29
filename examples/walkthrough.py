@@ -72,10 +72,11 @@ class Demo:
     def pull(self, node, *, token=None, status=200):
         return self.request(f"/agents/{SLUG}/{node}/pull", {}, token=token or key(node), status=status)
 
-    def receipt(self, node, offer, result="applied", *, reason=None, token=None, status=200):
-        return self.request(f"/agents/{SLUG}/{node}/receipts", {
-            "seq": offer["seq"], "sha256": offer["sha256"], "result": result, "reason": reason,
-        }, token=token or key(node), status=status)
+    def receipt(self, node, offer, result="applied", *, reason=None, reported=None, token=None, status=200):
+        body = {"seq": offer["seq"], "sha256": offer["sha256"], "result": result, "reason": reason}
+        if reported is not None:
+            body["reported"] = reported
+        return self.request(f"/agents/{SLUG}/{node}/receipts", body, token=token or key(node), status=status)
 
     def status(self, release=2):
         return self.request(f"{LINE}/releases/{release}")
@@ -275,6 +276,137 @@ def html_console(demo):
     require("冻结席位" in release and "撤回发布" in release, "网页应反映实际发布阶段")
 
 
+def attested_receipt(demo):
+    demo.advance(2, "withdraw")
+    blank = demo.request(LINE + "/subscribers", {"node": "probe-blank", "wire": 2, "tags": {"site": "west"}})
+    partial = demo.request(LINE + "/subscribers", {
+        "node": "probe-partial", "wire": 2, "tags": {"site": "west"}, "attest": ["inflight", "burst"],
+    })
+    require(blank["attest"] == [] and partial["attest"] == ["inflight", "burst"], "证明范围应按端持久登记")
+    blank_key, partial_key = blank["key"], partial["key"]
+    denied = demo.request(LINE + "/subscribers", {
+        "node": "probe-legacy", "wire": 1, "tags": {"site": "west"}, "attest": ["poll_ms"],
+    }, status=422)
+    require(denied["error"] == "invalid_attest_scope", "代际 1 端不能声明观察不到的字段")
+    release_a = demo.start(1, 100)
+
+    no_proof = demo.pull("probe-blank", token=blank_key)
+    blank_receipt = demo.receipt("probe-blank", no_proof, token=blank_key)
+    require(blank_receipt["attestation"] is None, "旧端只回报 applied，不产生证明")
+    entry = demo.request(f"{LINE}/subscribers/probe-blank")["offers"][0]
+    require(entry["state"] == "applied" and entry["attestation"] is None, "旧端领取记录应保留为无证明")
+
+    offer = demo.pull("probe-partial", token=partial_key)
+    delivered = payload(offer)
+    for reported, code in (
+        ({"sampling": delivered["sampling"]}, "attestation_field_denied"),
+        ({"burst": str(delivered["burst"])}, "attestation_type"),
+        ({"upstream": delivered["upstream"]}, "attestation_field_denied"),
+    ):
+        rejected = demo.receipt("probe-partial", offer, reported=reported, token=partial_key, status=422)
+        require(rejected["error"] == code, f"越界或错型的证明应被拒绝：{code}")
+    first = demo.receipt("probe-partial", offer, reported={"burst": delivered["burst"]}, token=partial_key)
+    proof = first["attestation"]
+    require(proof["matches"] and proof["omitted"] == ["inflight"] and proof["unobservable"] == [], "只回报部分字段仍有证明")
+    replay = demo.receipt("probe-partial", offer, reported={"burst": delivered["burst"]}, token=partial_key)
+    require(replay["replayed"] and replay["attestation"] == proof, "相同证明重送不得改写")
+    require(demo.receipt("probe-partial", offer, reported={"burst": delivered["burst"] + 1},
+                         token=partial_key, status=409)["error"] == "attestation_conflict", "同一领取件不得记录另一份证明")
+
+    lowered = demo.pull("fir-remote")
+    remote_value = payload(lowered)
+    demo.receipt("fir-remote", lowered, reported={"inflight": remote_value["inflight"], "burst": 8})
+    board = demo.request(f"{LINE}/releases/{release_a['id']}/evidence")
+    by_node = {item["node"]: item for item in board["seats"]}
+    require(by_node["probe-blank"]["applied_seq"] == no_proof["seq"] and by_node["probe-blank"]["proof"] == "unattested", "证据应指向该端领取件")
+    require(by_node["probe-partial"]["proof"] == "match" and by_node["probe-partial"]["attestation"]["omitted"] == ["inflight"], "部分回报的证明应记录省略字段")
+    require(by_node["fir-remote"]["proof"] == "mismatch", "按内存调低批量的端应显示差异")
+    require(by_node["fir-remote"]["attestation"]["differences"] == [
+        {"field": "burst", "delivered": remote_value["burst"], "reported": 8}
+    ], "差异应保留下发值与回报值")
+    require(board["counts"] == {"pending": 4, "applied": 3, "matched": 1, "mismatched": 1, "unattested": 1}, "发布证据应按范围计数")
+
+    complete(demo, release_a["id"])
+    later = demo.seal(demo.draft(base=dict(DEFAULT_CONFIG, burst=12)))
+    release_b = demo.start(later["id"], 100)
+    next_offer = demo.pull("probe-partial", token=partial_key)
+    next_payload = payload(next_offer)
+    require(next_offer["release"] == release_b["id"] and next_payload["burst"] == 12, "同一端后来应领到别版")
+    next_receipt = demo.receipt("probe-partial", next_offer, reported={"inflight": next_payload["inflight"], "burst": next_payload["burst"]}, token=partial_key)
+    require(next_receipt["attestation"]["matches"], "别版应用证明应重新对照该版字节")
+
+    node_board = demo.request(f"{LINE}/subscribers/probe-partial/evidence")
+    seqs = [item["sequence"] for item in node_board["evidence"]]
+    require(set(seqs) == {offer["seq"], next_offer["seq"]}, "端证据应保留两版各自领取件")
+    scoped = demo.request(f"{LINE}/subscribers/probe-partial/evidence?release={release_b['id']}")
+    require([item["sequence"] for item in scoped["evidence"]] == [next_offer["seq"]], "按发布查询应缩小证据范围")
+    old = demo.request(f"{LINE}/releases/{release_a['id']}/evidence")["seats"]
+    require(all(item["attestation"] is None or item["attestation"]["sequence"] != next_offer["seq"] for item in old),
+            "旧发布不得混入别版证明")
+    require(demo.request(f"{LINE}/releases/{release_b['id']}/evidence")["counts"]["matched"] == 1, "新发布只计本版证明")
+
+
+V1_SCHEMA = """
+CREATE TABLE channels (slug TEXT PRIMARY KEY, title TEXT NOT NULL, stable_release INTEGER REFERENCES releases(id));
+CREATE TABLE revisions (id INTEGER PRIMARY KEY, slug TEXT NOT NULL, title TEXT NOT NULL, generation INTEGER NOT NULL DEFAULT 1,
+    source_id INTEGER REFERENCES revisions(id), base TEXT NOT NULL, layers TEXT NOT NULL, signature TEXT, sealed_ms INTEGER,
+    CHECK ((signature IS NULL) = (sealed_ms IS NULL)));
+CREATE TABLE subscribers (slug TEXT NOT NULL, node TEXT NOT NULL, tags TEXT NOT NULL, wire INTEGER NOT NULL CHECK (wire IN (1, 2)),
+    key_sha256 TEXT NOT NULL, paused INTEGER NOT NULL DEFAULT 0 CHECK (paused IN (0, 1)), PRIMARY KEY (slug, node));
+CREATE TABLE releases (id INTEGER PRIMARY KEY, slug TEXT NOT NULL, revision INTEGER NOT NULL,
+    fraction INTEGER NOT NULL CHECK (fraction BETWEEN 1 AND 100),
+    stage TEXT NOT NULL CHECK (stage IN ('trial', 'wide', 'stable', 'withdrawn')),
+    started_ms INTEGER NOT NULL, widened_ms INTEGER, ended_ms INTEGER);
+CREATE UNIQUE INDEX one_inflight_release ON releases(slug) WHERE stage IN ('trial', 'wide');
+CREATE TABLE seats (release INTEGER NOT NULL, slug TEXT NOT NULL, node TEXT NOT NULL, rank INTEGER NOT NULL,
+    trial INTEGER NOT NULL CHECK (trial IN (0, 1)), PRIMARY KEY (release, node), UNIQUE (release, rank));
+CREATE TABLE offers (seq INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT NOT NULL, node TEXT NOT NULL, release INTEGER NOT NULL,
+    sha256 TEXT NOT NULL, payload BLOB NOT NULL, issued_ms INTEGER NOT NULL, expires_ms INTEGER NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('open', 'expired', 'superseded', 'applied', 'rejected')), UNIQUE (seq, sha256));
+CREATE UNIQUE INDEX one_open_offer ON offers(slug, node) WHERE state = 'open';
+CREATE TABLE receipts (seq INTEGER PRIMARY KEY, sha256 TEXT NOT NULL, result TEXT NOT NULL CHECK (result IN ('applied', 'rejected')),
+    reason TEXT, received_ms INTEGER NOT NULL);
+CREATE TABLE events (id INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT NOT NULL, at_ms INTEGER NOT NULL, kind TEXT NOT NULL,
+    detail TEXT NOT NULL);
+"""
+
+
+def schema_upgrade(path, demo_time):
+    """旧代状态库应就地升级，既有端保持「无证明」与只能回 applied 的语义。"""
+    import sqlite3
+    from mantlecut.documents import canonical
+    from mantlecut.revisions import create as create_revision
+
+    legacy = sqlite3.connect(path)
+    legacy.executescript(V1_SCHEMA)
+    legacy.execute("INSERT INTO channels(slug, title) VALUES (?, '脊线采集')", (SLUG,))
+    legacy.execute("INSERT INTO revisions(id, slug, title, base, layers) VALUES (1, ?, '稳态', ?, '[]')",
+                   (SLUG, canonical(DEFAULT_CONFIG)))
+    legacy.execute(
+        "INSERT INTO subscribers(slug, node, tags, wire, key_sha256) VALUES (?, 'legacy-west', '{\"site\":\"west\"}', 2, ?)",
+        (SLUG, hashlib.sha256(b"legacy-key").hexdigest()),
+    )
+    legacy.execute("PRAGMA user_version = 1")
+    legacy.commit()
+    legacy.close()
+
+    with serve(path, demo_time, initialize=False) as demo:
+        require(demo.request(LINE)["channel"]["slug"] == SLUG, "升级后应可读原配置线")
+        entry = demo.request(f"{LINE}/subscribers/legacy-west")
+        require(entry["subscriber"]["attest"] == [], "既有端升级后默认不收集证明")
+        draft = demo.seal(demo.draft())
+        release = demo.start(draft["id"], 100)
+        offer = demo.pull("legacy-west", token="legacy-key")
+        require(offer["release"] == release["id"], "升级端应可领取新发布")
+        denied = demo.receipt("legacy-west", offer, reported={"burst": 1}, token="legacy-key", status=422)
+        require(denied["error"] == "attestation_not_allowed", "未开通证明的端只能回 applied")
+        receipt = demo.receipt("legacy-west", offer, token="legacy-key")
+        require(receipt["attestation"] is None, "旧端回执不产生证明")
+        board = demo.request(f"{LINE}/releases/{release['id']}/evidence")
+        require(board["seats"][0]["proof"] == "unattested", "旧端证据应显示无应用证明")
+        require(board["counts"]["unattested"] == 1 and board["counts"]["applied"] == 1, "证据计数应区分无证明")
+
+
 def reopen(path, demo_time):
     with serve(path, demo_time) as demo:
         node = demo.status()["blockers"][0]
@@ -290,6 +422,7 @@ SCENARIOS = {
     "trial-roster": trial_roster, "wire-pull": wire_pull, "pause-resume": pause_resume, "signed-receipt": signed_receipt,
     "widen-settle": widen_and_settle, "withdraw": withdraw, "expire-reject": expire_and_reject,
     "concurrent-receipt": concurrent_receipt, "audit-cursor": audit_cursor, "html-console": html_console, "reopen": reopen,
+    "attested-receipt": attested_receipt, "schema-upgrade": schema_upgrade,
 }
 
 
@@ -304,6 +437,8 @@ def main():
             demo_time = DemoTime()
             if name == "reopen":
                 reopen(state, demo_time)
+            elif name == "schema-upgrade":
+                schema_upgrade(state, demo_time)
             else:
                 with serve(state, demo_time) as demo:
                     SCENARIOS[name](demo)

@@ -1,4 +1,4 @@
-from . import channels, inspection, revisions, rollout, subscribers
+from . import attest, channels, inspection, revisions, rollout, subscribers
 from .errors import missing, Rejected
 
 MAX_NUMBER = 2**63 - 1
@@ -18,6 +18,8 @@ def read(db, now, path, query):
             return inspection.overview(db, slug)
         case ["channels", slug, "subscribers", node]:
             return inspection.subscriber_state(db, now, slug, node)
+        case ["channels", slug, "subscribers", node, "evidence"]:
+            return inspection.subscriber_evidence(db, slug, node, number(query["release"]) if "release" in query else None)
         case ["channels", slug, "revisions", value]:
             return revisions.get(db, slug, number(value))
         case ["channels", slug, "revisions", value, "preview"]:
@@ -26,6 +28,8 @@ def read(db, now, path, query):
             return revisions.preflight(db, revisions.get(db, slug, number(value)))
         case ["channels", slug, "releases", value]:
             return rollout.status(db, slug, number(value))
+        case ["channels", slug, "releases", value, "evidence"]:
+            return attest.release_evidence(db, slug, number(value))
         case ["channels", slug, "events"]:
             return inspection.audit_page(db, slug, number(query["before"]) if "before" in query else MAX_NUMBER)
         case _:
@@ -38,7 +42,9 @@ def change(db, now, path, data):
         case ["channels"]:
             return channels.create(db, now, value("slug"), value("title"))
         case ["channels", slug, "subscribers"]:
-            return subscribers.register(db, now, slug, value("node"), value("tags"), value("wire"))
+            return subscribers.register(
+                db, now, slug, value("node"), value("tags"), value("wire"), attest_scope=value("attest"),
+            )
         case ["channels", slug, "subscribers", node, "pause"]:
             return subscribers.change_pause(db, now, slug, node, value("paused"))
         case ["channels", slug, "revisions"]:
