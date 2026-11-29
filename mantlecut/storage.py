@@ -5,7 +5,13 @@ from pathlib import Path
 
 from .errors import Rejected
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+
+# 从旧版状态库逐版升级，保留发布、席位和回执事实。键为目标版本。
+MIGRATIONS = {
+    2: ("ALTER TABLE seats ADD COLUMN withdrawn_ms INTEGER",
+        "ALTER TABLE seats ADD COLUMN pin_release INTEGER REFERENCES releases(id)"),
+}
 
 
 class Storage:
@@ -18,7 +24,20 @@ class Storage:
             if current == 0:
                 script = Path(__file__).with_name("schema.sql").read_text(encoding="utf-8")
                 db.executescript(f"BEGIN IMMEDIATE;\n{script}\nPRAGMA user_version = {SCHEMA_VERSION};\nCOMMIT;")
-            elif current != SCHEMA_VERSION:
+            elif current == SCHEMA_VERSION:
+                pass
+            elif current < SCHEMA_VERSION and all(version in MIGRATIONS for version in range(current + 1, SCHEMA_VERSION + 1)):
+                db.execute("BEGIN IMMEDIATE")
+                try:
+                    for version in range(current + 1, SCHEMA_VERSION + 1):
+                        for statement in MIGRATIONS[version]:
+                            db.execute(statement)
+                    db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+                    db.execute("COMMIT")
+                except BaseException:
+                    db.execute("ROLLBACK")
+                    raise
+            else:
                 raise RuntimeError(f"状态库版本 {current} 不受当前服务支持")
             db.execute("PRAGMA journal_mode = WAL")
 

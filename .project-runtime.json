@@ -51,6 +51,10 @@
       "command": "python3 -m examples.walkthrough withdraw"
     },
     {
+      "workflow_id": "station-withdraw",
+      "command": "python3 -m examples.walkthrough station-withdraw"
+    },
+    {
       "workflow_id": "expire-reject",
       "command": "python3 -m examples.walkthrough expire-reject"
     },

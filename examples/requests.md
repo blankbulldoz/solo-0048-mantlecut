@@ -35,4 +35,6 @@
 
 `GET /api/channels/carbon-ridge/releases/2` 查看试发席位以及当前门槛。控制面发往同一路径的 `widen`、`settle` 或 `withdraw` 子路径，使用空对象 `{}`。创建新的发布向发布集合 POST `{"revision":1,"fraction":40}`，需先结束当前在途发布。
 
+`POST /api/channels/carbon-ridge/releases/2/stations/west/withdraw` 把标签 `site=west` 的整站席位撤出本轮，另一站点不受影响；`.../stations/west/rejoin` 在本轮内恢复。响应与发布状态一致，另含 `stations` 站点汇总与 `accounting` 收尾口径（计入的端、排除的端、撤出前已签收与未签收的端）。
+
 `GET /api/channels/carbon-ridge/events` 查看新到旧的事件号。下一页带 `?before=<next_before>`。

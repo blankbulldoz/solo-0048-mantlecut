@@ -94,6 +94,7 @@ button:hover, .button:hover { background: #e8eedc; }
 button.primary { background: var(--pine); color: white; border-color: var(--pine); }
 button.primary:hover { background: #10492e; }
 button.danger { color: var(--red); }
+button.small { min-height: 30px; padding: .25rem .55rem; font-size: 12px; }
 .preview { border-top: 1px solid var(--line); padding-top: 1rem; }
 .preview h3 { margin-top: .65rem; }
 pre { margin: 0; padding: .7rem; background: #f1f1e8; border: 1px solid var(--line); border-radius: .28rem; white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -17,9 +17,56 @@ def listing(db, slug):
 def status(db, slug, number):
     release = get(db, slug, number)
     seats = cohorts.status(db, number)
-    required = [seat for seat in seats if release["widened_ms"] is not None or seat["trial"]]
+    # 撤回的站点移出后续门槛；其已记录的应用回执仍保留为历史证据。
+    required = [seat for seat in seats if not seat["withdrawn"]
+                and (release["widened_ms"] is not None or seat["trial"])]
     blockers = [seat["node"] for seat in required if seat["applied_seq"] is None]
-    return dict(release, seats=seats, required=len(required), confirmed=len(required) - len(blockers), blockers=blockers)
+    withdrawn = [seat for seat in seats if seat["withdrawn"]]
+    return dict(release, seats=seats, required=len(required), confirmed=len(required) - len(blockers),
+                blockers=blockers, withdrawn=[seat["node"] for seat in withdrawn],
+                stations=cohorts.station_summary(seats), accounting=cohorts.accounting(seats))
+
+
+def _supersede_open(db, slug, nodes):
+    db.executemany(
+        "UPDATE offers SET state = 'superseded' WHERE slug = ? AND node = ? AND state = 'open'",
+        ((slug, node) for node in nodes),
+    )
+
+
+def withdraw_station(db, now, slug, number, site):
+    """把整站撤出本轮：站点立即回落稳态，之后不再计入该轮门槛。"""
+    release = get(db, slug, number)
+    if release["stage"] not in ("trial", "wide"):
+        raise conflict("release_stage", "只有试发或扩大中的发布可以撤回站点")
+    nodes = [seat["node"] for seat in cohorts.status(db, number)
+             if seat["site"] == site and not seat["withdrawn"]]
+    if not nodes:
+        raise conflict("station_unavailable", f"站点 {site} 没有仍在本轮内的席位")
+    steady = channels.get(db, slug)["stable_release"]
+    if steady is None:
+        raise conflict("station_unavailable", "尚无稳态版本，站点无稳态可回；请使用整轮撤回")
+    cohorts.set_withdrawn(db, number, nodes, now)
+    # 站点留在收尾时沿用的稳态；本轮切稳不会把它带入新配置。
+    db.executemany("UPDATE seats SET pin_release = ? WHERE release = ? AND node = ?",
+                   ((steady, number, node) for node in nodes))
+    _supersede_open(db, slug, nodes)
+    events.record(db, slug, now, "release_station_withdrawn", release=number, site=site, nodes=nodes, steady=steady)
+    return status(db, slug, number)
+
+
+def rejoin_station(db, now, slug, number, site):
+    release = get(db, slug, number)
+    if release["stage"] not in ("trial", "wide"):
+        raise conflict("release_stage", "只有试发或扩大中的发布可以恢复站点")
+    nodes = [seat["node"] for seat in cohorts.status(db, number)
+             if seat["site"] == site and seat["withdrawn"]]
+    if not nodes:
+        raise conflict("station_unavailable", f"站点 {site} 没有已撤回的席位")
+    cohorts.clear_withdrawn(db, number, nodes)
+    _supersede_open(db, slug, nodes)
+    events.record(db, slug, now, "release_station_rejoined", release=number, site=site, nodes=nodes)
+    return status(db, slug, number)
 
 
 def _invalidate_wrong_offers(db, slug):
@@ -73,5 +120,6 @@ def advance(db, now, slug, number, action):
     if target == "stable":
         db.execute("UPDATE channels SET stable_release = ? WHERE slug = ?", (number, slug))
     _invalidate_wrong_offers(db, slug)
-    events.record(db, slug, now, f"release_{target}", release=number, confirmed=current["confirmed"], required=current["required"])
+    events.record(db, slug, now, f"release_{target}", release=number, confirmed=current["confirmed"],
+                  required=current["required"], withdrawn=len(current["withdrawn"]))
     return status(db, slug, number)

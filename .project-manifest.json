@@ -304,6 +304,28 @@
       "verification": "python3 -m examples.walkthrough withdraw"
     },
     {
+      "id": "station-withdraw",
+      "name": "撤回站点",
+      "module_ids": [
+        "rollout",
+        "cohorts",
+        "targets",
+        "offers",
+        "receipts",
+        "events"
+      ],
+      "entry": "同一轮已在多个站点发放",
+      "steps": [
+        "撤回某一站点",
+        "核对同站已签收与未签收领取件",
+        "确认另一站点结果不变",
+        "按撤回口径收尾"
+      ],
+      "success": "撤回站点回到原稳态且不计入本轮门槛",
+      "failure": "撤出后未签收旧件不得成为新目标证据",
+      "verification": "python3 -m examples.walkthrough station-withdraw"
+    },
+    {
       "id": "expire-reject",
       "name": "过期及应用拒绝",
       "module_ids": [

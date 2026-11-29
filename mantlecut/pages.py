@@ -94,15 +94,75 @@ def _revision(db, now, slug, raw, token, query):
     ), slug)
 
 
+def _seat_standing(seat, stage):
+    if seat["withdrawn"]:
+        return f'{badge("withdrawn")}<span class="muted"> 回落稳态</span>'
+    if stage not in {"trial", "wide"}:
+        return text("复核")
+    if stage == "wide" or seat["trial"]:
+        return "已应用" if seat["applied_seq"] else "待应用"
+    return "不属本轮门槛"
+
+
+def _seats_table(db, slug, data, path, token):
+    return table(("席位", "订阅端", "试发", "领取情况", "应用回执", "本轮计入门槛"), (
+        (str(seat["rank"]), link(f"/lines/{slug}/subscribers/{seat['node']}", seat["node"]),
+         "是" if seat["trial"] else "—", badge("paused" if seat["paused"] else seat["latest"] or "unissued"),
+         f"#{seat['applied_seq']}" if seat["applied_seq"] else "—", _seat_standing(seat, data["stage"]))
+        for seat in data["seats"]
+    ))
+
+
+def _seat_standing(seat, stage):
+    if seat["withdrawn"]:
+        return f'{badge("withdrawn")}<span class="muted"> 回落稳态</span>'
+    if stage not in {"trial", "wide"}:
+        return text("复核")
+    if stage == "wide" or seat["trial"]:
+        return "已应用" if seat["applied_seq"] else "待应用"
+    return "不属本轮门槛"
+
+
+def _station_panel(db, slug, data, path, token):
+    """整站撤回入口；按订阅端标签的 site 归并，两个站点可在同一轮里分别处置。"""
+    if data["stage"] not in {"trial", "wide"}:
+        return ""
+    blocks = []
+    for station in data["stations"]:
+        if station["site"] is None:
+            continue
+        members = text("、".join(station["nodes"]))
+        if station["withdrawn"]:
+            blocks.append(f'<p class="muted">站点 <strong>{text(station["site"])}</strong> 已整站撤回（{members}），'
+                          f'收尾时不计入本轮。</p>')
+        else:
+            blocks.append(
+                f'<div class="inline"><span>站点 <strong>{text(station["site"])}</strong>（{members}）</span>'
+                + forms.button(f"{path}/stations/{station['site']}/withdraw", "整站撤到稳态", token, "danger small")
+                + '</div>')
+    return "".join(blocks)
+
+
+def _absorption_note(data):
+    account = data["accounting"]
+    if not account["excluded"]:
+        return "尚无站点撤回。"
+    signed, unsigned = account["signed_before_withdrawal"], account["unsigned_before_withdrawal"]
+    parts = []
+    for station in data["stations"]:
+        if station["site"] is not None and station["withdrawn"]:
+            parts.append(f"站点 {station['site']} 回到撤回时的稳态，本轮不再计入扩大和切稳门槛；")
+    detail = f"其中已签收 {len(signed)} 个（{'、'.join(signed) or '无'}）保留为历史证据"
+    detail += f"，未签收 {len(unsigned)} 个（{'、'.join(unsigned) or '无'}）的旧领取件已作废并补领原稳态。"
+    return "".join(parts) + detail
+
+
+
 def _release(db, slug, raw, token):
     number = control_api.number(raw)
     data = rollout.status(db, slug, number)
     path = f"/lines/{slug}/releases/{number}"
-    roster = table(("席位", "订阅端", "试发", "领取情况", "应用回执"), (
-        (str(seat["rank"]), link(f"/lines/{slug}/subscribers/{seat['node']}", seat["node"]),
-         "是" if seat["trial"] else "—", badge("paused" if seat["paused"] else seat["latest"] or "unissued"),
-         f"#{seat['applied_seq']}" if seat["applied_seq"] else "—") for seat in data["seats"]
-    ))
+    roster = _seats_table(db, slug, data, path, token)
     actions = ""
     if data["stage"] in {"trial", "wide"}:
         action, label = ("widen", "扩大到冻结全量") if data["stage"] == "trial" else ("settle", "切为稳态")
@@ -110,12 +170,16 @@ def _release(db, slug, raw, token):
             actions += forms.button(f"{path}/{action}", label, token, "primary")
         actions += forms.button(f"{path}/withdraw", "撤回发布", token, "danger")
         waiting = "、".join(data["blockers"]) or "本阶段已满足应用门槛"
+        if data["withdrawn"]:
+            waiting += f"；已撤回站点不计入门槛：{'、'.join(data['withdrawn'])}"
     else:
-        waiting = "本轮已结束，席位保留供复核。"
+        waiting = "本轮已结束，席位保留供复核。" + (
+            f"已撤回站点：{'、'.join(data['withdrawn'])}。" if data["withdrawn"] else "")
     return page(f"发布 #{number}", render(
         "release", revision=link(f"/lines/{slug}/revisions/{data['revision']}", f"版本 #{data['revision']}"),
         release=number, badge=badge(data["stage"]), done=data["confirmed"], needed=data["required"], fraction=data["fraction"],
-        waiting=text(waiting), seats=roster, actions=actions,
+        waiting=text(waiting), seats=roster, actions=actions, stations=_station_panel(db, slug, data, path, token),
+        absorption=text(_absorption_note(data)),
     ), slug)
 
 

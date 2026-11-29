@@ -44,6 +44,8 @@ CREATE TABLE IF NOT EXISTS seats (
     node TEXT NOT NULL,
     rank INTEGER NOT NULL,
     trial INTEGER NOT NULL CHECK (trial IN (0, 1)),
+    withdrawn_ms INTEGER,
+    pin_release INTEGER REFERENCES releases(id),
     PRIMARY KEY (release, node),
     UNIQUE (release, rank),
     FOREIGN KEY (slug, node) REFERENCES subscribers(slug, node)

@@ -69,6 +69,9 @@ class Demo:
     def advance(self, release, action, status=200):
         return self.request(f"{LINE}/releases/{release}/{action}", {}, status=status)
 
+    def station(self, release, site, action="withdraw", status=200):
+        return self.request(f"{LINE}/releases/{release}/stations/{site}/{action}", {}, status=status)
+
     def pull(self, node, *, token=None, status=200):
         return self.request(f"/agents/{SLUG}/{node}/pull", {}, token=token or key(node), status=status)
 
@@ -285,11 +288,80 @@ def reopen(path, demo_time):
         require(demo.status()["confirmed"] == 2, "发布门槛应从持久回执恢复")
 
 
+def station_withdraw(demo):
+    """同一轮灰度已在两个站点发放后，整站撤回其中一个站点。"""
+    demo.advance(2, "withdraw")
+    stable = demo.request(LINE)["channel"]["stable_release"]
+    release = demo.start(demo.seal(demo.draft(source=1))["id"], 100)
+    by_site = {}
+    for seat in release["seats"]:
+        by_site.setdefault(seat["site"], []).append(seat)
+    west, south = by_site["west"], by_site["south"]
+    require(len(by_site) >= 2 and len(west) >= 2, "本轮应在多个站点发放，且撤回站点有多个席位")
+
+    # 撤回站点里一条已签收、一条未签收；另一站全部签收。
+    signed, unsigned = west
+    signed_offer = demo.pull(signed["node"])
+    demo.receipt(signed["node"], signed_offer)
+    unsigned_offer = demo.pull(unsigned["node"])
+    kept = [seat for seat in release["seats"] if seat["site"] != "west"]
+    for seat in kept:
+        demo.receipt(seat["node"], demo.pull(seat["node"]))
+    kept_before = {seat["node"]: seat["applied_seq"] for seat in demo.status(release["id"])["seats"]
+                   if seat["site"] != "west"}
+    require(all(seq is not None for seq in kept_before.values()), "另一站应已完成签收")
+
+    after = demo.station(release["id"], "west", "withdraw")
+    require(set(after["withdrawn"]) == {seat["node"] for seat in west}, "整站撤回应覆盖该站全部席位")
+    require(not (set(after["blockers"]) & {seat["node"] for seat in west}), "撤回站点的席位不得继续阻挡门槛")
+    kept_after = {seat["node"]: seat["applied_seq"] for seat in after["seats"] if seat["site"] != "west"}
+    require(kept_after == kept_before, "另一站原有签收结果不需重来")
+
+    require(demo.receipt(signed["node"], signed_offer)["replayed"], "撤回前已签收的记录可幂等重送")
+    require(demo.receipt(unsigned["node"], unsigned_offer, status=409)["error"] == "superseded_offer",
+            "撤回后未签收的领取件不得成为新目标的证据")
+
+    restored = demo.pull(unsigned["node"])
+    require(restored["release"] == stable and restored["seq"] > unsigned_offer["seq"], "撤回站点须补领原稳态")
+    resigned = demo.pull(signed["node"])
+    require(resigned["release"] == stable and resigned["seq"] > signed_offer["seq"],
+            "撤回前应用过候选的席位也须得到稳态补领件")
+    require(demo.receipt(unsigned["node"], restored)["result"] == "applied", "撤回站点可完成稳态补领")
+
+    require(after["required"] == release["required"] - len(west), "撤回席位从门槛分母移除")
+    # 保留的若是不属试发名单的席位，仍可先按原门槛扩大，再用剩余站点收尾。
+    wide = demo.advance(release["id"], "widen")
+    require(wide["stage"] == "wide" and not (set(wide["blockers"]) & {seat["node"] for seat in west}),
+            "撤回站点不阻挡扩大")
+    for seat in wide["seats"]:
+        if not seat["withdrawn"] and seat["applied_seq"] is None:
+            demo.receipt(seat["node"], demo.pull(seat["node"]))
+    settled = demo.advance(release["id"], "settle")
+    require(settled["stage"] == "stable" and settled["confirmed"] == settled["required"], "其余站点确认后即可收尾")
+    require(demo.pull(next(node for node in kept_before))["reason"] == "current", "保留站点仍维持原确认结果")
+    require(demo.pull(unsigned["node"])["release"] == stable, "撤回站点不会被本轮切稳带入新配置")
+
+    station = next(item for item in settled["stations"] if item["site"] == "west")
+    require(station["withdrawn"] and station["applied"] == 1, "收尾视图应记录撤回站点既有签收也有撤回")
+    # 收尾说明需覆盖已签收和未签收两类领取件。
+    require(settled["accounting"]["excluded"] == [seat["node"] for seat in west], "收尾口径应排除撤回站点")
+    require(settled["accounting"]["signed_before_withdrawal"] == [signed["node"]], "收尾口径应保留撤回前的签收")
+    require(settled["accounting"]["unsigned_before_withdrawal"] == [unsigned["node"]], "收尾口径应列出未签收的退回件")
+    detail = next(e["detail"] for e in demo.request(LINE + "/events")["events"]
+                  if e["kind"] == "release_station_withdrawn")
+    require(detail["site"] == "west" and sorted(detail["nodes"]) == sorted(seat["node"] for seat in west),
+            "撤回事件应记录整站范围")
+    # 新一轮开始后，撤回站点回到线的当前稳态。
+    later = demo.start(demo.seal(demo.draft(source=1))["id"], 100)
+    require(demo.pull(unsigned["node"])["release"] == later["id"], "下一轮重新纳入撤回站点")
+
+
 SCENARIOS = {
     "agent-enroll": agent_enroll, "draft-edit": draft_edit, "layered-preview": layered_preview, "seal-check": seal_check,
     "trial-roster": trial_roster, "wire-pull": wire_pull, "pause-resume": pause_resume, "signed-receipt": signed_receipt,
     "widen-settle": widen_and_settle, "withdraw": withdraw, "expire-reject": expire_and_reject,
     "concurrent-receipt": concurrent_receipt, "audit-cursor": audit_cursor, "html-console": html_console, "reopen": reopen,
+    "station-withdraw": station_withdraw,
 }
 
 

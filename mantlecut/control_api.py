@@ -51,5 +51,8 @@ def change(db, now, path, data):
             return rollout.start(db, now, slug, value("revision"), value("fraction"))
         case ["channels", slug, "releases", release, ("widen" | "settle" | "withdraw") as action]:
             return rollout.advance(db, now, slug, number(release), action)
+        case ["channels", slug, "releases", release, "stations", site, ("withdraw" | "rejoin") as action]:
+            operation = rollout.withdraw_station if action == "withdraw" else rollout.rejoin_station
+            return operation(db, now, slug, number(release), site)
         case _:
             raise missing("接口")
