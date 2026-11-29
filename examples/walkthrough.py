@@ -50,7 +50,8 @@ class Demo:
             response = exc
         with response:
             content = response.read().decode("utf-8")
-            if response.status != status:
+            allowed = status if isinstance(status, (tuple, list, set)) else (status,)
+            if response.status not in allowed:
                 raise RuntimeError(f"{path} 应返回 {status}，实际 {response.status} {content[:160]}")
             return json.loads(content) if response.headers.get_content_type() == "application/json" else content
 
@@ -108,17 +109,47 @@ def payload(offer):
 
 
 def complete(demo, release):
-    trial = demo.status(release)
-    for seat in trial["seats"]:
+    """无维护场景：试发席位先回执；维护端缺席用授权扩大；恢复后凭真实回执切稳。"""
+    board = demo.status(release)
+    for seat in board["seats"]:
         if seat["trial"] and not seat["applied_seq"]:
-            node = seat["node"]
-            demo.receipt(node, demo.pull(node))
+            apply_seat(demo, seat["node"])
+    board = demo.status(release)
+    for seat in board["seats"]:
+        if not seat["trial"] and seat["applied_seq"] is None:
+            grant_waiver(demo, release, seat["node"], reason="走查默认维护授权")
     wide = demo.advance(release, "widen")
     for seat in wide["seats"]:
         if not seat["applied_seq"]:
-            node = seat["node"]
-            demo.receipt(node, demo.pull(node))
+            apply_seat(demo, seat["node"])
     return demo.advance(release, "settle")
+
+
+def apply_seat(demo, node):
+    offer = demo.pull(node)
+    if offer.get("kind") != "offer":
+        return offer
+    return demo.receipt(node, offer)
+
+
+def grant_waiver(demo, release, node, *, granted_by="值班主管", reason="计划内机房维护", expires_ms=None, status=200, line=LINE):
+    body = {"node": node, "granted_by": granted_by, "reason": reason, "expires_ms": expires_ms}
+    return demo.request(f"{line}/releases/{release}/waivers", body, status=status)
+
+
+def revoke_waiver(demo, release, waiver, reason, status=200, line=LINE):
+    return demo.request(f"{line}/releases/{release}/waivers/{waiver}/revoke", {"reason": reason}, status=status)
+
+
+def apply_seat_with(demo, line, node, token):
+    offer = demo.request(f"/agents/{line.rsplit('/', 1)[-1]}/{node}/pull", {}, token=token)
+    if offer.get("kind") != "offer":
+        return offer
+    return demo.request(
+        f"/agents/{line.rsplit('/', 1)[-1]}/{node}/receipts",
+        {"seq": offer["seq"], "sha256": offer["sha256"], "result": "applied", "reason": None},
+        token=token,
+    )
 
 
 def agent_enroll(demo):
@@ -285,11 +316,164 @@ def reopen(path, demo_time):
         require(demo.status()["confirmed"] == 2, "发布门槛应从持久回执恢复")
 
 
+def maintenance_waiver(demo):
+    """同一站点一台关键端、两台维护端：授权过期/撤销可见，扩大留证，切稳只认真回执。"""
+    from concurrent.futures import ThreadPoolExecutor
+    import threading
+
+    site = "maintainville"
+    line = f"/api/channels/{site}"
+    key_node, maint_a, maint_b = f"{site}-key", f"{site}-maint-a", f"{site}-maint-b"
+    nodes = [key_node, maint_a, maint_b]
+
+    demo.request("/api/channels", {"slug": site, "title": "维护授权演练线"})
+    keys = {}
+    for node in nodes:
+        keys[node] = demo.request(
+            f"{line}/subscribers", {"node": node, "wire": 2, "tags": {"site": site}}
+        )["key"]
+
+    # 先建立稳态，随后开新一轮 33% 试发：恰好 1 个试发（关键）席位。
+    first = demo.request(f"{line}/revisions", {"title": "维护线稳态", "base": DEFAULT_CONFIG, "layers": []})
+    demo.request(f"{line}/revisions/{first['id']}/seal", {"generation": first["generation"]})
+    stable = demo.request(f"{line}/releases", {"revision": first["id"], "fraction": 100})
+    for node in nodes:
+        apply_seat_with(demo, line, node, keys[node])
+    advance_line(demo, line, stable['id'], 'widen')
+    advance_line(demo, line, stable['id'], 'settle')
+
+    second = demo.request(f"{line}/revisions", {"title": "维护线候选", "base": DEFAULT_CONFIG, "layers": []})
+    demo.request(f"{line}/revisions/{second['id']}/seal", {"generation": second["generation"]})
+    release = demo.request(f"{line}/releases", {"revision": second["id"], "fraction": 33})
+    require(release["required"] == 1 and sum(1 for s in release["seats"] if s["trial"]) == 1,
+            "33% 试发在三端中应冻结一个关键席位")
+    trial_node = next(s["node"] for s in release["seats"] if s["trial"])
+    maintained = [node for node in nodes if node != trial_node]
+    require(len(maintained) == 2, "演练须保留同站点两台维护端")
+
+    # 关键端没有真实回执时，任何授权都不能放行扩大。
+    blocked = advance_line(demo, line, release['id'], 'widen', status=409)
+    require(blocked["error"] == "receipts_pending", "关键试发端缺回执时扩大必须被挡")
+    apply_seat_with(demo, line, trial_node, keys[trial_node])
+    board = demo.request(f"{line}/releases/{release['id']}")
+    require(board["blockers"] == [] and sorted(board["widen_pending"]) == sorted(maintained),
+            "试发门槛满足后，维护端仍属于扩大待确认集合")
+
+    # 试发席位不能被授权覆盖；维护端缺席才允许登记授权。
+    refused = grant_waiver(demo, release["id"], trial_node, status=409, line=line)
+    require(refused["error"] == "waiver_trial_seat", "关键端的真实确认不能被授权替代")
+    stranger = grant_waiver(demo, release["id"], "not-a-seat", status=409, line=line)
+    require(stranger["error"] == "not_a_seat", "授权只能发给本轮冻结席位")
+
+    waiver_a = grant_waiver(demo, release["id"], maintained[0], granted_by="主管·林",
+                            reason="A 机房计划内维护", expires_ms=demo.demo_time.now + 10_000, line=line)
+    waiver_b = grant_waiver(demo, release["id"], maintained[1], granted_by="主管·林",
+                            reason="B 机房计划内维护", line=line)
+    listing = {item["node"]: item for item in demo.request(f"{line}/releases/{release['id']}")["seats"]}
+    require(set(listing) == set(nodes), "发布状态应只暴露本轮冻结的三个席位")
+    waivers = demo.request(f"{line}/releases/{release['id']}").get("widen_evidence")
+    require(waivers is None, "扩大前不存在已消费授权证据")
+
+    # 过期的授权必须被识别，且不能放行扩大。
+    demo.demo_time.now += 10_000
+    expired_page = demo.request(f"/lines/{site}/releases/{release['id']}")
+    require("已过期" in expired_page and waiver_a["reason"] in expired_page,
+            "接班人应在发布页看出哪条授权已过期")
+    expired_gate = advance_line(demo, line, release['id'], 'widen', status=409)
+    require(expired_gate["error"] == "waiver_unavailable" and maintained[0] in expired_gate["message"],
+            "过期授权不能覆盖缺席席位")
+
+    # 撤销与扩大并发：两者争用同一授权，持久事务必须只留下一种终局。
+    fresh_a = grant_waiver(demo, release["id"], maintained[0], granted_by="值班员·周",
+                           reason="A 维护延期，重新授权", line=line)
+    barrier = threading.Barrier(2)
+
+    def revoke_then_release():
+        barrier.wait()
+        return revoke_waiver(demo, release["id"], fresh_a["id"], "维护取消，立即回岗",
+                             line=line, status=(200, 409))
+
+    def widen_then_release():
+        barrier.wait()
+        return advance_line(demo, line, release['id'], 'widen', status=(200, 409))
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        revoke_reply, widen_reply = list(pool.map(lambda fn: fn(), (revoke_then_release, widen_then_release)))
+    board = demo.request(f"{line}/releases/{release['id']}")
+
+    if board["stage"] == "trial":
+        # 撤销先落库：授权留下撤销终态，扩大必须被挡。
+        require(revoke_reply.get("state") == "revoked", "主管撤销应留下撤销终态")
+        require(widen_reply["error"] == "waiver_unavailable", "授权已撤销时扩大必须被挡")
+        page = demo.request(f"/lines/{site}/releases/{release['id']}")
+        require("已撤销" in page and "维护取消，立即回岗" in page, "发布页应展示撤销状态和原因")
+        expected_a = grant_waiver(demo, release["id"], maintained[0], granted_by="主管·林",
+                                  reason="A 维护窗口确认", line=line)
+        wide = advance_line(demo, line, release['id'], 'widen')
+        expected_revokes = 1
+    else:
+        # 扩大先落库：授权已被消费，随后的撤销必须被拒。
+        require(widen_reply["stage"] == "wide", "扩大先成功时应进入全量验证")
+        require(revoke_reply["error"] == "waiver_not_active", "已消费授权不可再撤销")
+        wide = widen_reply
+        expected_a = fresh_a
+        expected_revokes = 0
+
+    # 扩大原子消费两条授权，并记下用了谁的授权。
+    require(wide["stage"] == "wide", "两台维护端均持有效授权时扩大应成功")
+    evidence = wide["widen_evidence"]
+    by_node = {item["node"]: item for item in evidence}
+    require(set(by_node) == set(maintained), "扩大证据应逐台缺席机器列出")
+    require(by_node[maintained[0]]["waiver"] == expected_a["id"]
+            and by_node[maintained[0]]["granted_by"] == expected_a["granted_by"],
+            "扩大证据须说明每个缺席端究竟用了谁的哪条授权")
+    require(by_node[maintained[1]]["waiver"] == waiver_b["id"], "未重发的 B 端应消费原授权")
+    status = demo.request(f"{line}/releases/{release['id']}")
+    require(status["waiver_nodes"] == [] and status["widen_blocked"] == status["blockers"],
+            "扩大后授权不再计入有效门槛")
+    page = demo.request(f"/lines/{site}/releases/{release['id']}")
+    require("已用于扩大" in page and "主管·林" in page and "值班员·周" in page,
+            "发布页应同时保留已消费、已撤销与已过期授权的来龙去脉")
+
+    # 授权不能代替切稳：维护端陆续恢复并提交真实回执后才允许切稳。
+    settle_blocked = advance_line(demo, line, release['id'], 'settle', status=409)
+    require(settle_blocked["error"] == "receipts_pending"
+            and set(settle_blocked["message"].split("：", 1)[1].split("、")) == set(maintained),
+            "切稳仍要求全部冻结席位的真实应用回执")
+    apply_seat_with(demo, line, maintained[0], keys[maintained[0]])
+    still = advance_line(demo, line, release['id'], 'settle', status=409)
+    require(maintained[1] in still["message"], "只有一台维护端恢复时切稳仍被挡")
+    apply_seat_with(demo, line, maintained[1], keys[maintained[1]])
+    stable_release = advance_line(demo, line, release['id'], 'settle')
+    require(stable_release["stage"] == "stable" and stable_release["confirmed"] == 3,
+            "三端真实回执齐备后才能切稳")
+    require(demo.request(line)["channel"]["stable_release"] == release["id"], "稳态应指向本轮发布")
+
+    # 扩大看授权证据、切稳看回执证据：审计事件把两类事实分开记录（翻页汇总）。
+    kinds = []
+    cursor = 2**63 - 1
+    while True:
+        event_page = demo.request(f"{line}/events?before={cursor}")
+        kinds.extend(event["kind"] for event in event_page["events"])
+        cursor = event_page["next_before"]
+        if cursor is None:
+            break
+    require(kinds.count("waiver_granted") in (3, 4) and kinds.count("waiver_revoked") == expected_revokes
+            and kinds.count("waiver_consumed") == 2, "授权的签发、撤销与消费均须可沿事件号追查")
+    require(kinds.count("receipt_recorded") >= 3 and "release_stable" in kinds,
+            "切稳证据仍是持久的应用回执而不是授权")
+
+
+def advance_line(demo, line, release, action, status=200):
+    return demo.request(f"{line}/releases/{release}/{action}", {}, status=status)
+
+
 SCENARIOS = {
     "agent-enroll": agent_enroll, "draft-edit": draft_edit, "layered-preview": layered_preview, "seal-check": seal_check,
     "trial-roster": trial_roster, "wire-pull": wire_pull, "pause-resume": pause_resume, "signed-receipt": signed_receipt,
     "widen-settle": widen_and_settle, "withdraw": withdraw, "expire-reject": expire_and_reject,
     "concurrent-receipt": concurrent_receipt, "audit-cursor": audit_cursor, "html-console": html_console, "reopen": reopen,
+    "maintenance-waiver": maintenance_waiver,
 }
 
 

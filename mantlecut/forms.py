@@ -36,5 +36,13 @@ def to_control(path, form):
             return path, {"revision": number(value("revision", "")), "fraction": number(value("fraction", ""))}
         case ["channels", _, "releases", _, "widen" | "settle" | "withdraw"]:
             return path, {}
+        case ["channels", _, "releases", _, "waivers"]:
+            return path, {
+                "node": value("node"), "granted_by": value("granted_by"),
+                "reason": value("reason"),
+                "expires_ms": number(value("expires_ms", "")) if value("expires_ms", "").strip() else None,
+            }
+        case ["channels", _, "releases", _, "waivers", _, "revoke"]:
+            return path, {"reason": value("reason")}
         case _:
             raise missing("表单")

@@ -69,6 +69,10 @@
     {
       "workflow_id": "reopen",
       "command": "python3 -m examples.walkthrough reopen"
+    },
+    {
+      "workflow_id": "maintenance-waiver",
+      "command": "python3 -m examples.walkthrough maintenance-waiver"
     }
   ]
 }

@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from . import channels, control_api, forms, inspection, revisions, rollout
+from . import channels, control_api, forms, inspection, revisions, rollout, waivers
 from .errors import Rejected, missing
 from .seed import DEFAULT_CONFIG
 from .view import EVENTS, badge, link, page, pretty, render, table, text
@@ -20,13 +20,13 @@ def _channel_index(db, token):
     return page("配置线", render("index", tiles=tiles or '<p class="muted">建一条配置线，开始登记代理。</p>', token=text(token)))
 
 
-def _overview(db, slug, token):
+def _overview(db, now, slug, token):
     board = inspection.overview(db, slug)
     path = f"/lines/{slug}"
     active = board["active"]
     steady = board["channel"]["stable_release"]
     if active:
-        status = rollout.status(db, slug, active["id"])
+        status = rollout.status(db, slug, active["id"], now)
         work = render("active", label=badge(active["stage"]), release=link(f'{path}/releases/{active["id"]}', f'发布 #{active["id"]}'),
                       done=status["confirmed"], required=status["required"],
                       meter=status["confirmed"] * 100 // max(status["required"], 1), revision=active["revision"])
@@ -94,28 +94,62 @@ def _revision(db, now, slug, raw, token, query):
     ), slug)
 
 
-def _release(db, slug, raw, token):
+def _release(db, now, slug, raw, token):
     number = control_api.number(raw)
-    data = rollout.status(db, slug, number)
+    data = rollout.status(db, slug, number, now)
     path = f"/lines/{slug}/releases/{number}"
     roster = table(("席位", "订阅端", "试发", "领取情况", "应用回执"), (
         (str(seat["rank"]), link(f"/lines/{slug}/subscribers/{seat['node']}", seat["node"]),
          "是" if seat["trial"] else "—", badge("paused" if seat["paused"] else seat["latest"] or "unissued"),
          f"#{seat['applied_seq']}" if seat["applied_seq"] else "—") for seat in data["seats"]
     ))
+    all_waivers = waivers.list_waivers(db, slug, number, now)
+    waiver_rows = table(("授权", "订阅端", "授权人", "状态", "签发时间", "过期时间", "维护原因／撤销原因"), (
+        (f"#{waiver['id']}", link(f"/lines/{slug}/subscribers/{waiver['node']}", waiver["node"]),
+         text(waiver["granted_by"]), badge(waiver["state"]), text(_at(waiver["granted_ms"])),
+         text(_at(waiver["expires_ms"])),
+         text(waiver["revoke_reason"] or waiver["reason"]))
+        for waiver in all_waivers
+    ), "本轮尚无维护授权")
+    evidence_rows = ""
+    if data["widen_evidence"]:
+        evidence_rows = table(("缺席订阅端", "使用的授权", "授权人", "维护原因", "消费时间"), (
+            (link(f"/lines/{slug}/subscribers/{item['node']}", item["node"]),
+             f"#{item['waiver']}", text(item["granted_by"]), text(item["reason"]), text(_at(item["consumed_ms"])))
+            for item in data["widen_evidence"]
+        ))
     actions = ""
     if data["stage"] in {"trial", "wide"}:
         action, label = ("widen", "扩大到冻结全量") if data["stage"] == "trial" else ("settle", "切为稳态")
-        if not data["blockers"]:
+        gate = data["widen_blocked"] if data["stage"] == "trial" else data["blockers"]
+        if not gate:
             actions += forms.button(f"{path}/{action}", label, token, "primary")
         actions += forms.button(f"{path}/withdraw", "撤回发布", token, "danger")
-        waiting = "、".join(data["blockers"]) or "本阶段已满足应用门槛"
+        waiting = "、".join(gate) or ("本阶段已满足应用门槛" if data["stage"] == "wide" else "缺席席位均持有有效维护授权")
     else:
         waiting = "本轮已结束，席位保留供复核。"
+    grant_form = ""
+    revoke_forms = ""
+    if data["stage"] == "trial":
+        options = "".join(
+            f'<option value="{text(seat["node"])}">{text(seat["node"])}</option>'
+            for seat in data["seats"] if not seat["trial"] and seat["applied_seq"] is None
+        )
+        if options:
+            grant_form = render("waiver_form", path=text(path), token=text(token), options=options)
+        revoke_forms = "".join(
+            render(
+                "waiver_revoke", path=text(f"{path}/waivers/{waiver['id']}/revoke"), token=text(token),
+                waiver=waiver["id"],
+            )
+            for waiver in all_waivers if waiver["state"] == "active"
+        )
     return page(f"发布 #{number}", render(
         "release", revision=link(f"/lines/{slug}/revisions/{data['revision']}", f"版本 #{data['revision']}"),
         release=number, badge=badge(data["stage"]), done=data["confirmed"], needed=data["required"], fraction=data["fraction"],
         waiting=text(waiting), seats=roster, actions=actions,
+        waivers=waiver_rows, grant_form=grant_form, revoke_forms=revoke_forms,
+        evidence=evidence_rows or '<p class="muted">尚未扩大，暂无已消费授权。</p>',
     ), slug)
 
 
@@ -152,11 +186,11 @@ def read(db, now, path, query, token):
         case []:
             return _channel_index(db, token)
         case ["lines", slug]:
-            return _overview(db, slug, token)
+            return _overview(db, now, slug, token)
         case ["lines", slug, "revisions", number]:
             return _revision(db, now, slug, number, token, query)
         case ["lines", slug, "releases", number]:
-            return _release(db, slug, number, token)
+            return _release(db, now, slug, number, token)
         case ["lines", slug, "subscribers", node]:
             return _node(db, now, slug, node, token)
         case ["lines", slug, "events"]:
@@ -174,6 +208,8 @@ def form_result(path, result):
             return back, page("领取密钥", render("key", key=text(result["key"]), back=text(back)), slug)
         case ["channels", slug, "subscribers", node, "pause"]:
             return f"/lines/{slug}/subscribers/{node}", None
+        case ["channels", slug, "releases", release, "waivers", *_]:
+            return f"/lines/{slug}/releases/{release}", None
         case ["channels", slug, ("revisions" | "releases") as section, *_]:
             return f"/lines/{slug}/{section}/{result['id']}", None
         case _:

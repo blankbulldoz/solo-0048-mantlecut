@@ -11,6 +11,7 @@ LABELS = {
     "draft": "草稿", "sealed": "已封存", "open": "已领取", "expired": "已过期",
     "superseded": "目标已变", "applied": "已应用", "rejected": "已拒绝", "paused": "已暂停",
     "enabled": "可取件", "unissued": "未领取",
+    "active": "有效", "revoked": "已撤销", "consumed": "已用于扩大", "closed": "随扩大关闭",
 }
 
 EVENTS = {
@@ -19,6 +20,7 @@ EVENTS = {
     "revision_sealed": "封存版本", "release_started": "启动试发", "release_wide": "扩大受众",
     "release_stable": "切为稳态", "release_withdrawn": "撤回发布", "offer_issued": "代理领取制品",
     "offer_expired": "领取超时", "offer_superseded": "领取目标变更", "receipt_recorded": "记录应用回执",
+    "waiver_granted": "登记维护授权", "waiver_revoked": "撤销维护授权", "waiver_consumed": "扩大消费授权",
 }
 
 

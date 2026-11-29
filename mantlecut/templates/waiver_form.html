@@ -1,0 +1,11 @@
+<details class="panel" open>
+  <summary>登记维护授权</summary>
+  <form method="post" action="$path/waivers" class="stack">
+    <input type="hidden" name="_token" value="$token">
+    <label>缺席订阅端（维护端）<select name="node">$options</select></label>
+    <label>授权人<input name="granted_by" maxlength="80" required placeholder="例如：值班主管"></label>
+    <label>维护原因<input name="reason" maxlength="280" required placeholder="例如：计划内机房维护，22:00 恢复"></label>
+    <label>过期时刻（毫秒，留空表示不过期）<input name="expires_ms" inputmode="numeric" placeholder="例如：1760003600000"></label>
+    <button class="primary">登记一次性授权</button>
+  </form>
+</details>

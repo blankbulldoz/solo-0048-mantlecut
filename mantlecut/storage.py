@@ -5,7 +5,7 @@ from pathlib import Path
 
 from .errors import Rejected
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 class Storage:
@@ -17,6 +17,9 @@ class Storage:
             current = db.execute("PRAGMA user_version").fetchone()[0]
             if current == 0:
                 script = Path(__file__).with_name("schema.sql").read_text(encoding="utf-8")
+                db.executescript(f"BEGIN IMMEDIATE;\n{script}\nPRAGMA user_version = {SCHEMA_VERSION};\nCOMMIT;")
+            elif current == 1:
+                script = Path(__file__).with_name("migration_2.sql").read_text(encoding="utf-8")
                 db.executescript(f"BEGIN IMMEDIATE;\n{script}\nPRAGMA user_version = {SCHEMA_VERSION};\nCOMMIT;")
             elif current != SCHEMA_VERSION:
                 raise RuntimeError(f"状态库版本 {current} 不受当前服务支持")

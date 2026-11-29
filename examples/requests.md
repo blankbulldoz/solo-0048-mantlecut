@@ -35,4 +35,18 @@
 
 `GET /api/channels/carbon-ridge/releases/2` 查看试发席位以及当前门槛。控制面发往同一路径的 `widen`、`settle` 或 `withdraw` 子路径，使用空对象 `{}`。创建新的发布向发布集合 POST `{"revision":1,"fraction":40}`，需先结束当前在途发布。
 
-`GET /api/channels/carbon-ridge/events` 查看新到旧的事件号。下一页带 `?before=<next_before>`。
+## 维护授权（计划内维护）
+
+试发阶段，缺席的非试发席位可以由主管登记一次性维护授权，授权只在**扩大**时放行，不能代替任何应用回执；试发（关键）席位永远必须提交真实回执，切稳也仍然要求全部冻结席位的真实应用回执。
+
+`POST /api/channels/carbon-ridge/releases/2/waivers` 为某个冻结席位登记授权，主体形如：
+
+```json
+{"node": "ember-fan", "granted_by": "值班主管", "reason": "机房计划内维护", "expires_ms": 1760003600000}
+```
+
+`expires_ms` 省略或为 `null` 表示不过期；授权只能发给本发布的非试发席位。授权状态包括 `active`（有效）、`expired`（已过期，按当前时刻推导）、`revoked`（已撤销）、`consumed`（已用于扩大）和 `closed`（发布已离开试发阶段）。`GET .../releases/2` 的 `widen_pending` 列出仍缺确认的非试发席位，`waiver_nodes` 列出其中当前持有效授权者，`widen_blocked` 是扩大仍被挡住的席位。
+
+`POST /api/channels/carbon-ridge/releases/2/waivers/3/revoke` 撤销一条仍有效的授权，主体 `{"reason":"维护取消"}`；已过期、已撤销或已消费的授权不能再撤销。扩大提交时会原子消费所有缺席席位的有效授权，任一条已过期或被撤销都会整笔拒绝（`waiver_unavailable`）。扩大成功后，`GET .../releases/2` 的 `widen_evidence` 逐席位记录实际消费的授权号、授权人、维护原因与消费时间；发布页同样展示每条授权的状态与扩大证据，供接班人核对。
+
+`GET /api/channels/carbon-ridge/events` 查看新到旧的事件号。下一页带 `?before=<next_before>`。授权签发 `waiver_granted`、撤销 `waiver_revoked`、扩大消费 `waiver_consumed` 与应用回执 `receipt_recorded` 分别留痕，可沿持久事件号追查。
