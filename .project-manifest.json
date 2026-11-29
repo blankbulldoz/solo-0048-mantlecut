@@ -120,8 +120,31 @@
         "核对可编码性"
       ],
       "success": "端及协议登记成功",
-      "failure": "不能表达的有效值阻止登记",
+      "failure": "不能表达当前稳态的有效值阻止登记",
       "verification": "python3 -m examples.walkthrough agent-enroll"
+    },
+    {
+      "id": "late-generation",
+      "name": "晚加入代际",
+      "module_ids": [
+        "control_api",
+        "subscribers",
+        "wire",
+        "targets",
+        "cohorts",
+        "rollout",
+        "pages"
+      ],
+      "entry": "试发期间登记新旧代际端",
+      "steps": [
+        "登记新旧代际各一台",
+        "让它们领取当前稳态",
+        "检查切稳前未就绪端",
+        "切稳与撤回时核对实际领取版本"
+      ],
+      "success": "登记放行，切稳前可见缺口并阻挡，撤回后继续领取稳态",
+      "failure": "切稳被无法表达的端拒绝并列出字段",
+      "verification": "python3 -m examples.walkthrough late-generation"
     },
     {
       "id": "draft-edit",

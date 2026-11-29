@@ -15,6 +15,10 @@
       "command": "python3 -m examples.walkthrough agent-enroll"
     },
     {
+      "workflow_id": "late-generation",
+      "command": "python3 -m examples.walkthrough late-generation"
+    },
+    {
       "workflow_id": "draft-edit",
       "command": "python3 -m examples.walkthrough draft-edit"
     },

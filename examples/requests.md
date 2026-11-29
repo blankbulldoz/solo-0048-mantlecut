@@ -23,6 +23,26 @@
 
 `POST /api/channels/carbon-ridge/revisions/3/seal` 检查并封存演示草稿。传 `{"generation":1}`。复制封存版则在创建草稿的入口使用 `{"title":"复核副本","source_id":1}`。
 
+## 登记晚加入端
+
+`POST /api/channels/carbon-ridge/subscribers` 登记新端。试发中的发布不会发给晚登记端，所以登记只核对当前稳态；在途候选会作为未就绪项返回。代际 1 的北区端命中压缩层，登记仍会成功：
+
+```json
+{"node": "legacy-north", "wire": 1, "tags": {"site": "north"}}
+```
+
+```json
+{
+  "slug": "carbon-ridge", "node": "legacy-north", "wire": 1, "paused": false,
+  "not_ready": [
+    {"code": "legacy_compression", "fields": ["compression"], "release": 2, "reach": "settle",
+     "message": "代际 1 无法表达 compression=gzip", "matched": ["north-batch"]}
+  ]
+}
+```
+
+返回的 `key` 是该端领取密钥。`reach: "settle"` 表示该版本只会随本轮切稳成为稳态；`GET /api/channels/carbon-ridge/subscribers/legacy-north` 也会给出同样的 `gaps`。
+
 ## 代理取件
 
 `POST /agents/carbon-ridge/agate-west/pull`，使用 JSON 主体 `{}` 和头 `Authorization: Bearer mantlecut-demo-agate-west`。`agate-west` 是代际 1，`fir-remote` 是代际 2。两个端均可使用各自的演示密钥 `mantlecut-demo-<订阅端ID>`。已有端可能直接收到 `current`，可先创建新发布或注册新端体验领取。若收到 `offer`，解码制品并比对摘要。
@@ -33,6 +53,12 @@
 
 ## 发布决策
 
-`GET /api/channels/carbon-ridge/releases/2` 查看试发席位以及当前门槛。控制面发往同一路径的 `widen`、`settle` 或 `withdraw` 子路径，使用空对象 `{}`。创建新的发布向发布集合 POST `{"revision":1,"fraction":40}`，需先结束当前在途发布。
+`GET /api/channels/carbon-ridge/releases/2` 查看试发席位以及当前门槛。`not_ready` 列出无法表达切稳后稳态的端，`late` 列出试发期间新登记、未进入冻结席位的端，`ready_to_settle` 为假时切稳会被拒绝。控制面发往同一路径的 `widen`、`settle` 或 `withdraw` 子路径，使用空对象 `{}`。存在未就绪端时 `settle` 返回 409：
+
+```json
+{"error": "subscribers_not_ready", "message": "切稳会把这些端换成它们无法表达的版本：legacy-north（例如 legacy-north 的 compression）"}
+```
+
+改稿后可 `withdraw` 并重新发布。创建新的发布向发布集合 POST `{"revision":1,"fraction":40}`，需先结束当前在途发布。
 
 `GET /api/channels/carbon-ridge/events` 查看新到旧的事件号。下一页带 `?before=<next_before>`。

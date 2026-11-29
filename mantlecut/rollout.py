@@ -19,7 +19,21 @@ def status(db, slug, number):
     seats = cohorts.status(db, number)
     required = [seat for seat in seats if release["widened_ms"] is not None or seat["trial"]]
     blockers = [seat["node"] for seat in required if seat["applied_seq"] is None]
-    return dict(release, seats=seats, required=len(required), confirmed=len(required) - len(blockers), blockers=blockers)
+    # 只有仍在途的发布才有“切稳就绪”问题；已结束的发布只留历史记录。
+    inflight = release["stage"] in ("trial", "wide")
+    readiness = cohorts.readiness(db, slug, number) if inflight else {"endpoints": [], "blockers": [], "by_node": {}}
+    seated = {seat["node"] for seat in seats}
+    for seat in seats:
+        gap = readiness["by_node"].get(seat["node"])
+        seat["ready"] = gap is None if inflight else None
+        seat["gap"] = gap
+    # 切稳会把在途版本变成全体端的稳态，包括没有冻结席位的端；值班人员应在按下切稳前看到缺口。
+    late = [endpoint for endpoint in readiness["endpoints"] if endpoint["node"] not in seated]
+    return dict(
+        release, seats=seats, required=len(required), confirmed=len(required) - len(blockers), blockers=blockers,
+        not_ready=readiness["blockers"], late=late,
+        ready_to_settle=not readiness["blockers"] if release["stage"] == "wide" else None,
+    )
 
 
 def _invalidate_wrong_offers(db, slug):
@@ -61,6 +75,9 @@ def advance(db, now, slug, number, action):
     elif (stage, action) in (("trial", "widen"), ("wide", "settle")):
         if current["blockers"]:
             raise conflict("receipts_pending", "待确认订阅端：" + "、".join(current["blockers"][:10]))
+        if action == "settle":
+            # 新登记端不进入冻结席位，但切稳后同样会领取稳态，因此要在这里一并核对。
+            cohorts.require_ready(db, slug, number)
         target = "wide" if stage == "trial" else "stable"
     else:
         raise conflict("release_stage", "当前阶段无法执行该操作")

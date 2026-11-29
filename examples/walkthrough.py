@@ -121,14 +121,113 @@ def complete(demo, release):
     return demo.advance(release, "settle")
 
 
+def complete_to_wide(demo, release):
+    trial = demo.status(release)
+    for seat in trial["seats"]:
+        if seat["trial"] and not seat["applied_seq"]:
+            node = seat["node"]
+            demo.receipt(node, demo.pull(node))
+    return demo.advance(release, "widen")
+
+
 def agent_enroll(demo):
     registered = demo.request(LINE + "/subscribers", {"node": "late-east", "wire": 2, "tags": {"site": "east"}})
+    require(registered["not_ready"] == [], "代际 2 的新端应能表达在途候选")
     offer = demo.pull("late-east", token=registered["key"])
     require(offer["release"] == 1, "在途期间登记的端应先取稳态")
-    result = demo.request(LINE + "/subscribers", {"node": "legacy-north", "wire": 1, "tags": {"site": "north"}}, status=409)
-    require(result["error"] == "subscriber_incompatible", "晚登记端须兼容未来稳态")
+
+    legacy = demo.request(LINE + "/subscribers", {"node": "legacy-north", "wire": 1, "tags": {"site": "north"}})
+    require(
+        [(gap["release"], gap["fields"], gap["reach"]) for gap in legacy["not_ready"]] == [(2, ["compression"], "settle")],
+        "代际 1 晚登记端应被允许进入，同时列出切稳后无法表达的字段",
+    )
+    legacy_offer = demo.pull("legacy-north", token=legacy["key"])
+    require(legacy_offer["release"] == 1 and "poll_s" in payload(legacy_offer), "晚登记旧端实际领取当前稳态")
+
+    trial = demo.status(2)
+    require(not trial["ready_to_settle"] and trial["not_ready"] == ["legacy-north"], "切稳前应显示未就绪端")
+    require({item["node"] for item in trial["late"]} == {"late-east", "legacy-north"}, "晚登记端不进入冻结席位")
+
     overview = demo.request(LINE)
     require(all("key" not in item and "key_sha256" not in item for item in overview["subscribers"]), "密钥应只在登记时显示")
+    audit = demo.request(LINE + "/events")
+    require(any(e["kind"] == "subscriber_not_ready" and e["detail"].get("node") == "legacy-north" for e in audit["events"]),
+            "未就绪端应留下可追查的审计记录")
+
+    wide = complete_to_wide(demo, 2)
+    require(wide["stage"] == "wide", "试发席位确认后应可扩大")
+    for node, wire_key in (("legacy-north", legacy["key"]), ("late-east", registered["key"])):
+        during = demo.pull(node, token=wire_key)
+        require(during["release"] == 1, f"扩大阶段晚登记端 {node} 仍应领取稳态")
+    for seat in wide["seats"]:
+        if not seat["applied_seq"]:
+            demo.receipt(seat["node"], demo.pull(seat["node"]))
+    ready = demo.status(2)
+    require(ready["blockers"] == [] and ready["ready_to_settle"] is False and ready["not_ready"] == ["legacy-north"],
+            "回执齐备后切稳仍应被未就绪端挡住")
+    blocked = demo.advance(2, "settle", 409)
+    require(blocked["error"] == "subscribers_not_ready" and "legacy-north" in blocked["message"], "未就绪端应在切稳前挡住")
+    withdrawn = demo.advance(2, "withdraw")
+    require(withdrawn["stage"] == "withdrawn", "无法切稳时值班人员仍可撤回")
+    for node, wire_key in (("legacy-north", legacy["key"]), ("late-east", registered["key"])):
+        after = demo.pull(node, token=wire_key)
+        require(after["release"] == 1, f"撤回后晚登记端 {node} 应继续领取稳态")
+
+
+def late_generation(demo):
+    """新旧代际各一台在试发中晚加入：登记放行、切稳前可见缺口、切稳与撤回时实际领取的版本。"""
+    modern = demo.request(LINE + "/subscribers", {"node": "late-east", "wire": 2, "tags": {"site": "east"}})
+    legacy = demo.request(LINE + "/subscribers", {"node": "legacy-north", "wire": 1, "tags": {"site": "north"}})
+    require(modern["not_ready"] == [], "代际 2 晚加入应无未就绪项")
+    require(
+        [(gap["release"], gap["fields"]) for gap in legacy["not_ready"]] == [(2, ["compression"])],
+        "代际 1 晚加入应被放行，同时列出在途版本中无法表达的字段",
+    )
+
+    late = {"late-east": modern["key"], "legacy-north": legacy["key"]}
+    for node, token in late.items():
+        offer = demo.pull(node, token=token)
+        require(offer["release"] == 1, f"试发期间晚加入的 {node} 应领取当前稳态")
+        require(("poll_ms" if node == "late-east" else "poll_s") in payload(offer), "两代际应按各自协议领取同一稳态")
+
+    trial = demo.status(2)
+    require(trial["not_ready"] == ["legacy-north"] and trial["ready_to_settle"] is None, "试发阶段即应预览切稳缺口")
+    require({item["node"] for item in trial["late"]} == set(late), "晚加入端不进入冻结席位")
+    overview_page = demo.request(f"/lines/{SLUG}")
+    require("切稳前需处理未就绪端" in overview_page and "legacy-north" in overview_page, "配置线首页应提示未就绪端")
+
+    complete_to_wide(demo, 2)
+    for seat in demo.status(2)["seats"]:
+        if not seat["applied_seq"]:
+            demo.receipt(seat["node"], demo.pull(seat["node"]))
+    wide = demo.status(2)
+    require(wide["ready_to_settle"] is False and wide["not_ready"] == ["legacy-north"], "切稳前应列出未就绪端")
+    for node, token in late.items():
+        require(demo.pull(node, token=token)["release"] == 1, f"正在切稳的候选版本不应发给晚加入的 {node}")
+    blocked = demo.advance(2, "settle", 409)
+    require(blocked["error"] == "subscribers_not_ready" and "legacy-north" in blocked["message"], "未就绪端应挡住切稳")
+
+    open_stable = {node: demo.pull(node, token=token) for node, token in late.items()}
+    require(demo.advance(2, "withdraw")["stage"] == "withdrawn", "未就绪时仍可撤回")
+    for node, token in late.items():
+        after = demo.pull(node, token=token)
+        require(after["seq"] == open_stable[node]["seq"] and after["release"] == 1,
+                f"撤回后晚加入的 {node} 仍应持用原稳态领取件")
+        demo.receipt(node, after, token=token)
+
+    replay = demo.start(1, 100)
+    tokens = {seat["node"]: key(seat["node"]) for seat in replay["seats"]}
+    tokens.update(late)
+    for seat in replay["seats"]:
+        demo.receipt(seat["node"], demo.pull(seat["node"], token=tokens[seat["node"]]), token=tokens[seat["node"]])
+    demo.advance(replay["id"], "widen")
+    for seat in demo.status(replay["id"])["seats"]:
+        if not seat["applied_seq"]:
+            demo.receipt(seat["node"], demo.pull(seat["node"], token=tokens[seat["node"]]), token=tokens[seat["node"]])
+    settled = demo.advance(replay["id"], "settle")
+    require(settled["stage"] == "stable", "全员可表达时应能顺利切稳")
+    for node, token in late.items():
+        require(demo.pull(node, token=token)["release"] == replay["id"], f"切稳后晚加入的 {node} 应领取新稳态")
 
 
 def draft_edit(demo):
@@ -286,7 +385,8 @@ def reopen(path, demo_time):
 
 
 SCENARIOS = {
-    "agent-enroll": agent_enroll, "draft-edit": draft_edit, "layered-preview": layered_preview, "seal-check": seal_check,
+    "agent-enroll": agent_enroll, "late-generation": late_generation,
+    "draft-edit": draft_edit, "layered-preview": layered_preview, "seal-check": seal_check,
     "trial-roster": trial_roster, "wire-pull": wire_pull, "pause-resume": pause_resume, "signed-receipt": signed_receipt,
     "widen-settle": widen_and_settle, "withdraw": withdraw, "expire-reject": expire_and_reject,
     "concurrent-receipt": concurrent_receipt, "audit-cursor": audit_cursor, "html-console": html_console, "reopen": reopen,

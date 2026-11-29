@@ -30,6 +30,9 @@ def _overview(db, slug, token):
         work = render("active", label=badge(active["stage"]), release=link(f'{path}/releases/{active["id"]}', f'发布 #{active["id"]}'),
                       done=status["confirmed"], required=status["required"],
                       meter=status["confirmed"] * 100 // max(status["required"], 1), revision=active["revision"])
+        if status["not_ready"]:
+            work += render("notice", message=f'切稳前需处理未就绪端：{"、".join(status["not_ready"])}',
+                           link=link(f'{path}/releases/{active["id"]}', "查看缺口"))
     else:
         work = '<p class="muted">当前没有在途发布。</p>'
     table_revisions = table(("版本", "阶段", "来源", "封存时间"), (
@@ -94,20 +97,45 @@ def _revision(db, now, slug, raw, token, query):
     ), slug)
 
 
+def _gap_fields(gap):
+    if gap is None:
+        return "—"
+    return "、".join(gap["fields"]) or gap["message"]
+
+
+def _ready(ready, gap):
+    if ready is None:
+        return '<span class="muted">—</span>'
+    if ready:
+        return badge("ready")
+    return f'<span class="badge withdrawn" title="{text(gap["message"])}">{text("未就绪")}</span>'
+
+
 def _release(db, slug, raw, token):
     number = control_api.number(raw)
     data = rollout.status(db, slug, number)
     path = f"/lines/{slug}/releases/{number}"
-    roster = table(("席位", "订阅端", "试发", "领取情况", "应用回执"), (
+    roster = table(("席位", "订阅端", "试发", "领取情况", "应用回执", "切稳就绪"), (
         (str(seat["rank"]), link(f"/lines/{slug}/subscribers/{seat['node']}", seat["node"]),
          "是" if seat["trial"] else "—", badge("paused" if seat["paused"] else seat["latest"] or "unissued"),
-         f"#{seat['applied_seq']}" if seat["applied_seq"] else "—") for seat in data["seats"]
+         f"#{seat['applied_seq']}" if seat["applied_seq"] else "—", _ready(seat["ready"], seat["gap"]))
+        for seat in data["seats"]
     ))
+    late = ""
+    if data["stage"] in {"trial", "wide"} and data["late"]:
+        late = '<h3>晚登记端（不进入冻结席位）</h3>' + table(("订阅端", "当前领取", "切稳就绪", "尚未准备好的字段"), (
+            (link(f"/lines/{slug}/subscribers/{item['node']}", item["node"]),
+             text("暂停" if item["paused"] else "稳态"), _ready(item["ready"], item["gap"]),
+             text(_gap_fields(item["gap"])))
+            for item in data["late"]
+        ))
     actions = ""
     if data["stage"] in {"trial", "wide"}:
         action, label = ("widen", "扩大到冻结全量") if data["stage"] == "trial" else ("settle", "切为稳态")
-        if not data["blockers"]:
+        if not data["blockers"] and not (action == "settle" and data["not_ready"]):
             actions += forms.button(f"{path}/{action}", label, token, "primary")
+        elif action == "settle" and data["not_ready"]:
+            actions += f'<p class="waiting" role="status">切稳会带入未就绪端：{text("、".join(data["not_ready"]))}</p>'
         actions += forms.button(f"{path}/withdraw", "撤回发布", token, "danger")
         waiting = "、".join(data["blockers"]) or "本阶段已满足应用门槛"
     else:
@@ -115,7 +143,7 @@ def _release(db, slug, raw, token):
     return page(f"发布 #{number}", render(
         "release", revision=link(f"/lines/{slug}/revisions/{data['revision']}", f"版本 #{data['revision']}"),
         release=number, badge=badge(data["stage"]), done=data["confirmed"], needed=data["required"], fraction=data["fraction"],
-        waiting=text(waiting), seats=roster, actions=actions,
+        waiting=text(waiting), seats=roster, actions=actions, late=late,
     ), slug)
 
 
@@ -131,10 +159,15 @@ def _node(db, now, slug, node, token):
     paused = subscriber["paused"]
     action = forms.button(f"/lines/{slug}/subscribers/{node}/pause", "恢复取件" if paused else "暂停取件", token,
                           paused="false" if paused else "true")
+    gaps = table(("发布", "何时到达", "尚未准备好的字段"), (
+        (link(f"/lines/{slug}/releases/{item['release']}", f"#{item['release']}"),
+         text("扩大后即可领取" if item["reach"] == "now" else "切稳后成为稳态"),
+         text("、".join(item["fields"]) or item["message"])) for item in status["gaps"]
+    )) if status["gaps"] else '<p class="muted">当前及本轮可领版本均可完整表达。</p>'
     return page(node, render("subscriber", node=text(node), state=badge("paused" if paused else "enabled"),
                 wire=subscriber["wire"], tags=pretty(subscriber["tags"]),
                 target=link(f"/lines/{slug}/releases/{target['id']}", f"发布 #{target['id']}") if target else "暂无适用发布",
-                offers=entries, action=action), slug)
+                offers=entries, action=action, gaps=gaps), slug)
 
 
 def _events(db, slug, query):
