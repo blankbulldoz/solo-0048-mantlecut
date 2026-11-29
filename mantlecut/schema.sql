@@ -72,6 +72,24 @@ CREATE TABLE IF NOT EXISTS receipts (
     received_ms INTEGER NOT NULL,
     FOREIGN KEY (seq, sha256) REFERENCES offers(seq, sha256)
 );
+CREATE TABLE IF NOT EXISTS reclaims (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    slug TEXT NOT NULL,
+    node TEXT NOT NULL,
+    release INTEGER NOT NULL,
+    rejected_seq INTEGER NOT NULL,
+    requested_ms INTEGER NOT NULL,
+    requested_by TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('requested', 'issued', 'cancelled')),
+    issued_seq INTEGER,
+    cancelled_ms INTEGER,
+    FOREIGN KEY (slug, node) REFERENCES subscribers(slug, node),
+    FOREIGN KEY (release) REFERENCES releases(id),
+    FOREIGN KEY (rejected_seq) REFERENCES offers(seq)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS one_open_reclaim ON reclaims(slug, node, release) WHERE status = 'requested';
+CREATE INDEX IF NOT EXISTS reclaims_by_release ON reclaims(release, status);
+CREATE INDEX IF NOT EXISTS reclaims_by_node ON reclaims(slug, node, id DESC);
 CREATE TABLE IF NOT EXISTS events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     slug TEXT NOT NULL REFERENCES channels(slug),

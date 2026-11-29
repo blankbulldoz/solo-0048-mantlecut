@@ -36,3 +36,11 @@
 `GET /api/channels/carbon-ridge/releases/2` 查看试发席位以及当前门槛。控制面发往同一路径的 `widen`、`settle` 或 `withdraw` 子路径，使用空对象 `{}`。创建新的发布向发布集合 POST `{"revision":1,"fraction":40}`，需先结束当前在途发布。
 
 `GET /api/channels/carbon-ridge/events` 查看新到旧的事件号。下一页带 `?before=<next_before>`。
+
+## 拒绝后的复领
+
+应用拒绝（如端侧内存紧张）会为该端和本轮目标留下终局：代理之后普通重拉只会收到 `{"kind":"idle","reason":"rejected"}`，不会再发同一版本。现场腾出资源后，由值班人员走控制面的复领入口，与代理的网络重试明确区分。
+
+`POST /api/channels/carbon-ridge/releases/2/nodes/fir-remote/reclaim`，主体 `{"operator":"值班-张三"}`。仅当该端对该发布存在 `rejected` 领取件、且该发布仍是其当前适用目标时才接受，否则返回 409（`reclaim_without_rejection`、`reclaim_target_changed`、`reclaim_pending`）。复领申请在发件前可用同路径下的 `reclaim/cancel` 撤回，撤回后普通重拉依旧只返回原拒绝结果。
+
+申请存在期间，该端再次调用代理 `pull` 会拿到同一发布、同一字节摘要的新领取件（新 `seq`、新 `expires_ms`），首次响应带 `reclaim` 字段标明原拒绝件序号；新件若在回执前过期，复领意图继续有效，重拉会再补发，直到该端给出新的终局回执。新 `applied` 回执解除旧拒绝造成的门槛阻挡，旧拒绝件、拒绝原因与复领记录都保留在发布页和审计事件（`reclaim_requested`、`reclaim_issued`、`reclaim_cancelled`）中，分别解释旧结果为何阻挡、新结果恢复了什么。

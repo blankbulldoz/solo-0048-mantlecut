@@ -1,0 +1,6 @@
+<form method="post" action="$path" class="action reclaim-request">
+  <input type="hidden" name="_token" value="$token">
+  <label class="grow">复领申请人（$node）<input type="text" name="operator" required maxlength="120" placeholder="值班人员姓名或工号"></label>
+  <button class="primary">申请复领</button>
+  <small class="muted">$rejected；放开后重复拉取可重领同一版本</small>
+</form>

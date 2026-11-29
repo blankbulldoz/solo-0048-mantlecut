@@ -69,6 +69,12 @@ class Demo:
     def advance(self, release, action, status=200):
         return self.request(f"{LINE}/releases/{release}/{action}", {}, status=status)
 
+    def reclaim(self, node, release, operator="值班-走查", status=200):
+        return self.request(f"{LINE}/releases/{release}/nodes/{node}/reclaim", {"operator": operator}, status=status)
+
+    def cancel_reclaim(self, node, release, operator="值班-走查", status=200):
+        return self.request(f"{LINE}/releases/{release}/nodes/{node}/reclaim/cancel", {"operator": operator}, status=status)
+
     def pull(self, node, *, token=None, status=200):
         return self.request(f"/agents/{SLUG}/{node}/pull", {}, token=token or key(node), status=status)
 
@@ -242,6 +248,82 @@ def expire_and_reject(demo):
     require(demo.advance(2, "widen", 409)["error"] == "receipts_pending", "拒绝不计入放量门槛")
 
 
+def reclaim_retry(demo):
+    release_id = 2
+    node = demo.status(release_id)["blockers"][0]
+
+    # 准备一个内存紧张的应用拒绝终局。
+    offer = demo.pull(node)
+    memory_reason = "内存紧张，无法装载新批量窗口"
+    rejection = demo.receipt(node, offer, "rejected", reason=memory_reason)
+    require(rejection["replayed"] is False, "拒绝回执应首次落账")
+
+    # 场景一：用原拒绝回执重送——幂等返回重送标记，不改变终局，也不放开领取。
+    replayed = demo.receipt(node, offer, "rejected", reason=memory_reason)
+    require(replayed["replayed"] is True and replayed["seq"] == offer["seq"], "原拒绝回执重送应幂等且不换号")
+    ordinary = demo.pull(node)
+    require(ordinary["kind"] == "idle" and ordinary["reason"] == "rejected", "普通网络重拉仍只拿到原拒绝结果")
+    board = demo.status(release_id)
+    require(node in board["blockers"], "旧拒绝结果继续阻挡发布门槛")
+
+    # 场景二：现场腾出资源，值班人员申请复领；放开后重复拉取拿到同一版本的新件。
+    claim = demo.reclaim(node, release_id, operator="值班-内存处置")
+    require(claim["status"] == "requested" and claim["rejected_seq"] == offer["seq"], "复领申请须绑定原拒绝件")
+    duplicate = demo.reclaim(node, release_id, status=409)
+    require(duplicate["error"] == "reclaim_pending", "待发件的复领申请不得重复提交")
+    again = demo.pull(node)
+    require(again["kind"] == "offer" and again["release"] == release_id, "复领放开后应能重领同一发布")
+    require(again["seq"] > offer["seq"] and again["sha256"] == offer["sha256"], "复领新件序号更新但字节与原版本一致")
+    require(again.get("reclaim", {}).get("rejected_seq") == offer["seq"], "新领取件应标明它来自哪次复领")
+    # 放开后的重复拉取仍是同一件（普通重拉语义不变），直到回执落账。
+    repeat = demo.pull(node)
+    require(repeat["seq"] == again["seq"] and repeat["sha256"] == again["sha256"] and "reclaim" not in repeat,
+            "复领发件后未应用前重复拉取应返回同一新件，且不再带复领标记")
+    applied = demo.receipt(node, again)
+    require(applied["replayed"] is False and applied["result"] == "applied", "复领件的成功回执应作为新结果落账")
+    board = demo.status(release_id)
+    require(node not in board["blockers"], "新的成功结果应解除旧拒绝造成的门槛阻挡")
+    reclaim_rows = {item["node"]: item for item in board["reclaims"]}
+    require(reclaim_rows[node]["status"] == "issued" and reclaim_rows[node]["issued_seq"] == again["seq"],
+            "发布页复领记录应同时保留原拒绝件与复领新件")
+    require(demo.pull(node)["reason"] == "current", "应用成功后普通重拉回到 current 空闲语义")
+
+    # 场景三：复领申请后、发件前撤回——撤回后普通重拉依旧拿到原拒绝结果。
+    demo.advance(release_id, "widen")
+    other = next(seat["node"] for seat in demo.status(release_id)["seats"]
+                 if seat["node"] != node and not seat["applied_seq"])
+    pending_offer = demo.pull(other)
+    require(pending_offer["release"] == release_id, "扩大后新席位应能领取本轮发布")
+    demo.receipt(other, pending_offer, "rejected", reason="内存紧张，磁盘缓冲不足")
+    demo.reclaim(other, release_id)
+    waiting_page = demo.request(f"/lines/{SLUG}/releases/{release_id}")
+    require("撤回复领" in waiting_page and "待复领" in waiting_page, "待发件的复领申请应在发布页提供撤回入口")
+    cancelled = demo.cancel_reclaim(other, release_id)
+    require(cancelled["status"] == "cancelled", "复领申请在发件前应可撤回")
+    require(demo.cancel_reclaim(other, release_id, status=409)["error"] == "reclaim_not_pending",
+            "撤回后不能再次撤回")
+    idle = demo.pull(other)
+    require(idle["kind"] == "idle" and idle["reason"] == "rejected", "撤回复领后普通重拉不得复活该版本")
+    # 撤回不影响重新申请：纠正后仍可再走一次复领入口。
+    demo.reclaim(other, release_id)
+    recovered = demo.pull(other)
+    require(recovered["release"] == release_id and recovered["seq"] > pending_offer["seq"], "撤回后重新申请仍可复领")
+    demo.receipt(other, recovered)
+
+    # 发布页应能同时解释新旧结果各自的影响。
+    page = demo.request(f"/lines/{SLUG}/releases/{release_id}")
+    for fragment in ("复领申请", memory_reason, "原拒绝件", "复领新件",
+                     "普通重拉只返回原拒绝结果", "已复领"):
+        require(fragment in page, f"发布页缺少复领解释片段：{fragment}")
+    require("申请复领" not in page, "全部拒绝席位已有复领记录时不再渲染申请按钮")
+    subscriber_page = demo.request(f"/lines/{SLUG}/subscribers/{node}")
+    require("复领记录" in subscriber_page and memory_reason in subscriber_page, "订阅端页应保留拒绝原因与复领历史")
+    events = demo.request(f"{LINE}/events")["events"]
+    kinds = [event["kind"] for event in events]
+    for expected in ("reclaim_requested", "reclaim_issued", "reclaim_cancelled"):
+        require(expected in kinds, f"审计应记录 {expected}")
+
+
 def concurrent_receipt(demo):
     node = demo.status()["blockers"][0]
     with ThreadPoolExecutor(max_workers=2) as pool:
@@ -289,6 +371,7 @@ SCENARIOS = {
     "agent-enroll": agent_enroll, "draft-edit": draft_edit, "layered-preview": layered_preview, "seal-check": seal_check,
     "trial-roster": trial_roster, "wire-pull": wire_pull, "pause-resume": pause_resume, "signed-receipt": signed_receipt,
     "widen-settle": widen_and_settle, "withdraw": withdraw, "expire-reject": expire_and_reject,
+    "reclaim-retry": reclaim_retry,
     "concurrent-receipt": concurrent_receipt, "audit-cursor": audit_cursor, "html-console": html_console, "reopen": reopen,
 }
 

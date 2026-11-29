@@ -72,6 +72,8 @@ td { overflow-wrap: anywhere; }
 .badge.trial, .badge.wide { color: #55431a; background: var(--gold); border-color: #e5d28f; }
 .badge.stable, .badge.applied, .badge.enabled { color: #204f31; background: var(--fresh); border-color: #cedcb3; }
 .badge.rejected, .badge.withdrawn { color: #703429; background: #f8e6df; border-color: #eac8bc; }
+.badge.reclaim_requested { color: #55431a; background: var(--gold); border-color: #e5d28f; }
+.badge.reclaim_issued, .badge.reclaim_cancelled { color: #354939; background: #eef0e7; border-color: #d9dfd1; }
 .current-release { border-top: .3rem solid #60824b; background: #f3f5e7; }
 .readout { padding: .5rem 0; color: #405244; font-variant-numeric: tabular-nums; }
 .readout strong { font-size: 32px; color: var(--ink); }
@@ -105,6 +107,13 @@ dl { display: grid; grid-template-columns: auto 1fr; gap: .45rem .75rem; }
 dt { color: var(--muted); }
 dd { margin: 0; }
 .narrow { max-width: 650px; }
+.reclaim-panel { margin-top: 1.25rem; }
+.reclaim-note { margin-bottom: .85rem; font-size: 13px; }
+.reclaim-cell { display: inline-flex; flex-direction: column; gap: .25rem; }
+.reclaim-cell small { font-size: 11px; }
+.reclaim-requests { display: grid; gap: .65rem; margin-top: .9rem; }
+.reclaim-request { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; border-top: 1px solid var(--line); padding-top: .85rem; }
+.reclaim-request small { flex-basis: 100%; }
 @media (max-width: 760px) {
   .bar { gap: .8rem; flex-wrap: wrap; }
   .bar nav { order: 3; width: 100%; }

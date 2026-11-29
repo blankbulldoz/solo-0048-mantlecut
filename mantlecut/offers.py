@@ -1,4 +1,4 @@
-from . import events, revisions, targets, wire
+from . import events, reclaims, revisions, targets, wire
 from .errors import missing
 
 
@@ -26,6 +26,19 @@ def _envelope(row, revision):
     }
 
 
+def _issue(db, now, subscriber, target, ttl_ms):
+    slug, node = subscriber["slug"], subscriber["node"]
+    revision = revisions.get(db, slug, target["revision"])
+    _, _, payload = wire.compile_for(revision["base"], revision["layers"], subscriber["tags"], subscriber["wire"])
+    seq = db.execute(
+        """INSERT INTO offers(slug, node, release, sha256, payload, issued_ms, expires_ms, state)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 'open')""",
+        (slug, node, target["id"], wire.digest(payload), payload, now, now + ttl_ms),
+    ).lastrowid
+    events.record(db, slug, now, "offer_issued", node=node, seq=seq, release=target["id"], revision=target["revision"])
+    return _envelope(get_owned(db, slug, node, seq), revision["id"])
+
+
 def pull(db, now, subscriber, ttl_ms):
     slug, node = subscriber["slug"], subscriber["node"]
     if subscriber["paused"]:
@@ -40,6 +53,13 @@ def pull(db, now, subscriber, ttl_ms):
         events.record(db, slug, now, f"offer_{state}", node=node, seq=pending["seq"])
     if target is None:
         return {"kind": "idle", "reason": "no_target"}
+    reclaim = reclaims.active_for(db, slug, node, target["id"])
+    if reclaim:
+        envelope = _issue(db, now, subscriber, target, ttl_ms)
+        if reclaim["status"] == "requested":
+            reclaims.mark_issued(db, now, slug, node, target["id"], envelope["seq"])
+            envelope["reclaim"] = {"id": reclaim["id"], "rejected_seq": reclaim["rejected_seq"]}
+        return envelope
     latest = db.execute(
         """SELECT release, seq FROM offers WHERE slug = ? AND node = ? AND state = 'applied' ORDER BY seq DESC LIMIT 1""",
         (slug, node),
@@ -58,12 +78,4 @@ def pull(db, now, subscriber, ttl_ms):
     ).fetchone()
     if rejected:
         return {"kind": "idle", "reason": "rejected", "release": target["id"]}
-    revision = revisions.get(db, slug, target["revision"])
-    _, _, payload = wire.compile_for(revision["base"], revision["layers"], subscriber["tags"], subscriber["wire"])
-    seq = db.execute(
-        """INSERT INTO offers(slug, node, release, sha256, payload, issued_ms, expires_ms, state)
-           VALUES (?, ?, ?, ?, ?, ?, ?, 'open')""",
-        (slug, node, target["id"], wire.digest(payload), payload, now, now + ttl_ms),
-    ).lastrowid
-    events.record(db, slug, now, "offer_issued", node=node, seq=seq, release=target["id"], revision=target["revision"])
-    return _envelope(get_owned(db, slug, node, seq), revision["id"])
+    return _issue(db, now, subscriber, target, ttl_ms)

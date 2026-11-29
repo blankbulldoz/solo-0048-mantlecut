@@ -36,5 +36,9 @@ def to_control(path, form):
             return path, {"revision": number(value("revision", "")), "fraction": number(value("fraction", ""))}
         case ["channels", _, "releases", _, "widen" | "settle" | "withdraw"]:
             return path, {}
+        case ["channels", _, "releases", _, "nodes", _, "reclaim"]:
+            return path, {"operator": value("operator", "")}
+        case ["channels", _, "releases", _, "nodes", _, "reclaim", "cancel"]:
+            return path, {"operator": value("operator", "")}
         case _:
             raise missing("表单")

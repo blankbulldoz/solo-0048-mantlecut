@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from . import channels, control_api, forms, inspection, revisions, rollout
+from . import channels, control_api, forms, inspection, reclaims as reclaims_module, revisions, rollout
 from .errors import Rejected, missing
 from .seed import DEFAULT_CONFIG
 from .view import EVENTS, badge, link, page, pretty, render, table, text
@@ -98,11 +98,47 @@ def _release(db, slug, raw, token):
     number = control_api.number(raw)
     data = rollout.status(db, slug, number)
     path = f"/lines/{slug}/releases/{number}"
-    roster = table(("席位", "订阅端", "试发", "领取情况", "应用回执"), (
-        (str(seat["rank"]), link(f"/lines/{slug}/subscribers/{seat['node']}", seat["node"]),
-         "是" if seat["trial"] else "—", badge("paused" if seat["paused"] else seat["latest"] or "unissued"),
-         f"#{seat['applied_seq']}" if seat["applied_seq"] else "—") for seat in data["seats"]
-    ))
+    reclaims = {item["node"]: item for item in reclaims_module.list_for_release(db, number)}
+    rows = []
+    for seat in data["seats"]:
+        node = seat["node"]
+        reclaim = reclaims.get(node)
+        if reclaim:
+            reclaim_cell = render(
+                "reclaim_badge", state=badge(f"reclaim_{reclaim['status']}"),
+                detail=text(f"申请 #{reclaim['id']} · 原拒绝件 #{reclaim['rejected_seq']}"
+                            + (f" · 新件 #{reclaim['issued_seq']}" if reclaim["issued_seq"] else "")),
+            )
+        elif seat["latest"] == "rejected":
+            reclaim_cell = '<span class="muted">拒绝终局，需复领放开</span>'
+        else:
+            reclaim_cell = "—"
+        rows.append((
+            str(seat["rank"]), link(f"/lines/{slug}/subscribers/{node}", node),
+            "是" if seat["trial"] else "—", badge("paused" if seat["paused"] else seat["latest"] or "unissued"),
+            f"#{seat['applied_seq']}" if seat["applied_seq"] else "—", reclaim_cell,
+        ))
+    roster = table(("席位", "订阅端", "试发", "领取情况", "应用回执", "复领"), rows)
+    reclaim_rows = []
+    for item in reclaims.values():
+        node = item["node"]
+        if item["status"] == "requested":
+            action = (
+                forms.button(f"{path}/nodes/{node}/reclaim/cancel", "撤回复领", token, "danger", operator="值班运维")
+                + '<span class="muted">放开后该端再次拉取即发新件</span>'
+            )
+        else:
+            action = badge(f"reclaim_{item['status']}")
+        reclaim_rows.append((
+            link(f"/lines/{slug}/subscribers/{node}", node),
+            text(f"#{item['rejected_seq']}"), text(item["reject_reason"] or "—"),
+            text(f"#{item['issued_seq']}" if item["issued_seq"] else "—"),
+            text(item["requested_by"]), text(_at(item["requested_ms"])), action,
+        ))
+    reclaim_table = table(
+        ("订阅端", "原拒绝件", "拒绝原因", "复领新件", "申请人", "申请时间", "操作"),
+        reclaim_rows, "暂无复领申请：普通重拉仍只返回原拒绝结果。",
+    )
     actions = ""
     if data["stage"] in {"trial", "wide"}:
         action, label = ("widen", "扩大到冻结全量") if data["stage"] == "trial" else ("settle", "切为稳态")
@@ -112,10 +148,17 @@ def _release(db, slug, raw, token):
         waiting = "、".join(data["blockers"]) or "本阶段已满足应用门槛"
     else:
         waiting = "本轮已结束，席位保留供复核。"
+    blocked_seats = [seat for seat in data["seats"] if seat["latest"] == "rejected"]
+    request_forms = "".join(
+        render("reclaim_form", path=text(f"{path}/nodes/{seat['node']}/reclaim"), token=text(token),
+               node=text(seat["node"]), rejected=text("当前目标留有应用拒绝回执"))
+        for seat in blocked_seats if seat["node"] not in reclaims
+    )
     return page(f"发布 #{number}", render(
         "release", revision=link(f"/lines/{slug}/revisions/{data['revision']}", f"版本 #{data['revision']}"),
         release=number, badge=badge(data["stage"]), done=data["confirmed"], needed=data["required"], fraction=data["fraction"],
         waiting=text(waiting), seats=roster, actions=actions,
+        reclaims=reclaim_table, request_forms=request_forms or '<p class="muted">没有需要复领的拒绝席位。</p>',
     ), slug)
 
 
@@ -128,13 +171,19 @@ def _node(db, now, slug, node, token):
          f'<code title="{text(offer["sha256"])}">{text(offer["sha256"][:12])}</code>', text(_at(offer["received_ms"])),
          text(offer["reason"] or "—")) for offer in status["offers"]
     ))
+    reclaim_rows = table(("申请", "发布", "原拒绝件", "状态", "复领新件", "拒绝原因", "申请人"), (
+        (f"#{item['id']}", f"#{item['release']}", f"#{item['rejected_seq']}",
+         badge(f"reclaim_{item['status']}"), text(f"#{item['issued_seq']}" if item["issued_seq"] else "—"),
+         text(item["reject_reason"] or "—"), text(item["requested_by"]))
+        for item in reclaims_module.list_for_node(db, slug, node)
+    ), "无复领记录")
     paused = subscriber["paused"]
     action = forms.button(f"/lines/{slug}/subscribers/{node}/pause", "恢复取件" if paused else "暂停取件", token,
                           paused="false" if paused else "true")
     return page(node, render("subscriber", node=text(node), state=badge("paused" if paused else "enabled"),
                 wire=subscriber["wire"], tags=pretty(subscriber["tags"]),
                 target=link(f"/lines/{slug}/releases/{target['id']}", f"发布 #{target['id']}") if target else "暂无适用发布",
-                offers=entries, action=action), slug)
+                offers=entries, reclaims=reclaim_rows, action=action), slug)
 
 
 def _events(db, slug, query):
@@ -174,6 +223,8 @@ def form_result(path, result):
             return back, page("领取密钥", render("key", key=text(result["key"]), back=text(back)), slug)
         case ["channels", slug, "subscribers", node, "pause"]:
             return f"/lines/{slug}/subscribers/{node}", None
+        case ["channels", slug, "releases", release, "nodes", _node, "reclaim", *_]:
+            return f"/lines/{slug}/releases/{release}", None
         case ["channels", slug, ("revisions" | "releases") as section, *_]:
             return f"/lines/{slug}/{section}/{result['id']}", None
         case _:
