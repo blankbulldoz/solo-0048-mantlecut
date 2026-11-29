@@ -32,6 +32,9 @@ def accept(db, now, subscriber, seq, fingerprint, result, reason):
     desired = targets.for_node(db, slug, node)
     if offer["state"] != "open" or desired is None or desired["id"] != offer["release"]:
         raise conflict("superseded_offer", "领取件的发布目标已改变")
+    _, _, _, current = targets.resolve(db, slug, node, now)
+    if current != offer["sha256"]:
+        raise conflict("superseded_offer", "领取件的字节已随标签计划改变，请重新领取")
     db.execute("INSERT INTO receipts(seq, sha256, result, reason, received_ms) VALUES (?, ?, ?, ?, ?)", (seq, fingerprint, result, reason, now))
     db.execute("UPDATE offers SET state = ? WHERE seq = ?", (result, seq))
     events.record(db, slug, now, "receipt_recorded", node=node, seq=seq, release=offer["release"], result=result)

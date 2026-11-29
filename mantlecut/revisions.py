@@ -70,10 +70,13 @@ def preflight(db, revision):
         failures.append({"node": None, "error": exc.code, "message": str(exc)})
     endpoints = subscribers.list_subscribers(db, revision["slug"])
     for endpoint in endpoints:
-        try:
-            wire.compile_for(revision["base"], revision["layers"], endpoint["tags"], endpoint["wire"])
-        except Rejected as exc:
-            failures.append({"node": endpoint["node"], "error": exc.code, "message": str(exc)})
+        # 计划中的标签改动也须可表达：封存检查覆盖该端当前与计划中的每种标签取值。
+        for tags in subscribers.tag_states(db, revision["slug"], endpoint["node"]):
+            try:
+                wire.compile_for(revision["base"], revision["layers"], tags, endpoint["wire"])
+            except Rejected as exc:
+                failures.append({"node": endpoint["node"], "error": exc.code, "message": str(exc)})
+                break
     return {"checked": len(endpoints), "failures": failures}
 
 
@@ -89,11 +92,13 @@ def seal(db, now, slug, number, generation):
     return get(db, slug, number)
 
 
-def preview(db, slug, number, node):
+def preview(db, slug, number, node, now):
     revision = get(db, slug, number)
     subscriber = subscribers.get(db, slug, node)
-    value, matches = rules.resolve(revision["base"], revision["layers"], subscriber["tags"])
-    result = {"revision": number, "node": node, "wire": subscriber["wire"], "effective": value, "matched": matches}
+    tags = subscribers.effective_tags(db, slug, node, now)
+    value, matches = rules.resolve(revision["base"], revision["layers"], tags)
+    result = {"revision": number, "node": node, "wire": subscriber["wire"], "tags": tags,
+              "settled": subscriber["tags"], "effective": value, "matched": matches}
     try:
         payload = wire.encode(value, subscriber["wire"])
     except Rejected as exc:

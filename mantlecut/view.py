@@ -19,6 +19,8 @@ EVENTS = {
     "revision_sealed": "封存版本", "release_started": "启动试发", "release_wide": "扩大受众",
     "release_stable": "切为稳态", "release_withdrawn": "撤回发布", "offer_issued": "代理领取制品",
     "offer_expired": "领取超时", "offer_superseded": "领取目标变更", "receipt_recorded": "记录应用回执",
+    "subscriber_tags_scheduled": "安排标签改动", "subscriber_tags_effective": "标签改动生效",
+    "subscriber_tags_canceled": "撤回标签改动",
 }
 
 

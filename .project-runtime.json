@@ -47,6 +47,10 @@
       "command": "python3 -m examples.walkthrough widen-settle"
     },
     {
+      "workflow_id": "tag-plan",
+      "command": "python3 -m examples.walkthrough tag-plan"
+    },
+    {
       "workflow_id": "withdraw",
       "command": "python3 -m examples.walkthrough withdraw"
     },

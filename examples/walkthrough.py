@@ -80,6 +80,15 @@ class Demo:
     def status(self, release=2):
         return self.request(f"{LINE}/releases/{release}")
 
+    def schedule_tags(self, node, tags, effective_ms, *, status=200):
+        return self.request(f"{LINE}/subscribers/{node}/tags", {"tags": tags, "effective_ms": effective_ms}, status=status)
+
+    def cancel_tags(self, node, change, *, status=200):
+        return self.request(f"{LINE}/subscribers/{node}/tags/{change}/cancel", {}, status=status)
+
+    def tags(self, node):
+        return self.request(f"{LINE}/subscribers/{node}/tags")
+
 
 @contextmanager
 def serve(path, demo_time, *, initialize=True):
@@ -219,6 +228,58 @@ def widen_and_settle(demo):
     require(demo.request(LINE)["channel"]["stable_release"] == 2, "新稳态应与发布终态一致")
 
 
+def tag_plan(demo):
+    """计划内的标签改动：保留身份与签收记录，并按字节与席位分别说明何时变化。"""
+    node = "fir-remote"
+    identity = demo.request(f"{LINE}/subscribers/{node}")["subscriber"]
+    frozen = next(seat for seat in demo.status()["seats"] if seat["node"] == node)
+    # 迁移前已领未回：先把旧配置下的领取件拿在手里，不提交回执。
+    pre_change = demo.pull(node)
+    base = demo.demo_time.now
+    moved = demo.schedule_tags(node, {"site": "north", "tier": "core"}, base + 500)
+    change = moved["changes"][-1]
+    require(change["state"] == "planned" and change["bytes_changed"] is True, "换站计划应说明将改变字节")
+    require(change["requested_ms"] == base and change["effective_ms"] == base + 500, "请求与生效时点应分别记录")
+    # 未到生效点：旧领取件仍是当前目标。
+    require(demo.pull(node)["seq"] == pre_change["seq"], "生效前旧领取件应继续复用")
+    demo.demo_time.now = base + 501
+    require(demo.receipt(node, pre_change, status=409)["error"] == "superseded_offer", "迁移前领取件不得作为改动后的签收依据")
+    fresh = demo.pull(node)
+    require(fresh["sha256"] != pre_change["sha256"] and fresh["seq"] > pre_change["seq"], "改动后应换发新摘要与序号")
+    demo.receipt(node, fresh)
+    after_change = next(seat for seat in demo.status()["seats"] if seat["node"] == node)
+    require(after_change["rank"] == frozen["rank"] and after_change["trial"], "冻结试发中换站不得改写席位排名或类别")
+    require(after_change["config_changed_ms"] == base + 500, "席位视图应说明配置生效时点")
+    require(after_change["frozen_ms"] == frozen["frozen_ms"], "席位冻结时点应保持不变")
+    require(not demo.status()["blockers"], "新字节签收后试发门槛应满足")
+
+    # 改动后两份配置恰好同字节：已应用摘要仍代表当前应下发内容，不应再次发件。
+    steady = "agate-west"
+    steady_before = demo.request(f"{LINE}/subscribers/{steady}")
+    applied = next(offer for offer in steady_before["offers"] if offer["state"] == "applied")
+    steady_base = demo.demo_time.now
+    same = demo.schedule_tags(steady, {"site": "west", "tier": "core"}, steady_base + 500)
+    require(same["changes"][-1]["bytes_changed"] is False, "同字节改动应被识别")
+    demo.demo_time.now = steady_base + 501
+    require(demo.pull(steady)["reason"] == "current", "同字节生效后不应换发领取件")
+    steady_seat = next(seat for seat in demo.status()["seats"] if seat["node"] == steady)
+    require(steady_seat["confirmed"], "同字节改动不应清除已有有效签收")
+
+    explained = demo.tags(node)
+    require(explained["effective"] == {"site": "north", "tier": "core"}, "说明应给出实际适用标签")
+    require(explained["settled"] == explained["effective"] and explained["next_effective_ms"] is None, "已生效计划应从等待迁移")
+    require([c["state"] for c in explained["changes"]] == ["effective"], "计划链应逐项保留状态")
+    identity_after = demo.request(f"{LINE}/subscribers/{node}")["subscriber"]
+    require(identity_after["node"] == identity["node"] and identity_after["wire"] == identity["wire"], "身份与协议不随标签改动改变")
+    ledger = demo.request(f"{LINE}/subscribers/{node}")["offers"]
+    require(any(o["seq"] == pre_change["seq"] and o["state"] == "superseded" for o in ledger), "迁移前失效的领取件仍应可读")
+    demo.advance(2, "widen")
+    for seat in demo.status()["seats"]:
+        if not seat["applied_seq"]:
+            demo.receipt(seat["node"], demo.pull(seat["node"]))
+    require(demo.advance(2, "settle")["stage"] == "stable", "验证后仍可正常扩大与切稳")
+
+
 def withdraw(demo):
     node = demo.status()["blockers"][0]
     in_flight = demo.pull(node)
@@ -288,7 +349,7 @@ def reopen(path, demo_time):
 SCENARIOS = {
     "agent-enroll": agent_enroll, "draft-edit": draft_edit, "layered-preview": layered_preview, "seal-check": seal_check,
     "trial-roster": trial_roster, "wire-pull": wire_pull, "pause-resume": pause_resume, "signed-receipt": signed_receipt,
-    "widen-settle": widen_and_settle, "withdraw": withdraw, "expire-reject": expire_and_reject,
+    "widen-settle": widen_and_settle, "tag-plan": tag_plan, "withdraw": withdraw, "expire-reject": expire_and_reject,
     "concurrent-receipt": concurrent_receipt, "audit-cursor": audit_cursor, "html-console": html_console, "reopen": reopen,
 }
 

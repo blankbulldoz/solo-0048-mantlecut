@@ -25,6 +25,20 @@ CREATE TABLE IF NOT EXISTS subscribers (
     paused INTEGER NOT NULL DEFAULT 0 CHECK (paused IN (0, 1)),
     PRIMARY KEY (slug, node)
 );
+CREATE TABLE IF NOT EXISTS tag_changes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    slug TEXT NOT NULL,
+    node TEXT NOT NULL,
+    previous TEXT NOT NULL,
+    tags TEXT NOT NULL,
+    requested_ms INTEGER NOT NULL,
+    effective_ms INTEGER NOT NULL,
+    applied_ms INTEGER,
+    canceled_ms INTEGER,
+    FOREIGN KEY (slug, node) REFERENCES subscribers(slug, node)
+);
+CREATE INDEX IF NOT EXISTS tag_changes_by_target ON tag_changes(slug, node, effective_ms, id);
+CREATE INDEX IF NOT EXISTS tag_changes_due ON tag_changes(effective_ms) WHERE applied_ms IS NULL;
 CREATE TABLE IF NOT EXISTS releases (
     id INTEGER PRIMARY KEY,
     slug TEXT NOT NULL REFERENCES channels(slug),

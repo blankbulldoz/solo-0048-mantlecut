@@ -14,19 +14,39 @@ def listing(db, slug):
     return [dict(row) for row in db.execute("SELECT * FROM releases WHERE slug = ? ORDER BY id DESC", (slug,))]
 
 
-def status(db, slug, number):
+def _invalidate_wrong_offers(db, slug, now):
+    for row in db.execute("SELECT seq, node, release FROM offers WHERE slug = ? AND state = 'open'", (slug,)).fetchall():
+        desired, _, _, fingerprint = targets.resolve(db, slug, row["node"], now)
+        if desired is None or row["release"] != desired["id"] or fingerprint is None:
+            db.execute("UPDATE offers SET state = 'superseded' WHERE seq = ?", (row["seq"],))
+
+
+def _seat_evidence(db, slug, seat, release, now):
+    """席位是否已有针对当前适用字节的有效签收，并给出配置变化时点。"""
+    timeline = subscribers.change_timeline(db, slug, seat["node"])
+    moved = [change for change in timeline if change["effective_ms"] <= now and change["effective_ms"] > release["started_ms"]]
+    upcoming = [change for change in timeline if change["effective_ms"] > now]
+    seat["frozen_ms"] = release["started_ms"]
+    seat["config_changed_ms"] = moved[-1]["effective_ms"] if moved else None
+    seat["next_change_ms"] = upcoming[0]["effective_ms"] if upcoming else None
+    desired, tags, _, fingerprint = targets.resolve(db, slug, seat["node"], now)
+    seat["tags"] = tags
+    seat["sha256"] = fingerprint
+    seat["confirmed"] = (
+        seat["applied_seq"] is not None
+        and desired is not None and desired["id"] == release["id"]
+        and seat["applied_sha256"] == fingerprint
+    )
+    return seat
+
+
+def status(db, slug, number, now):
     release = get(db, slug, number)
     seats = cohorts.status(db, number)
+    seats = [_seat_evidence(db, slug, seat, release, now) for seat in seats]
     required = [seat for seat in seats if release["widened_ms"] is not None or seat["trial"]]
-    blockers = [seat["node"] for seat in required if seat["applied_seq"] is None]
+    blockers = [seat["node"] for seat in required if not seat["confirmed"]]
     return dict(release, seats=seats, required=len(required), confirmed=len(required) - len(blockers), blockers=blockers)
-
-
-def _invalidate_wrong_offers(db, slug):
-    for row in db.execute("SELECT seq, node, release FROM offers WHERE slug = ? AND state = 'open'", (slug,)).fetchall():
-        desired = targets.for_node(db, slug, row["node"])
-        if desired is None or row["release"] != desired["id"]:
-            db.execute("UPDATE offers SET state = 'superseded' WHERE seq = ?", (row["seq"],))
 
 
 def start(db, now, slug, revision, fraction):
@@ -48,13 +68,13 @@ def start(db, now, slug, revision, fraction):
     ).lastrowid
     endpoints = subscribers.list_subscribers(db, slug, active_only=True)
     count = cohorts.freeze(db, slug, number, fraction, endpoints)
-    _invalidate_wrong_offers(db, slug)
+    _invalidate_wrong_offers(db, slug, now)
     events.record(db, slug, now, "release_started", release=number, revision=revision, total=len(endpoints), trial=count)
-    return status(db, slug, number)
+    return status(db, slug, number, now)
 
 
 def advance(db, now, slug, number, action):
-    current = status(db, slug, number)
+    current = status(db, slug, number, now)
     stage = current["stage"]
     if action == "withdraw" and stage in ("trial", "wide"):
         target = "withdrawn"
@@ -72,6 +92,6 @@ def advance(db, now, slug, number, action):
     )
     if target == "stable":
         db.execute("UPDATE channels SET stable_release = ? WHERE slug = ?", (number, slug))
-    _invalidate_wrong_offers(db, slug)
+    _invalidate_wrong_offers(db, slug, now)
     events.record(db, slug, now, f"release_{target}", release=number, confirmed=current["confirmed"], required=current["required"])
-    return status(db, slug, number)
+    return status(db, slug, number, now)

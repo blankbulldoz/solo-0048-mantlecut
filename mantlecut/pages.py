@@ -12,6 +12,15 @@ def _at(value):
     return datetime.fromtimestamp(value / 1000, timezone.utc).strftime("%m-%d %H:%M:%S UTC")
 
 
+def _config_change(seat):
+    parts = []
+    if seat.get("config_changed_ms") is not None:
+        parts.append(f"已改 {_at(seat['config_changed_ms'])}")
+    if seat.get("next_change_ms") is not None:
+        parts.append(f"将改 {_at(seat['next_change_ms'])}")
+    return " · ".join(parts) or "未安排"
+
+
 def _channel_index(db, token):
     tiles = "".join(render(
         "line_tile", title=text(line["title"]), slug=text(line["slug"]),
@@ -20,13 +29,13 @@ def _channel_index(db, token):
     return page("配置线", render("index", tiles=tiles or '<p class="muted">建一条配置线，开始登记代理。</p>', token=text(token)))
 
 
-def _overview(db, slug, token):
-    board = inspection.overview(db, slug)
+def _overview(db, slug, now, token):
+    board = inspection.overview(db, slug, now)
     path = f"/lines/{slug}"
     active = board["active"]
     steady = board["channel"]["stable_release"]
     if active:
-        status = rollout.status(db, slug, active["id"])
+        status = rollout.status(db, slug, active["id"], now)
         work = render("active", label=badge(active["stage"]), release=link(f'{path}/releases/{active["id"]}', f'发布 #{active["id"]}'),
                       done=status["confirmed"], required=status["required"],
                       meter=status["confirmed"] * 100 // max(status["required"], 1), revision=active["revision"])
@@ -57,7 +66,7 @@ def _overview(db, slug, token):
 def _revision(db, now, slug, raw, token, query):
     number = control_api.number(raw)
     data = revisions.get(db, slug, number)
-    board = inspection.overview(db, slug)
+    board = inspection.overview(db, slug, now)
     line = f"/lines/{slug}"
     path = f"{line}/revisions/{number}"
     generation = data["generation"]
@@ -94,14 +103,15 @@ def _revision(db, now, slug, raw, token, query):
     ), slug)
 
 
-def _release(db, slug, raw, token):
+def _release(db, slug, raw, now, token):
     number = control_api.number(raw)
-    data = rollout.status(db, slug, number)
+    data = rollout.status(db, slug, number, now)
     path = f"/lines/{slug}/releases/{number}"
-    roster = table(("席位", "订阅端", "试发", "领取情况", "应用回执"), (
+    roster = table(("席位", "订阅端", "试发", "领取情况", "应用回执", "配置变化"), (
         (str(seat["rank"]), link(f"/lines/{slug}/subscribers/{seat['node']}", seat["node"]),
          "是" if seat["trial"] else "—", badge("paused" if seat["paused"] else seat["latest"] or "unissued"),
-         f"#{seat['applied_seq']}" if seat["applied_seq"] else "—") for seat in data["seats"]
+         f"#{seat['applied_seq']}" if seat["applied_seq"] else "—",
+         text(_config_change(seat))) for seat in data["seats"]
     ))
     actions = ""
     if data["stage"] in {"trial", "wide"}:
@@ -123,6 +133,7 @@ def _node(db, now, slug, node, token):
     status = inspection.subscriber_state(db, now, slug, node)
     subscriber = status["subscriber"]
     target = status["target"]
+    tags = status["tags"]
     entries = table(("领取件", "发布／版本", "状态", "摘要", "签收时间", "原因"), (
         (f"#{offer['seq']}", f"#{offer['release']} / #{offer['revision']}", badge(offer["state"]),
          f'<code title="{text(offer["sha256"])}">{text(offer["sha256"][:12])}</code>', text(_at(offer["received_ms"])),
@@ -131,8 +142,27 @@ def _node(db, now, slug, node, token):
     paused = subscriber["paused"]
     action = forms.button(f"/lines/{slug}/subscribers/{node}/pause", "恢复取件" if paused else "暂停取件", token,
                           paused="false" if paused else "true")
+    schedule = render("tag_form", path=text(f"/lines/{slug}/subscribers/{node}/tags"), token=text(token),
+                      default_effective=text(tags["next_effective_ms"] or now + 3_600_000))
+    latest_planned = next((change["change"] for change in reversed(tags["changes"]) if change["state"] == "planned"), None)
+    history = table(("计划", "原标签", "新标签", "状态", "请求时间", "生效时间", "撤回"), (
+        (f"#{change['change']}", text(pretty(change["previous"])), text(pretty(change["tags"])),
+         text({"planned": "待生效", "effective": "已生效", "canceled": "已撤回"}[change["state"]]),
+         text(_at(change["requested_ms"])), text(_at(change["effective_ms"])),
+         forms.button(f"/lines/{slug}/subscribers/{node}/tags/{change['change']}/cancel", "撤回计划", token)
+         if change["change"] == latest_planned else "—") for change in tags["changes"]
+    ))
+    seat = tags["seat"]
+    if seat is None:
+        seat_view = "未冻结席位"
+    else:
+        seat_view = (f"发布 #{seat['release']} 第 {seat['rank']} 席（{'试发' if seat['trial'] else '非试发'}），"
+                     f"冻结于 {_at(seat['frozen_ms'])}；本轮配置改于 {_at(seat['config_changed_ms'])}；"
+                     f"下次生效 {_at(seat['next_change_ms'])}")
     return page(node, render("subscriber", node=text(node), state=badge("paused" if paused else "enabled"),
-                wire=subscriber["wire"], tags=pretty(subscriber["tags"]),
+                wire=subscriber["wire"], tags=pretty(tags["effective"]),
+                planned=pretty(tags["planned"]), next_effective=text(_at(tags["next_effective_ms"])),
+                seat=text(seat_view), history=history, schedule=schedule,
                 target=link(f"/lines/{slug}/releases/{target['id']}", f"发布 #{target['id']}") if target else "暂无适用发布",
                 offers=entries, action=action), slug)
 
@@ -152,11 +182,11 @@ def read(db, now, path, query, token):
         case []:
             return _channel_index(db, token)
         case ["lines", slug]:
-            return _overview(db, slug, token)
+            return _overview(db, slug, now, token)
         case ["lines", slug, "revisions", number]:
             return _revision(db, now, slug, number, token, query)
         case ["lines", slug, "releases", number]:
-            return _release(db, slug, number, token)
+            return _release(db, slug, number, now, token)
         case ["lines", slug, "subscribers", node]:
             return _node(db, now, slug, node, token)
         case ["lines", slug, "events"]:
@@ -173,6 +203,10 @@ def form_result(path, result):
             back = f"/lines/{slug}/subscribers/{result['node']}"
             return back, page("领取密钥", render("key", key=text(result["key"]), back=text(back)), slug)
         case ["channels", slug, "subscribers", node, "pause"]:
+            return f"/lines/{slug}/subscribers/{node}", None
+        case ["channels", slug, "subscribers", node, "tags"]:
+            return f"/lines/{slug}/subscribers/{node}", None
+        case ["channels", slug, "subscribers", node, "tags", _, "cancel"]:
             return f"/lines/{slug}/subscribers/{node}", None
         case ["channels", slug, ("revisions" | "releases") as section, *_]:
             return f"/lines/{slug}/{section}/{result['id']}", None

@@ -1,4 +1,4 @@
-from . import events, revisions, targets, wire
+from . import events, targets, wire
 from .errors import missing
 
 
@@ -30,21 +30,26 @@ def pull(db, now, subscriber, ttl_ms):
     slug, node = subscriber["slug"], subscriber["node"]
     if subscriber["paused"]:
         return {"kind": "idle", "reason": "paused"}
-    target = targets.for_node(db, slug, node)
+    target, tags, payload, fingerprint = targets.resolve(db, slug, node, now)
     pending = db.execute("SELECT * FROM offers WHERE slug = ? AND node = ? AND state = 'open'", (slug, node)).fetchone()
     if pending:
         if target and pending["release"] == target["id"] and pending["expires_ms"] > now:
-            return _envelope(pending, target["revision"])
-        state = "expired" if pending["expires_ms"] <= now else "superseded"
-        db.execute("UPDATE offers SET state = ? WHERE seq = ?", (state, pending["seq"]))
-        events.record(db, slug, now, f"offer_{state}", node=node, seq=pending["seq"])
+            if pending["sha256"] == fingerprint:
+                return _envelope(pending, target["revision"])
+            # 同目标但适用配置字节已随计划生效而改变：旧件不能代表当前应下发的内容。
+            db.execute("UPDATE offers SET state = 'superseded' WHERE seq = ?", (pending["seq"],))
+            events.record(db, slug, now, "offer_superseded", node=node, seq=pending["seq"], reason="tags_effective")
+        else:
+            state = "expired" if pending["expires_ms"] <= now else "superseded"
+            db.execute("UPDATE offers SET state = ? WHERE seq = ?", (state, pending["seq"]))
+            events.record(db, slug, now, f"offer_{state}", node=node, seq=pending["seq"])
     if target is None:
         return {"kind": "idle", "reason": "no_target"}
     latest = db.execute(
-        """SELECT release, seq FROM offers WHERE slug = ? AND node = ? AND state = 'applied' ORDER BY seq DESC LIMIT 1""",
+        """SELECT release, seq, sha256 FROM offers WHERE slug = ? AND node = ? AND state = 'applied' ORDER BY seq DESC LIMIT 1""",
         (slug, node),
     ).fetchone()
-    if latest and latest["release"] == target["id"]:
+    if latest and latest["release"] == target["id"] and latest["sha256"] == fingerprint:
         uncertain = db.execute(
             """SELECT 1 FROM offers WHERE slug = ? AND node = ? AND seq > ?
                AND release != ? AND state IN ('expired', 'superseded') LIMIT 1""",
@@ -53,17 +58,15 @@ def pull(db, now, subscriber, ttl_ms):
         if uncertain is None:
             return {"kind": "idle", "reason": "current", "release": target["id"]}
     rejected = db.execute(
-        "SELECT 1 FROM offers WHERE slug = ? AND node = ? AND release = ? AND state = 'rejected'",
-        (slug, node, target["id"]),
+        """SELECT 1 FROM offers WHERE slug = ? AND node = ? AND release = ? AND sha256 = ? AND state = 'rejected'""",
+        (slug, node, target["id"], fingerprint),
     ).fetchone()
     if rejected:
         return {"kind": "idle", "reason": "rejected", "release": target["id"]}
-    revision = revisions.get(db, slug, target["revision"])
-    _, _, payload = wire.compile_for(revision["base"], revision["layers"], subscriber["tags"], subscriber["wire"])
     seq = db.execute(
         """INSERT INTO offers(slug, node, release, sha256, payload, issued_ms, expires_ms, state)
            VALUES (?, ?, ?, ?, ?, ?, ?, 'open')""",
-        (slug, node, target["id"], wire.digest(payload), payload, now, now + ttl_ms),
+        (slug, node, target["id"], fingerprint, payload, now, now + ttl_ms),
     ).lastrowid
     events.record(db, slug, now, "offer_issued", node=node, seq=seq, release=target["id"], revision=target["revision"])
-    return _envelope(get_owned(db, slug, node, seq), revision["id"])
+    return _envelope(get_owned(db, slug, node, seq), target["revision"])

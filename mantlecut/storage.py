@@ -5,7 +5,27 @@ from pathlib import Path
 
 from .errors import Rejected
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+
+# 逐版增量：旧库在服务重开时就地补齐，不重建已有表，也不改写既有数据。
+MIGRATIONS = {
+    2: """
+CREATE TABLE IF NOT EXISTS tag_changes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    slug TEXT NOT NULL,
+    node TEXT NOT NULL,
+    previous TEXT NOT NULL,
+    tags TEXT NOT NULL,
+    requested_ms INTEGER NOT NULL,
+    effective_ms INTEGER NOT NULL,
+    applied_ms INTEGER,
+    canceled_ms INTEGER,
+    FOREIGN KEY (slug, node) REFERENCES subscribers(slug, node)
+);
+CREATE INDEX IF NOT EXISTS tag_changes_by_target ON tag_changes(slug, node, effective_ms, id);
+CREATE INDEX IF NOT EXISTS tag_changes_due ON tag_changes(effective_ms) WHERE applied_ms IS NULL;
+""",
+}
 
 
 class Storage:
@@ -18,8 +38,11 @@ class Storage:
             if current == 0:
                 script = Path(__file__).with_name("schema.sql").read_text(encoding="utf-8")
                 db.executescript(f"BEGIN IMMEDIATE;\n{script}\nPRAGMA user_version = {SCHEMA_VERSION};\nCOMMIT;")
-            elif current != SCHEMA_VERSION:
+            elif current > SCHEMA_VERSION:
                 raise RuntimeError(f"状态库版本 {current} 不受当前服务支持")
+            elif current < SCHEMA_VERSION:
+                for version in range(current + 1, SCHEMA_VERSION + 1):
+                    db.executescript(f"BEGIN IMMEDIATE;\n{MIGRATIONS[version]}\nPRAGMA user_version = {version};\nCOMMIT;")
             db.execute("PRAGMA journal_mode = WAL")
 
     @contextmanager

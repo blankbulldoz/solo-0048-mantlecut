@@ -15,17 +15,19 @@ def read(db, now, path, query):
         case ["channels"]:
             return {"channels": channels.list_channels(db)}
         case ["channels", slug]:
-            return inspection.overview(db, slug)
+            return inspection.overview(db, slug, now)
         case ["channels", slug, "subscribers", node]:
             return inspection.subscriber_state(db, now, slug, node)
+        case ["channels", slug, "subscribers", node, "tags"]:
+            return inspection.tag_explanation(db, now, slug, node)
         case ["channels", slug, "revisions", value]:
             return revisions.get(db, slug, number(value))
         case ["channels", slug, "revisions", value, "preview"]:
-            return revisions.preview(db, slug, number(value), query.get("node", ""))
+            return revisions.preview(db, slug, number(value), query.get("node", ""), now)
         case ["channels", slug, "revisions", value, "preflight"]:
             return revisions.preflight(db, revisions.get(db, slug, number(value)))
         case ["channels", slug, "releases", value]:
-            return rollout.status(db, slug, number(value))
+            return rollout.status(db, slug, number(value), now)
         case ["channels", slug, "events"]:
             return inspection.audit_page(db, slug, number(query["before"]) if "before" in query else MAX_NUMBER)
         case _:
@@ -41,6 +43,10 @@ def change(db, now, path, data):
             return subscribers.register(db, now, slug, value("node"), value("tags"), value("wire"))
         case ["channels", slug, "subscribers", node, "pause"]:
             return subscribers.change_pause(db, now, slug, node, value("paused"))
+        case ["channels", slug, "subscribers", node, "tags"]:
+            return subscribers.schedule_tags(db, now, slug, node, value("tags"), value("effective_ms"))
+        case ["channels", slug, "subscribers", node, "tags", change, "cancel"]:
+            return subscribers.cancel_tag_change(db, now, slug, node, number(change))
         case ["channels", slug, "revisions"]:
             return revisions.create(db, now, slug, value("title"), value("base"), value("layers"), value("source_id"))
         case ["channels", slug, "revisions", revision, "edit"]:

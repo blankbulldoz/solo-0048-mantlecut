@@ -36,3 +36,15 @@
 `GET /api/channels/carbon-ridge/releases/2` 查看试发席位以及当前门槛。控制面发往同一路径的 `widen`、`settle` 或 `withdraw` 子路径，使用空对象 `{}`。创建新的发布向发布集合 POST `{"revision":1,"fraction":40}`，需先结束当前在途发布。
 
 `GET /api/channels/carbon-ridge/events` 查看新到旧的事件号。下一页带 `?before=<next_before>`。
+
+## 计划内标签改动
+
+`POST /api/channels/carbon-ridge/subscribers/fir-remote/tags` 为已登记端排入一次计划内标签改动。`effective_ms` 使用毫秒时间戳，须晚于当前时间与上一项计划的生效时间。身份、领取密钥、协议和既有回执保持不变。
+
+```json
+{"tags": {"site": "north", "tier": "edge"}, "effective_ms": 1795967402000}
+```
+
+`GET /api/channels/carbon-ridge/subscribers/fir-remote/tags` 返回实际适用标签 `effective`、已落账值 `settled`、计划终值 `planned`、`next_effective_ms`、逐条计划（含 `requested_ms`、`effective_ms`、`state`、`bytes_changed`）以及席位说明 `seat`：冻结时间 `frozen_ms`、本轮内配置变化时间 `config_changed_ms`、下次变化时间 `next_change_ms`。未生效计划用 `POST /api/channels/carbon-ridge/subscribers/fir-remote/tags/<计划号>/cancel` 撤回，只允许撤回最新一项。
+
+到点后领取按新标签重新合成。若同一目标的字节恰好未变，已签发领取件与已记录回执继续有效；字节改变后，迁移前已领未回的领取件提交回执返回 `superseded_offer`，需重新领取。

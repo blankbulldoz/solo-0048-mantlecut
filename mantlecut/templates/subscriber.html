@@ -6,7 +6,23 @@
   <section class="panel"><div class="section-head"><h2>领取与回执</h2><span class="muted">最近 40 件</span></div>$offers</section>
   <aside class="panel stack">
     <h2>订阅事实</h2>
-    <dl><dt>适用发布</dt><dd>$target</dd><dt>协议代际</dt><dd>v$wire</dd></dl>
-    <section><h3>标签</h3><pre>$tags</pre></section>
+    <dl>
+      <dt>适用发布</dt><dd>$target</dd>
+      <dt>协议代际</dt><dd>v$wire</dd>
+      <dt>下次标签生效</dt><dd>$next_effective</dd>
+    </dl>
+    <section><h3>实际适用标签</h3><pre>$tags</pre></section>
+    <section><h3>计划终值标签</h3><pre>$planned</pre></section>
+    <section><h3>席位与配置时点</h3><p>$seat</p></section>
+  </aside>
+</div>
+<div class="workspace">
+  <section class="panel">
+    <div class="section-head"><h2>标签改动计划</h2><span class="muted">请求与生效分别记录</span></div>
+    $history
+  </section>
+  <aside class="panel stack">
+    <h2>安排标签改动</h2>
+    $schedule
   </aside>
 </div>

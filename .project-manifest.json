@@ -283,6 +283,31 @@
       "verification": "python3 -m examples.walkthrough widen-settle"
     },
     {
+      "id": "tag-plan",
+      "name": "计划内标签改动",
+      "module_ids": [
+        "control_api",
+        "subscribers",
+        "targets",
+        "offers",
+        "receipts",
+        "cohorts",
+        "rollout",
+        "events",
+        "inspection",
+        "pages"
+      ],
+      "entry": "为已登记端排入标签改动",
+      "steps": [
+        "记录请求时点与生效时点",
+        "按生效时点合成实际适用配置",
+        "保留身份与既有签收记录"
+      ],
+      "success": "身份与历史不变，席位冻结时间与配置生效时间分别可读",
+      "failure": "早于当前或次序倒置的计划被拒，字节变化后的旧领取件不可再签收",
+      "verification": "python3 -m examples.walkthrough tag-plan"
+    },
+    {
       "id": "withdraw",
       "name": "撤回与稳态补发",
       "module_ids": [

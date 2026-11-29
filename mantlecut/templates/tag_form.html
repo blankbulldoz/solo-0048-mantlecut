@@ -1,0 +1,6 @@
+<form method="post" action="$path" class="stack">
+  <input type="hidden" name="_token" value="$token">
+  <label>新标签 JSON<textarea name="tags" rows="3" spellcheck="false">{"site":"east","tier":"edge"}</textarea></label>
+  <label>生效时间（毫秒时间戳）<input name="effective_ms" inputmode="numeric" pattern="[0-9]+" value="$default_effective" required></label>
+  <button class="primary">排入计划</button>
+</form>
