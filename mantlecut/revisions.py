@@ -15,7 +15,7 @@ def get(db, slug, number):
 
 def list_revisions(db, slug):
     return [dict(row) for row in db.execute(
-        "SELECT id, title, generation, source_id, signature, sealed_ms FROM revisions WHERE slug = ? ORDER BY id DESC",
+        "SELECT id, title, generation, source_id, upstream_revision, signature, sealed_ms FROM revisions WHERE slug = ? ORDER BY id DESC",
         (slug,),
     )]
 

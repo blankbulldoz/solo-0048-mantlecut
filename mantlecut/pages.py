@@ -12,10 +12,50 @@ def _at(value):
     return datetime.fromtimestamp(value / 1000, timezone.utc).strftime("%m-%d %H:%M:%S UTC")
 
 
+def _lineage_panel(db, slug, token):
+    state = inspection.lineage_state(db, slug)
+    path = f"/lines/{slug}"
+    if state["parent_slug"] is None:
+        body = f"""
+        <form method="post" action="{path}/lineage/bind" class="stack">
+          <input type="hidden" name="_token" value="{text(token)}">
+          <label>总部配置线 ID<input name="parent_slug" pattern="[a-z][a-z0-9\\-]{{0,47}}" placeholder="hq-collector" required></label>
+          <button>绑定总部线</button>
+        </form>"""
+        head = "独立配置线。绑定总部后可从其封存版派生地域配置。"
+        return render("lineage", lineage_head=text(head), lineage_body=body)
+    parent_slug = state["parent_slug"]
+    options = "".join(
+        f'<option value="{text(item["id"])}">#{item["id"]} {text(item["title"])}（封存 {text(_at(item["sealed_ms"]))}）</option>'
+        for item in state["parent"]["sealed_revisions"]
+    )
+    if not options:
+        options = '<option value="" disabled>总部尚无封存版本</option>'
+    head = f"地域线，总部为 {parent_slug}。覆盖叠层独立保存，总部升级后可再从新封存版派生。"
+    body = f"""
+    <section><h3>地域覆盖叠层（始终优先于总部叠层）</h3><pre>{pretty(state["overrides"])}</pre></section>
+    <form method="post" action="{path}/lineage/overrides" class="stack">
+      <input type="hidden" name="_token" value="{text(token)}">
+      <label>覆盖叠层 JSON<textarea name="layers" rows="6" spellcheck="false">{pretty(state["overrides"])}</textarea></label>
+      <button class="primary">保存地域覆盖</button>
+    </form>
+    <form method="post" action="{path}/lineage/fork" class="stack">
+      <input type="hidden" name="_token" value="{text(token)}">
+      <label>派生草稿标题<input name="title" value="总部派生 · 地域稿" maxlength="80" required></label>
+      <label>总部封存版本<select name="upstream_revision" required>{options}</select></label>
+      <button>从总部封存版派生草稿</button>
+    </form>
+    <p class="muted">查看总部线：{link(f"/lines/{parent_slug}", parent_slug)}</p>"""
+    return render("lineage", lineage_head=text(head), lineage_body=body)
+
+
 def _channel_index(db, token):
     tiles = "".join(render(
         "line_tile", title=text(line["title"]), slug=text(line["slug"]),
-        stability=text(f"发布 #{line['stable_release']}" if line["stable_release"] else "尚无稳态"),
+        stability=text(
+            (f"地域线 · 总部 {line['parent_slug']} · " if line["parent_slug"] else "")
+            + (f"发布 #{line['stable_release']}" if line["stable_release"] else "尚无稳态")
+        ),
     ) for line in channels.list_channels(db))
     return page("配置线", render("index", tiles=tiles or '<p class="muted">建一条配置线，开始登记代理。</p>', token=text(token)))
 
@@ -32,9 +72,11 @@ def _overview(db, slug, token):
                       meter=status["confirmed"] * 100 // max(status["required"], 1), revision=active["revision"])
     else:
         work = '<p class="muted">当前没有在途发布。</p>'
-    table_revisions = table(("版本", "阶段", "来源", "封存时间"), (
+    table_revisions = table(("版本", "阶段", "来源", "总部版本", "封存时间"), (
         (link(f"{path}/revisions/{r['id']}", f"#{r['id']} {r['title']}"), badge("sealed" if r["signature"] else "draft"),
-         text(f"#{r['source_id']}" if r["source_id"] else "—"), text(_at(r["sealed_ms"])))
+         text(f"#{r['source_id']}" if r["source_id"] else "—"),
+         text(f"#{r['upstream_revision']}" if r["upstream_revision"] else "—"),
+         text(_at(r["sealed_ms"])))
         for r in board["revisions"]
     ))
     table_nodes = table(("订阅端", "状态", "协议", "标签"), (
@@ -47,10 +89,12 @@ def _overview(db, slug, token):
         for r in board["releases"]
     ))
     editor = render("revision_fields", title="", base=pretty(DEFAULT_CONFIG), layers="[]")
+    lineage_panel = _lineage_panel(db, slug, token)
     return page(board["channel"]["title"], render(
         "line", title=text(board["channel"]["title"]), slug=text(slug), path=text(path), token=text(token), active=work,
         stable=link(f"{path}/releases/{steady}", f"发布 #{steady}") if steady else '尚无稳态',
         revisions=table_revisions, nodes=table_nodes, releases=table_releases, editor=editor,
+        lineage=lineage_panel,
     ), slug)
 
 
@@ -88,7 +132,9 @@ def _revision(db, now, slug, raw, token, query):
         actions = forms.button(f"{path}/seal", "封存版本", token, "primary", generation=generation)
     return page(data["title"], render(
         "revision", title=text(data["title"]), revision=number, state=badge("sealed" if data["signature"] else "draft"),
-        generation=generation, editor=editor, actions=actions, options=options,
+        generation=generation,
+        upstream=text(f"派生自总部版本 #{data['upstream_revision']}") if data["upstream_revision"] else "",
+        editor=editor, actions=actions, options=options,
         preview_form=render("preview_form", path=path, options=options) if options else '<p class="muted">登记订阅端后可试算。</p>',
         preview=preview_box, compatibility=compatibility, checked=report["checked"],
     ), slug)
@@ -169,6 +215,10 @@ def form_result(path, result):
     match path:
         case ["channels"]:
             return f"/lines/{result['slug']}", None
+        case ["channels", slug, "lineage", "bind" | "overrides"]:
+            return f"/lines/{slug}", None
+        case ["channels", slug, "lineage", "fork"]:
+            return f"/lines/{slug}/revisions/{result['id']}", None
         case ["channels", slug, "subscribers"]:
             back = f"/lines/{slug}/subscribers/{result['node']}"
             return back, page("领取密钥", render("key", key=text(result["key"]), back=text(back)), slug)

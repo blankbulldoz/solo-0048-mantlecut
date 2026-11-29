@@ -24,6 +24,16 @@ python3 -m mantlecut --seed
 python3 -m examples.walkthrough
 ```
 
+## 总部—地域派生
+
+地域配置线通过 `parent_slug` 绑定一条总部线（建线时指定，或之后调用绑定接口），并独立保存自己的覆盖叠层。从总部某个已封存版本派生时，服务把总部基底、总部叠层与地域覆盖叠层合成完整草稿：地域覆盖始终排在总部叠层之后，同字段以地域覆盖为准，叠层 ID 冲突时确定性改名。派生稿记录 `upstream_revision`，封存后即与总部升级脱钩，可走本线自己的预检、灰度、领取和回执。总部随后升级到新封存版不会改动已封存的地域版本，先前发布的地域制品仍按原字节和 SHA-256 重新领到；地域也可以保留同一份覆盖再从新总部版派生新稿。
+
+```sh
+python3 -m examples.lineage_walkthrough
+```
+
+该脚本在临时实例复走完整链路：同站点同字段的总部/地域优先级、代际 1 端的跨代预检与 `null` 覆盖解除压缩阻挡、地域独立发布切稳、总部升级后新旧端重新领到同一制品，以及从新总部版再次派生时覆盖仍然保留。
+
 代理调用 `/agents/<slug>/<node>/pull` 和 `/agents/<slug>/<node>/receipts`，请求携带 `Authorization: Bearer <领取密钥>`。领取响应包含 `seq`、`revision`、`release`、`expires_ms`、`sha256` 及 Base64 制品 `body_b64`。代理核验 Base64 解码后 UTF-8 字节的摘要，应用后以 `seq`、`sha256` 和 `applied` 提交回执，也可提交 `rejected` 和原因。`idle` 表示当前无待应用领取件。
 
 自动化测试延后。`python3 -m compileall -q mantlecut examples` 执行离线构建检查，场景复走启动真实 HTTP 服务并使用临时 SQLite 状态。

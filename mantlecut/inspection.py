@@ -1,4 +1,4 @@
-from . import channels, events, offers, revisions, rollout, subscribers, targets
+from . import channels, events, lineage, offers, revisions, rollout, subscribers, targets
 
 
 def overview(db, slug):
@@ -18,3 +18,19 @@ def subscriber_state(db, now, slug, node):
 def audit_page(db, slug, before):
     channels.get(db, slug)
     return events.list_events(db, slug, before)
+
+
+def lineage_state(db, slug):
+    channel = lineage.get_channel(db, slug)
+    parent = None
+    if channel["parent_slug"]:
+        parent = channels.get(db, channel["parent_slug"])
+        parent["overrides"] = None
+        parent_revisions = revisions.list_revisions(db, parent["slug"])
+        parent = {"channel": parent, "sealed_revisions": [r for r in parent_revisions if r["signature"]]}
+    return {
+        "channel": channel,
+        "parent_slug": channel["parent_slug"],
+        "overrides": channel["overrides"],
+        "parent": parent,
+    }

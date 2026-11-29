@@ -1,6 +1,8 @@
 CREATE TABLE IF NOT EXISTS channels (
     slug TEXT PRIMARY KEY,
     title TEXT NOT NULL,
+    parent_slug TEXT REFERENCES channels(slug),
+    overrides TEXT NOT NULL DEFAULT '[]',
     stable_release INTEGER REFERENCES releases(id)
 );
 CREATE TABLE IF NOT EXISTS revisions (
@@ -9,6 +11,7 @@ CREATE TABLE IF NOT EXISTS revisions (
     title TEXT NOT NULL,
     generation INTEGER NOT NULL DEFAULT 1,
     source_id INTEGER REFERENCES revisions(id),
+    upstream_revision INTEGER REFERENCES revisions(id),
     base TEXT NOT NULL,
     layers TEXT NOT NULL,
     signature TEXT,

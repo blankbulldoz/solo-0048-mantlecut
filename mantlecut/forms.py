@@ -17,7 +17,17 @@ def to_control(path, form):
     value = form.get
     match path:
         case ["channels"]:
-            return path, {"slug": value("slug"), "title": value("title")}
+            parent = value("parent_slug", "").strip()
+            data = {"slug": value("slug"), "title": value("title")}
+            if parent:
+                data["parent_slug"] = parent
+            return path, data
+        case ["channels", _, "lineage", "bind"]:
+            return path, {"parent_slug": value("parent_slug")}
+        case ["channels", _, "lineage", "overrides"]:
+            return path, {"layers": parse(value("layers", "[]"))}
+        case ["channels", _, "lineage", "fork"]:
+            return path, {"title": value("title"), "upstream_revision": number(value("upstream_revision", ""))}
         case ["channels", _, "subscribers"]:
             return path, {"node": value("node"), "wire": number(value("wire", "")), "tags": parse(value("tags", "{}"))}
         case ["channels", _, "subscribers", _, "pause"]:

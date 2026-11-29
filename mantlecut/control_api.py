@@ -1,4 +1,4 @@
-from . import channels, inspection, revisions, rollout, subscribers
+from . import channels, inspection, lineage, revisions, rollout, subscribers
 from .errors import missing, Rejected
 
 MAX_NUMBER = 2**63 - 1
@@ -16,6 +16,8 @@ def read(db, now, path, query):
             return {"channels": channels.list_channels(db)}
         case ["channels", slug]:
             return inspection.overview(db, slug)
+        case ["channels", slug, "lineage"]:
+            return inspection.lineage_state(db, slug)
         case ["channels", slug, "subscribers", node]:
             return inspection.subscriber_state(db, now, slug, node)
         case ["channels", slug, "revisions", value]:
@@ -36,7 +38,13 @@ def change(db, now, path, data):
     value = data.get
     match path:
         case ["channels"]:
-            return channels.create(db, now, value("slug"), value("title"))
+            return channels.create(db, now, value("slug"), value("title"), value("parent_slug"))
+        case ["channels", slug, "lineage", "bind"]:
+            return lineage.bind(db, now, slug, value("parent_slug"))
+        case ["channels", slug, "lineage", "overrides"]:
+            return {"overrides": lineage.set_overrides(db, now, slug, value("layers"))}
+        case ["channels", slug, "lineage", "fork"]:
+            return lineage.fork(db, now, slug, value("title"), value("upstream_revision"))
         case ["channels", slug, "subscribers"]:
             return subscribers.register(db, now, slug, value("node"), value("tags"), value("wire"))
         case ["channels", slug, "subscribers", node, "pause"]:

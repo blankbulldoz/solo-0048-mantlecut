@@ -5,7 +5,16 @@ from pathlib import Path
 
 from .errors import Rejected
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+
+# 增量迁移：旧状态库只做加列，不重写任何已封存内容或制品摘要。
+MIGRATIONS = {
+    2: (
+        "ALTER TABLE channels ADD COLUMN parent_slug TEXT REFERENCES channels(slug)",
+        "ALTER TABLE channels ADD COLUMN overrides TEXT NOT NULL DEFAULT '[]'",
+        "ALTER TABLE revisions ADD COLUMN upstream_revision INTEGER REFERENCES revisions(id)",
+    ),
+}
 
 
 class Storage:
@@ -18,6 +27,17 @@ class Storage:
             if current == 0:
                 script = Path(__file__).with_name("schema.sql").read_text(encoding="utf-8")
                 db.executescript(f"BEGIN IMMEDIATE;\n{script}\nPRAGMA user_version = {SCHEMA_VERSION};\nCOMMIT;")
+            elif current < SCHEMA_VERSION:
+                db.execute("BEGIN IMMEDIATE")
+                try:
+                    for version in range(current + 1, SCHEMA_VERSION + 1):
+                        for statement in MIGRATIONS[version]:
+                            db.execute(statement)
+                    db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+                    db.commit()
+                except BaseException:
+                    db.rollback()
+                    raise
             elif current != SCHEMA_VERSION:
                 raise RuntimeError(f"状态库版本 {current} 不受当前服务支持")
             db.execute("PRAGMA journal_mode = WAL")
