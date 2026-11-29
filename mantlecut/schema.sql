@@ -23,8 +23,20 @@ CREATE TABLE IF NOT EXISTS subscribers (
     wire INTEGER NOT NULL CHECK (wire IN (1, 2)),
     key_sha256 TEXT NOT NULL,
     paused INTEGER NOT NULL DEFAULT 0 CHECK (paused IN (0, 1)),
+    area TEXT NOT NULL DEFAULT 'default',
     PRIMARY KEY (slug, node)
 );
+CREATE TABLE IF NOT EXISTS area_custody (
+    id INTEGER PRIMARY KEY,
+    slug TEXT NOT NULL REFERENCES channels(slug),
+    area TEXT NOT NULL,
+    custodian TEXT NOT NULL,
+    started_ms INTEGER NOT NULL,
+    ended_ms INTEGER
+);
+CREATE UNIQUE INDEX IF NOT EXISTS one_area_custodian ON area_custody(slug, area)
+    WHERE ended_ms IS NULL;
+CREATE INDEX IF NOT EXISTS custody_by_area ON area_custody(slug, area, id DESC);
 CREATE TABLE IF NOT EXISTS releases (
     id INTEGER PRIMARY KEY,
     slug TEXT NOT NULL REFERENCES channels(slug),
@@ -44,10 +56,32 @@ CREATE TABLE IF NOT EXISTS seats (
     node TEXT NOT NULL,
     rank INTEGER NOT NULL,
     trial INTEGER NOT NULL CHECK (trial IN (0, 1)),
+    area TEXT NOT NULL DEFAULT 'default',
     PRIMARY KEY (release, node),
     UNIQUE (release, rank),
     FOREIGN KEY (slug, node) REFERENCES subscribers(slug, node)
 );
+CREATE TABLE IF NOT EXISTS clearance_decisions (
+    id INTEGER PRIMARY KEY,
+    release INTEGER NOT NULL REFERENCES releases(id),
+    area TEXT NOT NULL,
+    custodian TEXT NOT NULL,
+    decision TEXT NOT NULL CHECK (decision IN ('cleared', 'held')),
+    note TEXT,
+    decided_ms INTEGER NOT NULL,
+    custody INTEGER REFERENCES area_custody(id)
+);
+CREATE INDEX IF NOT EXISTS decisions_by_area ON clearance_decisions(release, area, id DESC);
+CREATE TABLE IF NOT EXISTS advance_evidence (
+    id INTEGER PRIMARY KEY,
+    release INTEGER NOT NULL REFERENCES releases(id),
+    from_stage TEXT NOT NULL,
+    to_stage TEXT NOT NULL,
+    decided_ms INTEGER NOT NULL,
+    areas TEXT NOT NULL,
+    seats TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS evidence_by_release ON advance_evidence(release, id);
 CREATE TABLE IF NOT EXISTS offers (
     seq INTEGER PRIMARY KEY AUTOINCREMENT,
     slug TEXT NOT NULL,

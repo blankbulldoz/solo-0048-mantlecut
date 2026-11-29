@@ -5,15 +5,15 @@ def freeze(db, slug, release, fraction, endpoints):
     ranked = sorted(endpoints, key=lambda endpoint: (digest(f"{slug}/{release}/{endpoint['node']}".encode()), endpoint["node"]))
     count = (len(ranked) * fraction + 99) // 100
     db.executemany(
-        "INSERT INTO seats(release, slug, node, rank, trial) VALUES (?, ?, ?, ?, ?)",
-        ((release, slug, endpoint["node"], rank, rank <= count) for rank, endpoint in enumerate(ranked, 1)),
+        "INSERT INTO seats(release, slug, node, rank, trial, area) VALUES (?, ?, ?, ?, ?, ?)",
+        ((release, slug, endpoint["node"], rank, rank <= count, endpoint["area"]) for rank, endpoint in enumerate(ranked, 1)),
     )
     return count
 
 
 def status(db, release):
     rows = db.execute(
-        """SELECT s.node, s.rank, s.trial, u.paused,
+        """SELECT s.node, s.rank, s.trial, s.area, u.area AS current_area, u.paused,
              (SELECT state FROM offers o WHERE o.slug = s.slug AND o.node = s.node
               AND o.release = s.release ORDER BY seq DESC LIMIT 1) AS latest,
              (SELECT seq FROM offers o WHERE o.slug = s.slug AND o.node = s.node

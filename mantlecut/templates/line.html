@@ -12,6 +12,11 @@
       <div class="section-head"><h2>订阅端</h2><a href="#new-node">登记订阅端</a></div>
       $nodes
     </section>
+    <section class="panel" id="areas">
+      <div class="section-head"><h2>区域归属与放行</h2></div>
+      $areas
+      $area_form
+    </section>
     <section class="panel" id="releases">
       <div class="section-head"><h2>发布记录</h2></div>
       $releases
@@ -37,6 +42,7 @@
         <input type="hidden" name="_token" value="$token">
         <label>订阅端 ID<input name="node" pattern="[a-z][a-z0-9\-]{0,47}" required></label>
         <label>协议代际<select name="wire"><option value="2">2 · 毫秒</option><option value="1">1 · 整数秒</option></select></label>
+        <label>区域<input name="area" pattern="[a-z][a-z0-9\-]{0,47}" value="default" required></label>
         <label>标签 JSON<textarea name="tags" rows="3" spellcheck="false">{"site":"west"}</textarea></label>
         <button class="primary">登记并生成领取密钥</button>
       </form>

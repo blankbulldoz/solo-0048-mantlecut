@@ -80,6 +80,28 @@ class Demo:
     def status(self, release=2):
         return self.request(f"{LINE}/releases/{release}")
 
+    def clear(self, release, area, custodian, decision="cleared", note=None, status=200):
+        return self.request(f"{LINE}/releases/{release}/clearances", {
+            "area": area, "custodian": custodian, "decision": decision, "note": note,
+        }, status=status)
+
+    def handover(self, area, custodian, expected=None, status=200):
+        return self.request(LINE + "/areas", {
+            "area": area, "custodian": custodian, "expected_custodian": expected,
+        }, status=status)
+
+    def move_node(self, node, area, expected=None, status=200):
+        return self.request(f"{LINE}/subscribers/{node}/area", {"area": area, "expected_area": expected}, status=status)
+
+
+def clear_areas(demo, release):
+    """以当前持有组为每个仍在等待的区域记录放行，模拟现场组各自就绪。"""
+    state = demo.status(release)
+    for row in state["areas"]:
+        if not row["ok"]:
+            demo.clear(release, row["area"], row["custodian"])
+    return demo.status(release)
+
 
 @contextmanager
 def serve(path, demo_time, *, initialize=True):
@@ -113,11 +135,13 @@ def complete(demo, release):
         if seat["trial"] and not seat["applied_seq"]:
             node = seat["node"]
             demo.receipt(node, demo.pull(node))
+    clear_areas(demo, release)
     wide = demo.advance(release, "widen")
     for seat in wide["seats"]:
         if not seat["applied_seq"]:
             node = seat["node"]
             demo.receipt(node, demo.pull(node))
+    clear_areas(demo, release)
     return demo.advance(release, "settle")
 
 
@@ -282,7 +306,103 @@ def reopen(path, demo_time):
     with serve(path, demo_time, initialize=False) as demo:
         require(demo.pull(node) == offer, "重开后仍应取到原领取件")
         require(demo.receipt(node, offer)["replayed"] is False, "重开后应可完成在途回执")
-        require(demo.status()["confirmed"] == 2, "发布门槛应从持久回执恢复")
+        require(demo.status()["confirmed"] == 3, "发布门槛应从持久回执恢复")
+
+
+def area_handover(demo):
+    """现场组交班：已完成的确认保留，未放行的区域按新持有组重新取证。"""
+    state = demo.status()
+    west = next(row for row in state["areas"] if row["area"] == "west")
+    south = next(row for row in state["areas"] if row["area"] == "south")
+    require(west["decision"] == "cleared" and not south["ok"], "演示应留下已放行与待放行各一区")
+    # 交班前的决定绑定原持有组。西区已完成确认的端在交班后仍是同一席位与回执。
+    before = {seat["node"]: seat["applied_seq"] for seat in state["seats"]}
+    handed = demo.handover("west", "group-west-relief", expected="group-west-night")
+    require(handed["changed"] and handed["previous"] == "group-west-night", "交班应记下原持有组")
+    stale = demo.handover("west", "group-west-rogue", expected="group-west-night", status=409)
+    require(stale["error"] == "custody_changed", "旧交班依据不得改写当前权属")
+    after = demo.status()
+    require({seat["node"]: seat["applied_seq"] for seat in after["seats"]} == before, "交班不改写已完成的确认")
+    west_after = next(row for row in after["areas"] if row["area"] == "west")
+    require(west_after["decision"] == "cleared" and west_after["decided_by"] == "group-west-night",
+            "已放行决定保留原记录组，不因交班重写")
+    require(west_after["carried_over"], "交班后仍有效的放行应标注为前组记录")
+    denied = demo.clear(2, "west", "group-west-night", status=409)
+    require(denied["error"] == "custodian_mismatch", "已交班的组不能再记录放行")
+    demo.clear(2, "west", "group-west-relief", note="日班接手复核")
+    refreshed = demo.status()
+    west_now = next(row for row in refreshed["areas"] if row["area"] == "west")
+    require(west_now["decision_id"] > west_after["decision_id"] and west_now["decided_by"] == "group-west-relief",
+            "新持有组记录的放行应覆盖本轮该区域")
+    history = demo.request(f"{LINE}/areas/west/custody")["history"]
+    require([item["custodian"] for item in history] == ["group-west", "group-west-night", "group-west-relief"],
+            "权属历史应逐段保留")
+    require(history[-1]["ended_ms"] is None and history[-2]["ended_ms"] is not None, "只有当前持有组无交出时间")
+
+
+def apply_trial(demo, release=2):
+    for seat in demo.status(release)["seats"]:
+        if seat["trial"] and not seat["applied_seq"]:
+            demo.receipt(seat["node"], demo.pull(seat["node"]))
+
+
+def area_owner_change(demo):
+    """代理归属变化：席位区域随发布冻结，新登记端按登记区域归属，不影响本轮已取证。"""
+    late = demo.request(LINE + "/subscribers", {
+        "node": "late-south", "wire": 2, "tags": {"site": "south"}, "area": "south",
+    })
+    require(late["area"] == "south", "新登记端应记录区域")
+    require(all(seat["node"] != "late-south" for seat in demo.status()["seats"]), "在途期间登记端不进入本轮席位")
+    require(demo.pull("late-south", token=late["key"])["release"] == 1, "新登记端先取稳态")
+    require(demo.request(LINE + "/areas")["areas"] and
+            next(row for row in demo.request(LINE + "/areas")["areas"] if row["area"] == "south")["endpoints"] == 3,
+            "区域订阅端数量随登记更新，但席位区域在启动时冻结")
+    # 代理归属变化：把已有端移到别区，本轮席位区域不变，下一轮按新归属。
+    moved = demo.move_node("fir-remote", "north", expected="west")
+    require(moved["changed"] and moved["previous"] == "west" and moved["area"] == "north", "端可调整归属区域")
+    stale = demo.move_node("fir-remote", "south", expected="west", status=409)
+    require(stale["error"] == "area_changed", "过期归属依据不得改写端区域")
+    frozen = demo.status()
+    require(next(seat for seat in frozen["seats"] if seat["node"] == "fir-remote")["area"] == "west",
+            "本轮席位区域随发布冻结，不受端归属变化影响")
+    require(next(row for row in frozen["areas"] if row["area"] == "west") is not None, "西区仍是本轮必选放行区")
+    apply_trial(demo)
+    require(demo.clear(2, "south", "group-south", "held", note="现场未就绪")["decision"] == "held",
+            "现场组可标记未就绪")
+    require(demo.advance(2, "widen", 409)["error"] == "areas_pending", "未就绪区域阻挡全局推进")
+    require(demo.request(LINE + "/releases/2/clearances")["areas"][0]["decision"] == "held",
+            "未放行归属仍指向最新决定")
+    demo.clear(2, "south", "group-south", "cleared", note="南区已就绪")
+    clear_areas(demo, 2)
+    advanced = demo.advance(2, "widen")
+    proof = advanced["evidence"][-1]
+    require(proof["to_stage"] == "wide" and {used["area"] for used in proof["areas"]} == {"west", "south"},
+            "全局推进应披露本阶段实际使用的区域决定")
+    require({seat["node"] for seat in proof["seats"]} >= {"agate-west", "fir-remote"},
+            "证据应记录本阶段计入的冻结席位")
+
+
+def area_audit(demo):
+    """审计复核：交班、放行与推进证据都可在事件序列中追溯。"""
+    demo.handover("south", "group-south-relief", expected="group-south")
+    demo.clear(2, "south", "group-south-relief", "cleared", note="接班确认")
+    apply_trial(demo)
+    clear_areas(demo, 2)
+    demo.advance(2, "widen")
+    page = demo.request(LINE + "/events")
+    kinds = [event["kind"] for event in page["events"]]
+    require("area_handover" in kinds and "clearance_recorded" in kinds and "release_wide" in kinds,
+            "审计应包含交班、放行和推进")
+    handover = next(event for event in page["events"] if event["kind"] == "area_handover")
+    require(handover["detail"]["previous"] == "group-south" and handover["detail"]["custodian"] == "group-south-relief",
+            "交班事件应记录前后持有组")
+    clearance = [event for event in page["events"] if event["kind"] == "clearance_recorded"]
+    require(clearance[0]["detail"]["custodian"] == "group-south-relief", "放行事件应记录记录组")
+    wide = next(event for event in page["events"] if event["kind"] == "release_wide")
+    require(wide["detail"]["evidence"] and wide["detail"]["areas"], "推进事件应指向证据并列出采用的区域决定")
+    proof = demo.request(LINE + "/releases/2")["evidence"]
+    require(proof[-1]["id"] == wide["detail"]["evidence"], "事件中的证据编号应可在发布视图复核")
+    require(all(used["decision_id"] for used in proof[-1]["areas"]), "证据应保留决定编号")
 
 
 SCENARIOS = {
@@ -290,6 +410,7 @@ SCENARIOS = {
     "trial-roster": trial_roster, "wire-pull": wire_pull, "pause-resume": pause_resume, "signed-receipt": signed_receipt,
     "widen-settle": widen_and_settle, "withdraw": withdraw, "expire-reject": expire_and_reject,
     "concurrent-receipt": concurrent_receipt, "audit-cursor": audit_cursor, "html-console": html_console, "reopen": reopen,
+    "area-handover": area_handover, "area-owner-change": area_owner_change, "area-audit": area_audit,
 }
 
 

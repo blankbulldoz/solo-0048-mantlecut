@@ -19,11 +19,19 @@ def to_control(path, form):
         case ["channels"]:
             return path, {"slug": value("slug"), "title": value("title")}
         case ["channels", _, "subscribers"]:
-            return path, {"node": value("node"), "wire": number(value("wire", "")), "tags": parse(value("tags", "{}"))}
+            return path, {"node": value("node"), "wire": number(value("wire", "")), "tags": parse(value("tags", "{}")),
+                          "area": value("area", "default")}
         case ["channels", _, "subscribers", _, "pause"]:
             if value("paused") not in {"true", "false"}:
                 raise Rejected("invalid_pause", "订阅端操作无效")
             return path, {"paused": value("paused") == "true"}
+        case ["channels", _, "subscribers", _, "area"]:
+            return path, {"area": value("area"), "expected_area": value("expected_area") or None}
+        case ["channels", _, "areas"]:
+            return path, {"area": value("area"), "custodian": value("custodian"), "expected_custodian": value("expected_custodian") or None}
+        case ["channels", _, "releases", _, "clearances"]:
+            return path, {"area": value("area"), "custodian": value("custodian"),
+                          "decision": value("decision"), "note": value("note") or None}
         case ["channels", _, "revisions"]:
             if "source_id" in form:
                 return path, {"title": value("title"), "source_id": number(value("source_id", ""))}

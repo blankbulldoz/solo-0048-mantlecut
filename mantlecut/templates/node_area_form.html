@@ -1,0 +1,6 @@
+<form method="post" action="$path" class="stack">
+  <input type="hidden" name="_token" value="$token">
+  <label>新区域<input name="area" pattern="[a-z][a-z0-9\-]{0,47}" value="$area" required></label>
+  <label>归属依据（当前区域，可留空）<input name="expected_area" maxlength="48" placeholder="$area"></label>
+  <button>更新区域归属</button>
+</form>

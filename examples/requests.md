@@ -31,6 +31,24 @@
 
 代理单路处理领取件。应用前应校验摘要，验证尚在到期窗口内并防止旧领取件覆盖本地较高序号的应用结果。收到目标变化或过期的拒绝后，重新查询下发目标。
 
+## 区域归属与放行
+
+登记订阅端时可带 `area`（省略为 `default`）。`POST /api/channels/carbon-ridge/areas` 指派或交接持有组，`expected_custodian` 用于交班方核对当前权属：
+
+```json
+{"area": "west", "custodian": "group-west-night", "expected_custodian": "group-west"}
+```
+
+`GET /api/channels/carbon-ridge/areas` 列出区域、当前持有组及订阅端数量，`GET /api/channels/carbon-ridge/areas/west/custody` 返回逐段权属历史。
+
+`POST /api/channels/carbon-ridge/releases/2/clearances` 由当前持有组记录本轮该区域的结论，`decision` 使用 `cleared` 或 `held`：
+
+```json
+{"area": "west", "custodian": "group-west-night", "decision": "cleared", "note": "夜班接手，已核对应用结果"}
+```
+
+`GET /api/channels/carbon-ridge/releases/2/clearances` 返回本轮决定和区域门槛，`GET /api/channels/carbon-ridge/releases/2` 的 `areas`、`area_blockers` 与实际推进时的 `evidence` 一并给出。必选席位全部应用且必选区域均放行后，`widen`／`settle` 才能推进；推进证据记录本次实际采用的区域决定编号、记录组和席位快照。撤回不生成证据。
+
 ## 发布决策
 
 `GET /api/channels/carbon-ridge/releases/2` 查看试发席位以及当前门槛。控制面发往同一路径的 `widen`、`settle` 或 `withdraw` 子路径，使用空对象 `{}`。创建新的发布向发布集合 POST `{"revision":1,"fraction":40}`，需先结束当前在途发布。

@@ -1,0 +1,7 @@
+<form method="post" action="$path" class="stack">
+  <input type="hidden" name="_token" value="$token">
+  <input type="hidden" name="area" value="$area">
+  <label>接手受信运维组<input name="custodian" maxlength="60" value="$custodian" required></label>
+  <label>交班依据（当前持有组）<input name="expected_custodian" maxlength="60" value="$expected"></label>
+  <button class="primary">确认交班</button>
+</form>

@@ -1,4 +1,4 @@
-from . import channels, inspection, revisions, rollout, subscribers
+from . import areas, channels, inspection, revisions, rollout, subscribers
 from .errors import missing, Rejected
 
 MAX_NUMBER = 2**63 - 1
@@ -26,6 +26,13 @@ def read(db, now, path, query):
             return revisions.preflight(db, revisions.get(db, slug, number(value)))
         case ["channels", slug, "releases", value]:
             return rollout.status(db, slug, number(value))
+        case ["channels", slug, "releases", value, "clearances"]:
+            return {"release": number(value), "decisions": areas.decisions(db, number(value)),
+                    "areas": rollout.status(db, slug, number(value))["areas"]}
+        case ["channels", slug, "areas"]:
+            return {"areas": areas.listing(db, slug)}
+        case ["channels", slug, "areas", area, "custody"]:
+            return {"area": area, "history": areas.list_custody_history(db, slug, area)}
         case ["channels", slug, "events"]:
             return inspection.audit_page(db, slug, number(query["before"]) if "before" in query else MAX_NUMBER)
         case _:
@@ -38,9 +45,18 @@ def change(db, now, path, data):
         case ["channels"]:
             return channels.create(db, now, value("slug"), value("title"))
         case ["channels", slug, "subscribers"]:
-            return subscribers.register(db, now, slug, value("node"), value("tags"), value("wire"))
+            return subscribers.register(db, now, slug, value("node"), value("tags"), value("wire"), area=value("area", "default"))
         case ["channels", slug, "subscribers", node, "pause"]:
             return subscribers.change_pause(db, now, slug, node, value("paused"))
+        case ["channels", slug, "subscribers", node, "area"]:
+            return subscribers.change_area(db, now, slug, node, value("area"), value("expected_area"))
+        case ["channels", slug, "areas"]:
+            return areas.assign_custodian(db, now, slug, value("area"), value("custodian"), value("expected_custodian"))
+        case ["channels", slug, "releases", release, "clearances"]:
+            return areas.record_clearance(
+                db, now, rollout.get(db, slug, number(release)), value("area"), value("custodian"),
+                value("decision"), value("note"),
+            )
         case ["channels", slug, "revisions"]:
             return revisions.create(db, now, slug, value("title"), value("base"), value("layers"), value("source_id"))
         case ["channels", slug, "revisions", revision, "edit"]:

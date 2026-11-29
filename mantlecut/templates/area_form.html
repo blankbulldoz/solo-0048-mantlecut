@@ -1,0 +1,10 @@
+<details class="stack">
+  <summary class="muted">指派或交班区域持有组</summary>
+  <form method="post" action="$anchor_path" class="stack">
+    <input type="hidden" name="_token" value="$token">
+    <label>区域<input name="area" pattern="[a-z][a-z0-9\-]{0,47}" placeholder="west" required></label>
+    <label>接手受信运维组<input name="custodian" maxlength="60" placeholder="group-west-night" required></label>
+    <label>交班依据（当前持有组，可留空）<input name="expected_custodian" maxlength="60" placeholder="group-west"></label>
+    <button class="primary">提交交班</button>
+  </form>
+</details>

@@ -69,6 +69,18 @@
     {
       "workflow_id": "reopen",
       "command": "python3 -m examples.walkthrough reopen"
+    },
+    {
+      "workflow_id": "area-clearance",
+      "command": "python3 -m examples.walkthrough area-handover"
+    },
+    {
+      "workflow_id": "area-audit",
+      "command": "python3 -m examples.walkthrough area-audit"
+    },
+    {
+      "workflow_id": "area-owner-change",
+      "command": "python3 -m examples.walkthrough area-owner-change"
     }
   ]
 }

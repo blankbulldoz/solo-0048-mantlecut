@@ -14,7 +14,7 @@
     {
       "id": "subscribers",
       "path": "mantlecut/subscribers.py",
-      "responsibility": "登记身份、协议兼容及暂停取件"
+      "responsibility": "登记身份、区域归属、协议兼容及暂停取件"
     },
     {
       "id": "contract",
@@ -39,12 +39,17 @@
     {
       "id": "rollout",
       "path": "mantlecut/rollout.py",
-      "responsibility": "灰度状态切换与门槛"
+      "responsibility": "灰度状态切换、区域门槛与推进证据"
     },
     {
       "id": "cohorts",
       "path": "mantlecut/cohorts.py",
-      "responsibility": "冻结席位和应用进度"
+      "responsibility": "冻结席位、区域归属与应用进度"
+    },
+    {
+      "id": "areas",
+      "path": "mantlecut/areas.py",
+      "responsibility": "区域权属、放行决定与推进证据"
     },
     {
       "id": "targets",
@@ -74,7 +79,7 @@
     {
       "id": "storage",
       "path": "mantlecut/storage.py",
-      "responsibility": "SQLite 事务和状态生命周期"
+      "responsibility": "SQLite 事务、状态生命周期与旧库迁移"
     },
     {
       "id": "server",
@@ -399,6 +404,67 @@
       "success": "继续使用原领取件并更新门槛",
       "failure": "带过期或目标已变的凭据无法新记",
       "verification": "python3 -m examples.walkthrough reopen"
+    },
+    {
+      "id": "area-clearance",
+      "name": "区域交班与放行",
+      "module_ids": [
+        "control_api",
+        "areas",
+        "rollout",
+        "cohorts",
+        "subscribers",
+        "events"
+      ],
+      "entry": "读取区域权属",
+      "steps": [
+        "读取区域权属",
+        "交班或指派持有组",
+        "记录本轮放行决定",
+        "推进时核对采用的区域决定"
+      ],
+      "success": "必选区域均放行且推进证据记录本次采用的区域决定",
+      "failure": "非当前持有组代记录或未就绪区域阻挡推进",
+      "verification": "python3 -m examples.walkthrough area-handover"
+    },
+    {
+      "id": "area-audit",
+      "name": "区域决定复核",
+      "module_ids": [
+        "inspection",
+        "events",
+        "areas",
+        "rollout"
+      ],
+      "entry": "产生交班和放行",
+      "steps": [
+        "产生交班和放行",
+        "按事件号查审计",
+        "用证据编号复核采用的区域决定"
+      ],
+      "success": "交班、放行和推进证据可互相追溯",
+      "failure": "证据编号无法在发布视图中复核",
+      "verification": "python3 -m examples.walkthrough area-audit"
+    },
+    {
+      "id": "area-owner-change",
+      "name": "代理归属变化",
+      "module_ids": [
+        "subscribers",
+        "areas",
+        "rollout",
+        "cohorts",
+        "targets"
+      ],
+      "entry": "在途期间登记带区域端",
+      "steps": [
+        "在途期间登记带区域端",
+        "核对席位区域冻结",
+        "核对新端留在稳态"
+      ],
+      "success": "登记区域更新不影响本轮已冻结席位",
+      "failure": "新端错误进入本轮席位",
+      "verification": "python3 -m examples.walkthrough area-owner-change"
     }
   ],
   "complexity": {

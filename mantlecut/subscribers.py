@@ -38,9 +38,10 @@ def _check_current_versions(db, slug, node, tags, protocol):
             raise conflict("subscriber_incompatible", f"订阅端 {node} 无法使用现行版本 #{row['id']}：{exc}") from exc
 
 
-def register(db, now, slug, node, tags, protocol, *, demo_key=None):
+def register(db, now, slug, node, tags, protocol, *, demo_key=None, area="default"):
     channels.get(db, slug)
     identifier(node, "订阅端 ID")
+    area = identifier(area, "区域")
     tags = labels(tags)
     protocol = integer(protocol, 1, 2, "协议代际")
     if db.execute("SELECT 1 FROM subscribers WHERE slug = ? AND node = ?", (slug, node)).fetchone():
@@ -48,10 +49,10 @@ def register(db, now, slug, node, tags, protocol, *, demo_key=None):
     _check_current_versions(db, slug, node, tags, protocol)
     key = demo_key or secrets.token_urlsafe(30)
     db.execute(
-        "INSERT INTO subscribers(slug, node, tags, wire, key_sha256) VALUES (?, ?, ?, ?, ?)",
-        (slug, node, canonical(tags), protocol, wire.digest(key.encode())),
+        "INSERT INTO subscribers(slug, node, tags, wire, key_sha256, area) VALUES (?, ?, ?, ?, ?, ?)",
+        (slug, node, canonical(tags), protocol, wire.digest(key.encode()), area),
     )
-    events.record(db, slug, now, "subscriber_registered", node=node, wire=protocol, tags=tags)
+    events.record(db, slug, now, "subscriber_registered", node=node, wire=protocol, tags=tags, area=area)
     return dict(public(get(db, slug, node)), key=key)
 
 
@@ -65,6 +66,20 @@ def change_pause(db, now, slug, node, paused):
             db.execute("UPDATE offers SET state = 'superseded' WHERE slug = ? AND node = ? AND state = 'open'", (slug, node))
         events.record(db, slug, now, "subscriber_paused" if paused else "subscriber_resumed", node=node)
     return public(get(db, slug, node))
+
+
+def change_area(db, now, slug, node, area, expected_area=None):
+    """调整订阅端所属区域。既有轮次的席位区域在启动时已冻结，不随此操作改变。"""
+    subscriber = get(db, slug, node)
+    area = identifier(area, "区域")
+    previous = subscriber["area"]
+    if expected_area is not None and expected_area != previous:
+        raise conflict("area_changed", f"订阅端 {node} 当前归属 {previous}，归属依据已过期")
+    if previous == area:
+        return dict(public(get(db, slug, node)), previous=previous, changed=False)
+    db.execute("UPDATE subscribers SET area = ? WHERE slug = ? AND node = ?", (area, slug, node))
+    events.record(db, slug, now, "subscriber_area_changed", node=node, previous=previous, area=area)
+    return dict(public(get(db, slug, node)), previous=previous, changed=True)
 
 
 def authenticate(db, slug, node, key):

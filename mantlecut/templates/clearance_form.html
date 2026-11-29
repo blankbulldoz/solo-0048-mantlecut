@@ -1,0 +1,11 @@
+<details class="stack">
+  <summary class="muted">记录区域放行决定</summary>
+  <form method="post" action="$path/clearances" class="stack">
+    <input type="hidden" name="_token" value="$token">
+    <label>区域<select name="area">$options</select></label>
+    <label>受信运维组<input name="custodian" maxlength="60" required></label>
+    <label>决定<select name="decision"><option value="cleared">cleared · 已放行</option><option value="held">held · 未就绪</option></select></label>
+    <label>说明<input name="note" maxlength="280" placeholder="可留空"></label>
+    <button class="primary">记录决定</button>
+  </form>
+</details>

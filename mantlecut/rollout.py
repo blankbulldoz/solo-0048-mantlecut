@@ -1,4 +1,4 @@
-from . import channels, cohorts, events, revisions, subscribers, targets
+from . import areas, channels, cohorts, events, revisions, subscribers, targets
 from .errors import conflict, missing
 from .inputs import integer
 
@@ -14,12 +14,26 @@ def listing(db, slug):
     return [dict(row) for row in db.execute("SELECT * FROM releases WHERE slug = ? ORDER BY id DESC", (slug,))]
 
 
+def required_seats(release, seats):
+    """本阶段计入门槛的席位。扩大前只有试发席位，扩大后为冻结全量。"""
+    return [seat for seat in seats if release["widened_ms"] is not None or seat["trial"]]
+
+
+def required_areas(release, seats):
+    return sorted({seat["area"] for seat in required_seats(release, seats)})
+
+
 def status(db, slug, number):
     release = get(db, slug, number)
     seats = cohorts.status(db, number)
-    required = [seat for seat in seats if release["widened_ms"] is not None or seat["trial"]]
+    required = required_seats(release, seats)
     blockers = [seat["node"] for seat in required if seat["applied_seq"] is None]
-    return dict(release, seats=seats, required=len(required), confirmed=len(required) - len(blockers), blockers=blockers)
+    gate = areas.gate(db, release, required_areas(release, seats))
+    return dict(
+        release, seats=seats, required=len(required), confirmed=len(required) - len(blockers), blockers=blockers,
+        areas=gate, area_blockers=areas.blockers(gate),
+        evidence=areas.evidence(db, number),
+    )
 
 
 def _invalidate_wrong_offers(db, slug):
@@ -49,18 +63,23 @@ def start(db, now, slug, revision, fraction):
     endpoints = subscribers.list_subscribers(db, slug, active_only=True)
     count = cohorts.freeze(db, slug, number, fraction, endpoints)
     _invalidate_wrong_offers(db, slug)
-    events.record(db, slug, now, "release_started", release=number, revision=revision, total=len(endpoints), trial=count)
+    frozen = cohorts.status(db, number)
+    events.record(db, slug, now, "release_started", release=number, revision=revision, total=len(endpoints), trial=count,
+                  areas=required_areas(get(db, slug, number), frozen))
     return status(db, slug, number)
 
 
 def advance(db, now, slug, number, action):
     current = status(db, slug, number)
+    release = get(db, slug, number)
     stage = current["stage"]
     if action == "withdraw" and stage in ("trial", "wide"):
         target = "withdrawn"
     elif (stage, action) in (("trial", "widen"), ("wide", "settle")):
         if current["blockers"]:
             raise conflict("receipts_pending", "待确认订阅端：" + "、".join(current["blockers"][:10]))
+        if current["area_blockers"]:
+            raise conflict("areas_pending", "待放行区域：" + "、".join(current["area_blockers"]))
         target = "wide" if stage == "trial" else "stable"
     else:
         raise conflict("release_stage", "当前阶段无法执行该操作")
@@ -73,5 +92,13 @@ def advance(db, now, slug, number, action):
     if target == "stable":
         db.execute("UPDATE channels SET stable_release = ? WHERE slug = ?", (number, slug))
     _invalidate_wrong_offers(db, slug)
-    events.record(db, slug, now, f"release_{target}", release=number, confirmed=current["confirmed"], required=current["required"])
+    if target in ("wide", "stable"):
+        proof = areas.capture(db, now, release, stage, target, current["areas"], required_seats(release, current["seats"]))
+        events.record(db, slug, now, f"release_{target}", release=number, confirmed=current["confirmed"],
+                      required=current["required"], evidence=proof["id"],
+                      areas=[{"area": item["area"], "decision_id": item["decision_id"], "custodian": item["custodian"]}
+                             for item in proof["areas"]])
+    else:
+        events.record(db, slug, now, f"release_{target}", release=number, confirmed=current["confirmed"],
+                      required=current["required"])
     return status(db, slug, number)

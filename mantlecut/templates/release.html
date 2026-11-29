@@ -3,14 +3,26 @@
   $badge
 </header>
 <div class="workspace">
-  <section class="panel">
-    <div class="section-head"><h2>冻结席位</h2><span class="muted">试发比例 $fraction%</span></div>
-    $seats
-  </section>
+  <div class="stack">
+    <section class="panel">
+      <div class="section-head"><h2>冻结席位</h2><span class="muted">试发比例 $fraction%</span></div>
+      $seats
+    </section>
+    <section class="panel">
+      <div class="section-head"><h2>区域放行</h2><span class="muted">本阶段必选区域</span></div>
+      $areas
+      $clear_form
+    </section>
+    <section class="panel">
+      <div class="section-head"><h2>推进证据</h2><span class="muted">每次全局推进实际采用的区域决定</span></div>
+      $evidence
+    </section>
+  </div>
   <aside class="panel current-release">
     <h2>应用门槛</h2>
     <div class="readout"><strong>$done</strong><span> / $needed 已应用</span></div>
     <p class="waiting">$waiting</p>
+    <p class="waiting">区域放行：$pending</p>
     <div class="actions">$actions</div>
   </aside>
 </div>

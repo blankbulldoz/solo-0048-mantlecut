@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from . import channels, control_api, forms, inspection, revisions, rollout
+from . import areas, channels, cohorts, control_api, forms, inspection, revisions, rollout
 from .errors import Rejected, missing
 from .seed import DEFAULT_CONFIG
 from .view import EVENTS, badge, link, page, pretty, render, table, text
@@ -46,12 +46,31 @@ def _overview(db, slug, token):
         (link(f"{path}/releases/{r['id']}", f"#{r['id']}"), badge(r["stage"]), f"#{r['revision']}", text(_at(r["started_ms"])))
         for r in board["releases"]
     ))
+    table_areas = table(("区域", "受信运维组", "订阅端", "接手时间", "本轮放行"), (
+        (link(f"{path}/areas/{a['area']}", text(a["area"])), text(a["custodian"] or "尚无持有组"),
+         str(a["endpoints"]), text(_at(a["started_ms"])),
+         _area_decision(db, active, a["area"]))
+        for a in areas.listing(db, slug)
+    ), "登记带区域的订阅端后可见")
+    area_form = render("area_form", token=text(token), anchor_path=text(f"{path}/areas"))
     editor = render("revision_fields", title="", base=pretty(DEFAULT_CONFIG), layers="[]")
     return page(board["channel"]["title"], render(
         "line", title=text(board["channel"]["title"]), slug=text(slug), path=text(path), token=text(token), active=work,
         stable=link(f"{path}/releases/{steady}", f"发布 #{steady}") if steady else '尚无稳态',
-        revisions=table_revisions, nodes=table_nodes, releases=table_releases, editor=editor,
+        revisions=table_revisions, nodes=table_nodes, releases=table_releases, areas=table_areas, area_form=area_form,
+        editor=editor,
     ), slug)
+
+
+def _area_decision(db, active, area):
+    if not active:
+        return '<span class="muted">无在途发布</span>'
+    if area not in rollout.required_areas(active, cohorts.status(db, active["id"])):
+        return '<span class="muted">不在本轮</span>'
+    row = next(iter(areas.gate(db, active, [area])))
+    if row["decision"] is None:
+        return badge("no_custodian" if row["custodian"] is None else "pending")
+    return badge(row["decision"]) + f' <span class="muted">#{row["decision_id"]}</span>'
 
 
 def _revision(db, now, slug, raw, token, query):
@@ -98,25 +117,60 @@ def _release(db, slug, raw, token):
     number = control_api.number(raw)
     data = rollout.status(db, slug, number)
     path = f"/lines/{slug}/releases/{number}"
-    roster = table(("席位", "订阅端", "试发", "领取情况", "应用回执"), (
-        (str(seat["rank"]), link(f"/lines/{slug}/subscribers/{seat['node']}", seat["node"]),
+    roster = table(("席位", "订阅端", "区域", "试发", "领取情况", "应用回执"), (
+        (str(seat["rank"]), link(f"/lines/{slug}/subscribers/{seat['node']}", seat["node"]), text(seat["area"]),
          "是" if seat["trial"] else "—", badge("paused" if seat["paused"] else seat["latest"] or "unissued"),
          f"#{seat['applied_seq']}" if seat["applied_seq"] else "—") for seat in data["seats"]
     ))
+    area_gate = table(("区域", "本轮决定", "记录组", "记录时间", "说明"), (
+        (text(row["area"]),
+         badge(row["decision"] or ("no_custodian" if row["custodian"] is None else "pending"))
+         + (' <span class="muted">（前组记录）</span>' if row["carried_over"] else ""),
+         text(row["decided_by"] or row["custodian"] or "—"),
+         text(_at(row["decided_ms"])), text(row["note"] or "—")) for row in data["areas"]
+    ))
+    proof = table(("证据", "阶段", "实际采用的区域决定", "时间"), (
+        (f"#{item['id']}", text(f"{item['from_stage']} → {item['to_stage']}"),
+         text("、".join(f"{used['area']}#{used['decision_id']}@{used['custodian']}" for used in item["areas"]) or "无区域"),
+         text(_at(item["decided_ms"]))) for item in data["evidence"]
+    ), "尚未推进过阶段")
+    clear_form = render("clearance_form", path=text(path), token=text(token), options="".join(
+        f'<option value="{text(row["area"])}">{text(row["area"])}</option>' for row in data["areas"]
+    )) if data["areas"] and data["stage"] in ("trial", "wide") else ""
     actions = ""
     if data["stage"] in {"trial", "wide"}:
         action, label = ("widen", "扩大到冻结全量") if data["stage"] == "trial" else ("settle", "切为稳态")
-        if not data["blockers"]:
+        if not data["blockers"] and not data["area_blockers"]:
             actions += forms.button(f"{path}/{action}", label, token, "primary")
         actions += forms.button(f"{path}/withdraw", "撤回发布", token, "danger")
         waiting = "、".join(data["blockers"]) or "本阶段已满足应用门槛"
+        pending = "、".join(data["area_blockers"]) or "本阶段必选区域均已放行"
     else:
         waiting = "本轮已结束，席位保留供复核。"
+        pending = "本轮已结束，放行决定保留供复核。"
     return page(f"发布 #{number}", render(
         "release", revision=link(f"/lines/{slug}/revisions/{data['revision']}", f"版本 #{data['revision']}"),
         release=number, badge=badge(data["stage"]), done=data["confirmed"], needed=data["required"], fraction=data["fraction"],
-        waiting=text(waiting), seats=roster, actions=actions,
+        waiting=text(waiting), pending=text(pending), seats=roster, areas=area_gate, evidence=proof,
+        clear_form=clear_form, actions=actions,
     ), slug)
+
+
+def _area(db, slug, raw, token):
+    history = areas.list_custody_history(db, slug, raw)
+    if not history:
+        raise missing("区域")
+    current = next((item for item in history if item["ended_ms"] is None), None)
+    rows = table(("持有序号", "受信运维组", "接手时间", "交出时间"), (
+        (f"#{item['id']}", text(item["custodian"]), text(_at(item["started_ms"])),
+         text(_at(item["ended_ms"])) if item["ended_ms"] is not None else badge("enabled")) for item in history
+    ))
+    handover = render("handover_form", path=text(f"/lines/{slug}/areas"), token=text(token), area=text(raw),
+                      custodian=text(current["custodian"] if current else ""),
+                      expected=text(current["custodian"] if current else ""))
+    return page(raw, render("area", area=text(raw), slug=text(slug),
+                            holder=text(current["custodian"] if current else "尚无持有组"),
+                            history=rows, handover=handover), slug)
 
 
 def _node(db, now, slug, node, token):
@@ -131,10 +185,12 @@ def _node(db, now, slug, node, token):
     paused = subscriber["paused"]
     action = forms.button(f"/lines/{slug}/subscribers/{node}/pause", "恢复取件" if paused else "暂停取件", token,
                           paused="false" if paused else "true")
+    area_form = render("node_area_form", path=text(f"/lines/{slug}/subscribers/{node}/area"), token=text(token),
+                       area=text(subscriber["area"]))
     return page(node, render("subscriber", node=text(node), state=badge("paused" if paused else "enabled"),
                 wire=subscriber["wire"], tags=pretty(subscriber["tags"]),
                 target=link(f"/lines/{slug}/releases/{target['id']}", f"发布 #{target['id']}") if target else "暂无适用发布",
-                offers=entries, action=action), slug)
+                offers=entries, action=action, area=text(subscriber["area"]), area_form=area_form), slug)
 
 
 def _events(db, slug, query):
@@ -157,6 +213,8 @@ def read(db, now, path, query, token):
             return _revision(db, now, slug, number, token, query)
         case ["lines", slug, "releases", number]:
             return _release(db, slug, number, token)
+        case ["lines", slug, "areas", area]:
+            return _area(db, slug, area, token)
         case ["lines", slug, "subscribers", node]:
             return _node(db, now, slug, node, token)
         case ["lines", slug, "events"]:
@@ -174,7 +232,15 @@ def form_result(path, result):
             return back, page("领取密钥", render("key", key=text(result["key"]), back=text(back)), slug)
         case ["channels", slug, "subscribers", node, "pause"]:
             return f"/lines/{slug}/subscribers/{node}", None
-        case ["channels", slug, ("revisions" | "releases") as section, *_]:
-            return f"/lines/{slug}/{section}/{result['id']}", None
+        case ["channels", slug, "subscribers", node, "area"]:
+            return f"/lines/{slug}/subscribers/{node}", None
+        case ["channels", slug, "revisions", *_]:
+            return f"/lines/{slug}/revisions/{result['id']}", None
+        case ["channels", slug, "releases", ("widen" | "settle" | "withdraw") as action]:
+            return f"/lines/{slug}/releases/{result['id']}", None
+        case ["channels", slug, "areas"]:
+            return f"/lines/{slug}", None
+        case ["channels", slug, "releases", release, "clearances"]:
+            return f"/lines/{slug}/releases/{release}", None
         case _:
             raise missing("页面")
