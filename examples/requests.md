@@ -36,3 +36,22 @@
 `GET /api/channels/carbon-ridge/releases/2` 查看试发席位以及当前门槛。控制面发往同一路径的 `widen`、`settle` 或 `withdraw` 子路径，使用空对象 `{}`。创建新的发布向发布集合 POST `{"revision":1,"fraction":40}`，需先结束当前在途发布。
 
 `GET /api/channels/carbon-ridge/events` 查看新到旧的事件号。下一页带 `?before=<next_before>`。
+
+## 跨线联发
+
+两条配置线服务同一批代理时，用联发绑定采集线与转发线的封存版本，保证“先转发、后采集”的合法次序。
+
+`POST /api/joints` 启动一轮联发，采集线与转发线必须不同且当前都没有在途发布：
+
+```json
+{
+  "collect_slug": "spine-collect",
+  "forward_slug": "spine-forward",
+  "collect_revision": 3,
+  "forward_revision": 4
+}
+```
+
+服务按端合成两条线的有效配置，若某端新采集 `burst` 大于新转发 `burst`，返回 409 `combination_illegal` 且不创建任何发布。启动成功返回联发状态，`seats` 中每个双代代理带有 `forward_applied`、`collect_allowed`（采集闸门）、`collect_applied` 与 `combination`（`old_old`/`new_old`/`new_new`），并汇总 `stuck_old`、`waiting_forward`、`waiting_collect` 和 `blockers`。
+
+滚动期内代理即使先拉采集线，在其转发新制品应用前也只会继续取旧稳态；转发回执到达后采集闸门按端打开。控制面继续向 `/api/joints/<id>/widen`、`/api/joints/<id>/settle` 或 `/api/joints/<id>/withdraw` 发送空对象 `{}`。撤回收回两条线的在途发布，旧领取件回执返回 409 `superseded_offer`，曾领取候选的端重新拉取会得到旧稳态补领件。`GET /api/joints` 列出全部联发。完整脚本见 `python3 -m examples.joint_walkthrough`。

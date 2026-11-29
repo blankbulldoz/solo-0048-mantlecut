@@ -33,11 +33,34 @@ CREATE TABLE IF NOT EXISTS releases (
     stage TEXT NOT NULL CHECK (stage IN ('trial', 'wide', 'stable', 'withdrawn')),
     started_ms INTEGER NOT NULL,
     widened_ms INTEGER,
-    ended_ms INTEGER
+    ended_ms INTEGER,
+    joint INTEGER REFERENCES joints(id)
 );
 CREATE UNIQUE INDEX IF NOT EXISTS one_inflight_release ON releases(slug)
     WHERE stage IN ('trial', 'wide');
 CREATE INDEX IF NOT EXISTS releases_by_channel ON releases(slug, id DESC);
+CREATE TABLE IF NOT EXISTS joints (
+    id INTEGER PRIMARY KEY,
+    collect_slug TEXT NOT NULL REFERENCES channels(slug),
+    forward_slug TEXT NOT NULL REFERENCES channels(slug),
+    collect_revision INTEGER NOT NULL REFERENCES revisions(id),
+    forward_revision INTEGER NOT NULL REFERENCES revisions(id),
+    collect_release INTEGER REFERENCES releases(id),
+    forward_release INTEGER REFERENCES releases(id),
+    stage TEXT NOT NULL CHECK (stage IN ('rolling', 'stable', 'withdrawn')),
+    started_ms INTEGER NOT NULL,
+    ended_ms INTEGER,
+    CHECK (collect_slug != forward_slug)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS one_rolling_joint ON joints(stage)
+    WHERE stage = 'rolling';
+CREATE INDEX IF NOT EXISTS joints_by_channel ON joints(collect_slug, id DESC);
+CREATE TABLE IF NOT EXISTS joint_gates (
+    joint INTEGER NOT NULL REFERENCES joints(id),
+    node TEXT NOT NULL,
+    collect_allowed INTEGER NOT NULL DEFAULT 0 CHECK (collect_allowed IN (0, 1)),
+    PRIMARY KEY (joint, node)
+);
 CREATE TABLE IF NOT EXISTS seats (
     release INTEGER NOT NULL REFERENCES releases(id),
     slug TEXT NOT NULL,

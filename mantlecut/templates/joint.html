@@ -1,0 +1,27 @@
+<header class="heading">
+  <div><p class="eyebrow">跨线联发</p><h1>联发 #$joint · $stage_label</h1></div>
+  <a class="button" href="/lines/$collect_slug">采集线 $collect_slug</a>
+</header>
+<div class="workspace">
+  <div class="stack">
+    <section class="panel">
+      <div class="section-head"><h2>组合概览</h2></div>
+      <p class="muted">采集线 <code>$collect_slug</code> 与转发线 <code>$forward_slug</code> 同批改批。
+        合法次序为先转发、后采集；已确认 $confirmed / $total 个双代代理。</p>
+      <p>卡在旧组合：<strong>$stuck_old</strong></p>
+      <p>等待采集放量：<strong>$waiting_collect</strong></p>
+    </section>
+    <section class="panel">
+      <div class="section-head"><h2>双代代理组合</h2></div>
+      $seats
+    </section>
+  </div>
+  <aside class="stack">
+    <section class="panel current-release">
+      <h2>推进门槛</h2>
+      <p class="steady">未完成端 <strong>$blockers</strong></p>
+      <p class="muted">联发的启动、扩大、切稳与撤回通过控制面 JSON 入口（<code>/api/joints</code>）执行，
+        本页用于值班查看卡点与组合。</p>
+    </section>
+  </aside>
+</div>

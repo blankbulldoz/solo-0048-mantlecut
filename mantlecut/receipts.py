@@ -1,7 +1,7 @@
 import hmac
 import re
 
-from . import events, offers, targets
+from . import events, joint, offers, targets
 from .errors import Rejected, conflict
 from .inputs import integer, short_text
 
@@ -35,4 +35,6 @@ def accept(db, now, subscriber, seq, fingerprint, result, reason):
     db.execute("INSERT INTO receipts(seq, sha256, result, reason, received_ms) VALUES (?, ?, ?, ?, ?)", (seq, fingerprint, result, reason, now))
     db.execute("UPDATE offers SET state = ? WHERE seq = ?", (result, seq))
     events.record(db, slug, now, "receipt_recorded", node=node, seq=seq, release=offer["release"], result=result)
+    if result == "applied":
+        joint.note_receipt(db, slug, node)
     return {"seq": seq, "sha256": fingerprint, "result": result, "reason": reason, "received_ms": now, "replayed": False}

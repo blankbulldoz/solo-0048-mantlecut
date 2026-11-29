@@ -11,6 +11,9 @@ LABELS = {
     "draft": "草稿", "sealed": "已封存", "open": "已领取", "expired": "已过期",
     "superseded": "目标已变", "applied": "已应用", "rejected": "已拒绝", "paused": "已暂停",
     "enabled": "可取件", "unissued": "未领取",
+    "rolling": "联发进行中",
+    "old_old": "旧转发 · 旧采集", "new_old": "新转发 · 旧采集",
+    "new_new": "新转发 · 新采集", "rolled_back": "已回滚旧稳态", "rollback_pending": "待回滚确认",
 }
 
 EVENTS = {

@@ -100,6 +100,11 @@
       "id": "agent_api",
       "path": "mantlecut/agent_api.py",
       "responsibility": "代理领取与回执入口"
+    },
+    {
+      "id": "joint",
+      "path": "mantlecut/joint.py",
+      "responsibility": "跨线联发编排与按端采集闸门"
     }
   ],
   "workflows": [
@@ -399,6 +404,26 @@
       "success": "继续使用原领取件并更新门槛",
       "failure": "带过期或目标已变的凭据无法新记",
       "verification": "python3 -m examples.walkthrough reopen"
+    },
+    {
+      "id": "joint-rollout",
+      "name": "跨线联发",
+      "module_ids": [
+        "joint",
+        "targets",
+        "rollout",
+        "offers",
+        "receipts"
+      ],
+      "entry": "绑定采集线与转发线封存版启动联发",
+      "steps": [
+        "按端核对采集批量不超过转发接收批量",
+        "转发应用后按端打开采集闸门",
+        "扩大切稳或按相反顺序撤回回滚"
+      ],
+      "success": "双代代理全程只领到合法组合，卡旧组合名单可查",
+      "failure": "非法组合阻止启动，撤回后旧件回执冲突",
+      "verification": "python3 -m examples.joint_walkthrough"
     }
   ],
   "complexity": {

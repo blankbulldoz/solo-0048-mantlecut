@@ -1,9 +1,9 @@
 from datetime import datetime, timezone
 
-from . import channels, control_api, forms, inspection, revisions, rollout
+from . import channels, control_api, forms, inspection, joint, revisions, rollout
 from .errors import Rejected, missing
 from .seed import DEFAULT_CONFIG
-from .view import EVENTS, badge, link, page, pretty, render, table, text
+from .view import EVENTS, LABELS, badge, link, page, pretty, render, table, text
 
 
 def _at(value):
@@ -24,6 +24,13 @@ def _overview(db, slug, token):
     board = inspection.overview(db, slug)
     path = f"/lines/{slug}"
     active = board["active"]
+    rolling = joint.rolling_for_channel(db, slug)
+    if rolling:
+        role = "采集线" if rolling["collect_slug"] == slug else "转发线"
+        joint_link = link(f"/joints/{rolling['id']}", f"联发 #{rolling['id']}（{role}）", "button")
+        joint_banner = f'<p class="waiting" role="status">该线正参与{joint_link}，采集放量受按端闸门保护。</p>'
+    else:
+        joint_banner = ""
     steady = board["channel"]["stable_release"]
     if active:
         status = rollout.status(db, slug, active["id"])
@@ -48,7 +55,8 @@ def _overview(db, slug, token):
     ))
     editor = render("revision_fields", title="", base=pretty(DEFAULT_CONFIG), layers="[]")
     return page(board["channel"]["title"], render(
-        "line", title=text(board["channel"]["title"]), slug=text(slug), path=text(path), token=text(token), active=work,
+        "line", title=text(board["channel"]["title"]), slug=text(slug), path=text(path), token=text(token),
+        active=joint_banner + work,
         stable=link(f"{path}/releases/{steady}", f"发布 #{steady}") if steady else '尚无稳态',
         revisions=table_revisions, nodes=table_nodes, releases=table_releases, editor=editor,
     ), slug)
@@ -137,6 +145,27 @@ def _node(db, now, slug, node, token):
                 offers=entries, action=action), slug)
 
 
+def _joint(db, raw, token):
+    number = control_api.number(raw)
+    data = joint.status(db, number)
+    seats = table(("订阅端", "当前组合", "新转发已应用", "采集闸门", "新采集已应用"), (
+        (text(item["node"]), badge(item["combination"]),
+         "是" if item["forward_applied"] else "—",
+         "已开门" if item["collect_allowed"] else "关闭",
+         "是" if item["collect_applied"] else "—")
+        for item in data["seats"]
+    ), "该联发没有冻结席位")
+    return page(f"联发 #{number}", render(
+        "joint", joint=number, stage_label=text(LABELS[data["stage"]]),
+        collect_slug=text(data["collect_slug"]), forward_slug=text(data["forward_slug"]),
+        confirmed=data["confirmed"], total=data["total"],
+        stuck_old=text("、".join(data["stuck_old"]) or "无"),
+        waiting_collect=text("、".join(data["waiting_collect"]) or "无"),
+        blockers=text("、".join(data["blockers"]) or "本阶段门槛已满足"),
+        seats=seats,
+    ), data["collect_slug"])
+
+
 def _events(db, slug, query):
     result = inspection.audit_page(db, slug, control_api.number(query["before"]) if "before" in query else control_api.MAX_NUMBER)
     rows = table(("事件号", "时间", "操作", "事实"), (
@@ -161,6 +190,8 @@ def read(db, now, path, query, token):
             return _node(db, now, slug, node, token)
         case ["lines", slug, "events"]:
             return _events(db, slug, query)
+        case ["joints", raw]:
+            return _joint(db, raw, token)
         case _:
             raise missing("页面")
 
