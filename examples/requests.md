@@ -29,6 +29,8 @@
 
 `POST /agents/carbon-ridge/agate-west/receipts` 使用同一凭据。主体中 `seq` 和 `sha256` 从自己的取件响应取值。提交 `result: "applied"` 表示已应用。提交 `result: "rejected"` 时附带 `reason`。
 
+`POST /agents/carbon-ridge/agate-west/renew` 为同一件在途领取件续期，主体只带 `{"seq": 7}`。每件最多续一次：响应与领取件同形，`renewals` 变为 1，并新增 `hard_deadline_ms`（硬截止，从首次发件起算，续期不改变它）。新的 `expires_ms` 取 `当前时刻 + TTL` 与硬截止的较小值，因此无论续期请求发得多早，最迟都只能用到硬截止。续期应答丢失时可原样重送：已续过的件返回 `replayed: true` 且不会第二次延期。已过期、已终结（应用／拒绝／目标变更／撤回／暂停）或不属于本端的领取件返回 409／404，需要重新 `pull` 领取新件。
+
 代理单路处理领取件。应用前应校验摘要，验证尚在到期窗口内并防止旧领取件覆盖本地较高序号的应用结果。收到目标变化或过期的拒绝后，重新查询下发目标。
 
 ## 发布决策

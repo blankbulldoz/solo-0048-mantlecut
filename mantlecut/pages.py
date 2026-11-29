@@ -123,8 +123,9 @@ def _node(db, now, slug, node, token):
     status = inspection.subscriber_state(db, now, slug, node)
     subscriber = status["subscriber"]
     target = status["target"]
-    entries = table(("领取件", "发布／版本", "状态", "摘要", "签收时间", "原因"), (
+    entries = table(("领取件", "发布／版本", "状态", "续期", "硬截止", "摘要", "签收时间", "原因"), (
         (f"#{offer['seq']}", f"#{offer['release']} / #{offer['revision']}", badge(offer["state"]),
+         f"{offer['renewals']}/1", text(_at(offer["hard_deadline_ms"])),
          f'<code title="{text(offer["sha256"])}">{text(offer["sha256"][:12])}</code>', text(_at(offer["received_ms"])),
          text(offer["reason"] or "—")) for offer in status["offers"]
     ))

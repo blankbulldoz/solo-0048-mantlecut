@@ -5,7 +5,15 @@ from pathlib import Path
 
 from .errors import Rejected
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+
+MIGRATIONS = {
+    2: [
+        "ALTER TABLE offers ADD COLUMN hard_deadline_ms INTEGER",
+        "UPDATE offers SET hard_deadline_ms = expires_ms",
+        "ALTER TABLE offers ADD COLUMN renewals INTEGER NOT NULL DEFAULT 0",
+    ],
+}
 
 
 class Storage:
@@ -18,6 +26,13 @@ class Storage:
             if current == 0:
                 script = Path(__file__).with_name("schema.sql").read_text(encoding="utf-8")
                 db.executescript(f"BEGIN IMMEDIATE;\n{script}\nPRAGMA user_version = {SCHEMA_VERSION};\nCOMMIT;")
+            elif current < SCHEMA_VERSION:
+                db.execute("BEGIN IMMEDIATE")
+                for version in range(current + 1, SCHEMA_VERSION + 1):
+                    for statement in MIGRATIONS[version]:
+                        db.execute(statement)
+                db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+                db.commit()
             elif current != SCHEMA_VERSION:
                 raise RuntimeError(f"状态库版本 {current} 不受当前服务支持")
             db.execute("PRAGMA journal_mode = WAL")

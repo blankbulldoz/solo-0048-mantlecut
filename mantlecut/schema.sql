@@ -57,6 +57,8 @@ CREATE TABLE IF NOT EXISTS offers (
     payload BLOB NOT NULL,
     issued_ms INTEGER NOT NULL,
     expires_ms INTEGER NOT NULL,
+    hard_deadline_ms INTEGER NOT NULL,
+    renewals INTEGER NOT NULL DEFAULT 0 CHECK (renewals IN (0, 1)),
     state TEXT NOT NULL CHECK (state IN ('open', 'expired', 'superseded', 'applied', 'rejected')),
     UNIQUE (seq, sha256),
     FOREIGN KEY (slug, node) REFERENCES subscribers(slug, node)
