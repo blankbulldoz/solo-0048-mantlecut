@@ -43,6 +43,14 @@
       "command": "python3 -m examples.walkthrough signed-receipt"
     },
     {
+      "workflow_id": "seat-replace-signed",
+      "command": "python3 -m examples.walkthrough seat-replace-signed"
+    },
+    {
+      "workflow_id": "seat-replace-inflight",
+      "command": "python3 -m examples.walkthrough seat-replace-inflight"
+    },
+    {
       "workflow_id": "widen-settle",
       "command": "python3 -m examples.walkthrough widen-settle"
     },

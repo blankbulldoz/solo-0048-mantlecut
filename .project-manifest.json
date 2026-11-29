@@ -47,6 +47,11 @@
       "responsibility": "冻结席位和应用进度"
     },
     {
+      "id": "replacements",
+      "path": "mantlecut/replacements.py",
+      "responsibility": "席位替换、退役证据与接替确认"
+    },
+    {
       "id": "targets",
       "path": "mantlecut/targets.py",
       "responsibility": "按订阅端决定发布目标"
@@ -261,6 +266,52 @@
       "success": "仅首次改变状态和门槛",
       "failure": "同一凭据的新结果被拒绝",
       "verification": "python3 -m examples.walkthrough signed-receipt"
+    },
+    {
+      "id": "seat-replace-signed",
+      "name": "替换已签收席位",
+      "module_ids": [
+        "control_api",
+        "replacements",
+        "cohorts",
+        "targets",
+        "offers",
+        "receipts",
+        "events"
+      ],
+      "entry": "选定已签收的试发席位",
+      "steps": [
+        "登记同站点接替端",
+        "替换席位",
+        "核对退役回执",
+        "接替端重新领取并确认"
+      ],
+      "success": "原席位与旧回执可追溯且新端确认后门槛完成",
+      "failure": "站点或身份不符、非席位与重复接手被拒",
+      "verification": "python3 -m examples.walkthrough seat-replace-signed"
+    },
+    {
+      "id": "seat-replace-inflight",
+      "name": "替换在途领取席位",
+      "module_ids": [
+        "control_api",
+        "replacements",
+        "offers",
+        "receipts",
+        "cohorts",
+        "targets",
+        "events"
+      ],
+      "entry": "选定已领件未回执的试发席位",
+      "steps": [
+        "领取未回执",
+        "替换席位",
+        "核对在途件去向",
+        "退役端回执被拒且新端确认"
+      ],
+      "success": "在途件明确失效且接替端独立完成本轮确认",
+      "failure": "退役端确认在途件被拒",
+      "verification": "python3 -m examples.walkthrough seat-replace-inflight"
     },
     {
       "id": "widen-settle",

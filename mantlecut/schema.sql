@@ -48,6 +48,26 @@ CREATE TABLE IF NOT EXISTS seats (
     UNIQUE (release, rank),
     FOREIGN KEY (slug, node) REFERENCES subscribers(slug, node)
 );
+CREATE TABLE IF NOT EXISTS seat_replacements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    release INTEGER NOT NULL REFERENCES releases(id),
+    slug TEXT NOT NULL,
+    rank INTEGER NOT NULL,
+    trial INTEGER NOT NULL CHECK (trial IN (0, 1)),
+    from_node TEXT NOT NULL,
+    to_node TEXT NOT NULL,
+    at_ms INTEGER NOT NULL,
+    old_offer_seq INTEGER,
+    old_offer_state TEXT CHECK (old_offer_state IS NULL OR old_offer_state IN
+        ('open', 'expired', 'superseded', 'applied', 'rejected')),
+    old_receipt_seq INTEGER,
+    old_receipt_result TEXT CHECK (old_receipt_result IS NULL OR old_receipt_result IN ('applied', 'rejected')),
+    FOREIGN KEY (slug, from_node) REFERENCES subscribers(slug, node),
+    FOREIGN KEY (slug, to_node) REFERENCES subscribers(slug, node)
+);
+CREATE INDEX IF NOT EXISTS replacements_by_release ON seat_replacements(release, id);
+CREATE INDEX IF NOT EXISTS replacements_by_from ON seat_replacements(slug, from_node, id DESC);
+CREATE INDEX IF NOT EXISTS replacements_by_to ON seat_replacements(slug, to_node, id DESC);
 CREATE TABLE IF NOT EXISTS offers (
     seq INTEGER PRIMARY KEY AUTOINCREMENT,
     slug TEXT NOT NULL,

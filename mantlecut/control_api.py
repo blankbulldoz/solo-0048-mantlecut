@@ -1,4 +1,4 @@
-from . import channels, inspection, revisions, rollout, subscribers
+from . import channels, inspection, replacements, revisions, rollout, subscribers
 from .errors import missing, Rejected
 
 MAX_NUMBER = 2**63 - 1
@@ -26,6 +26,8 @@ def read(db, now, path, query):
             return revisions.preflight(db, revisions.get(db, slug, number(value)))
         case ["channels", slug, "releases", value]:
             return rollout.status(db, slug, number(value))
+        case ["channels", slug, "replacements"]:
+            return {"replacements": replacements.listing(db, slug)}
         case ["channels", slug, "events"]:
             return inspection.audit_page(db, slug, number(query["before"]) if "before" in query else MAX_NUMBER)
         case _:
@@ -51,5 +53,7 @@ def change(db, now, path, data):
             return rollout.start(db, now, slug, value("revision"), value("fraction"))
         case ["channels", slug, "releases", release, ("widen" | "settle" | "withdraw") as action]:
             return rollout.advance(db, now, slug, number(release), action)
+        case ["channels", slug, "releases", release, "seats", node, "replace"]:
+            return replacements.replace(db, now, slug, number(release), node, value("successor"))
         case _:
             raise missing("接口")

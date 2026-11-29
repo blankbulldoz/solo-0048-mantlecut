@@ -15,18 +15,18 @@ def listing(db, slug):
 
 
 def status(db, slug, number):
+    from . import replacements
+
     release = get(db, slug, number)
     seats = cohorts.status(db, number)
     required = [seat for seat in seats if release["widened_ms"] is not None or seat["trial"]]
     blockers = [seat["node"] for seat in required if seat["applied_seq"] is None]
-    return dict(release, seats=seats, required=len(required), confirmed=len(required) - len(blockers), blockers=blockers)
+    return dict(release, seats=seats, required=len(required), confirmed=len(required) - len(blockers), blockers=blockers,
+                replacements=replacements.for_release(db, slug, number))
 
 
 def _invalidate_wrong_offers(db, slug):
-    for row in db.execute("SELECT seq, node, release FROM offers WHERE slug = ? AND state = 'open'", (slug,)).fetchall():
-        desired = targets.for_node(db, slug, row["node"])
-        if desired is None or row["release"] != desired["id"]:
-            db.execute("UPDATE offers SET state = 'superseded' WHERE seq = ?", (row["seq"],))
+    targets.invalidate_wrong_offers(db, slug)
 
 
 def start(db, now, slug, revision, fraction):

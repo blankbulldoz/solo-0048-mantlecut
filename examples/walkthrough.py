@@ -121,6 +121,91 @@ def complete(demo, release):
     return demo.advance(release, "settle")
 
 
+def replace(demo, node, successor, release=2, status=200):
+    return demo.request(f"{LINE}/releases/{release}/seats/{node}/replace", {"successor": successor}, status=status)
+
+
+def successor_for(demo, retired, node=None):
+    tags = demo.request(f"{LINE}/subscribers/{retired}")["subscriber"]["tags"]
+    name = node or f"{retired}-next"
+    return name, demo.request(LINE + "/subscribers", {"node": name, "wire": 2, "tags": tags})["key"]
+
+
+def seat_replace_signed(demo):
+    trial = demo.status()
+    seat = next(item for item in trial["seats"] if item["trial"] and item["applied_seq"] is None)
+    node = seat["node"]
+    offer = demo.pull(node)
+    demo.receipt(node, offer)
+    require(demo.status()["confirmed"] == trial["confirmed"] + 1, "退役前应完成应用签收")
+
+    require(replace(demo, node, node, status=409)["error"] == "same_subscriber", "接替端须是新身份")
+    require(replace(demo, node, "absent-node", status=404)["error"] == "not_found", "未知接替端应被拒绝")
+    require(replace(demo, node, f"{node}-tag", release=1, status=409)["error"] == "release_stage", "稳态不可替换席位")
+    demo.request(LINE + "/subscribers", {"node": f"{node}-tag", "wire": 2, "tags": {"site": "east"}})
+    require(replace(demo, node, f"{node}-tag", status=409)["error"] == "successor_tags_mismatch", "接替端须接同一站点")
+    demo.request(LINE + "/subscribers", {"node": f"{node}-late", "wire": 2, "tags": {"site": "west"}})
+    demo.request(f"{LINE}/subscribers/{node}-late/pause", {"paused": True})
+    require(replace(demo, node, f"{node}-late", status=409)["error"] == "successor_paused", "暂停接替端不可接手")
+    outsider = next(item["node"] for item in trial["seats"] if not item["trial"])
+    require(replace(demo, outsider, f"{node}-late", status=409)["error"] == "not_a_seat", "非试发席位不可替换")
+
+    successor, key = successor_for(demo, node)
+    after = replace(demo, node, successor)
+    row = next(item for item in after["seats"] if item["node"] == successor)
+    require(row["replaced"] and row["from_node"] == node and row["rank"] == seat["rank"], "接替端继承原席位与排名")
+    require(row["applied_seq"] is None and successor in after["blockers"] and node not in after["blockers"], "新端须自行确认")
+    require(after["required"] == trial["required"] and after["confirmed"] == trial["confirmed"], "退役端回执不再计入门槛")
+    record = after["replacements"][-1]
+    require(record["from_node"] == node and record["to_node"] == successor, "替换应保留双方身份")
+    require(record["old_offer_seq"] == offer["seq"] and record["old_offer_state"] == "applied", "旧领取件应可追溯")
+    require(record["old_receipt_seq"] == offer["seq"] and record["old_receipt_result"] == "applied", "旧回执应可追溯")
+
+    retired = demo.request(f"{LINE}/subscribers/{node}")
+    require(any(item["seq"] == offer["seq"] and item["state"] == "applied" for item in retired["offers"]), "退役端回执仍可读")
+    require(retired["replacements"][-1]["to_node"] == successor, "退役端视图关联接替端")
+    require(retired["target"]["id"] == 1, "退役端不再领取试发目标")
+    require(demo.request(LINE + "/replacements")["replacements"][-1]["from_node"] == node, "替换清单应可查询")
+    require(any(event["kind"] == "seat_replaced" for event in demo.request(LINE + "/events")["events"]), "替换应写入审计")
+
+    heritage = demo.request(f"{LINE}/subscribers/{successor}")["replacements"]
+    require(heritage[-1]["from_node"] == node, "接替端视图关联退役端")
+    handed = demo.pull(successor, token=key)
+    require(handed["release"] == 2 and handed["seq"] > offer["seq"], "接替端领取本轮制品")
+    require(demo.status()["confirmed"] == trial["required"] - 1, "接替端未确认前门槛未完成")
+    demo.receipt(successor, handed, token=key)
+    require(demo.status()["confirmed"] == trial["required"], "接替端确认后才满足门槛")
+    require(demo.advance(2, "widen")["stage"] == "wide", "替换后仍可扩大")
+
+
+def seat_replace_inflight(demo):
+    trial = demo.status()
+    seat = next(item for item in trial["seats"] if item["trial"] and item["applied_seq"] is None)
+    node = seat["node"]
+    in_flight = demo.pull(node)
+    require(in_flight["kind"] == "offer", "退役前应存在在途领取")
+    successor, key = successor_for(demo, node)
+    after = replace(demo, node, successor)
+    record = after["replacements"][-1]
+    require(record["old_offer_seq"] == in_flight["seq"] and record["old_offer_state"] == "superseded", "在途领取应明确失效")
+    require(record["old_receipt_seq"] is None and record["old_receipt_result"] is None, "未回执的在途件不伪造回执")
+    retired = demo.request(f"{LINE}/subscribers/{node}")
+    states = {item["seq"]: item["state"] for item in retired["offers"]}
+    require(states[in_flight["seq"]] == "superseded", "失效在途件保留原序号")
+    require(demo.receipt(node, in_flight, status=409)["error"] == "superseded_offer", "退役端不可再确认在途件")
+    require(replace(demo, node, successor, status=409)["error"] == "not_a_seat", "退役端不再是席位")
+    require(replace(demo, successor, node, status=409)["error"] == "retired_subscriber", "退役身份不得原路复出")
+    handed = demo.pull(successor, token=key)
+    require(handed["release"] == 2 and handed["seq"] != in_flight["seq"], "接替端独立领取")
+    require(handed["sha256"] == in_flight["sha256"], "同一站点接替后领取相同制品字节")
+    demo.receipt(successor, handed, token=key)
+    require(demo.status()["confirmed"] == trial["required"], "接替端实际应用后门槛完成")
+    old_target = demo.pull(node)
+    require(old_target.get("release") == 1, "退役端回落到稳态目标")
+    require(demo.advance(2, "widen")["stage"] == "wide", "在途替换后仍可扩大")
+
+
+
 def agent_enroll(demo):
     registered = demo.request(LINE + "/subscribers", {"node": "late-east", "wire": 2, "tags": {"site": "east"}})
     offer = demo.pull("late-east", token=registered["key"])
@@ -290,6 +375,7 @@ SCENARIOS = {
     "trial-roster": trial_roster, "wire-pull": wire_pull, "pause-resume": pause_resume, "signed-receipt": signed_receipt,
     "widen-settle": widen_and_settle, "withdraw": withdraw, "expire-reject": expire_and_reject,
     "concurrent-receipt": concurrent_receipt, "audit-cursor": audit_cursor, "html-console": html_console, "reopen": reopen,
+    "seat-replace-signed": seat_replace_signed, "seat-replace-inflight": seat_replace_inflight,
 }
 
 

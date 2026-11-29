@@ -17,8 +17,11 @@ def status(db, release):
              (SELECT state FROM offers o WHERE o.slug = s.slug AND o.node = s.node
               AND o.release = s.release ORDER BY seq DESC LIMIT 1) AS latest,
              (SELECT seq FROM offers o WHERE o.slug = s.slug AND o.node = s.node
-              AND o.release = s.release AND state = 'applied' ORDER BY seq DESC LIMIT 1) AS applied_seq
+              AND o.release = s.release AND state = 'applied' ORDER BY seq DESC LIMIT 1) AS applied_seq,
+             (SELECT r.from_node FROM seat_replacements r
+              WHERE r.release = s.release AND r.to_node = s.node ORDER BY r.id DESC LIMIT 1) AS from_node
            FROM seats s JOIN subscribers u ON u.slug = s.slug AND u.node = s.node
            WHERE s.release = ? ORDER BY s.rank""", (release,),
     )
-    return [dict(row, trial=bool(row["trial"]), paused=bool(row["paused"])) for row in rows]
+    return [dict(row, trial=bool(row["trial"]), paused=bool(row["paused"]),
+                 replaced=row["from_node"] is not None) for row in rows]

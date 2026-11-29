@@ -1,0 +1,5 @@
+<form method="post" action="$path/seats/$node/replace" class="inline">
+  <input type="hidden" name="_token" value="$token">
+  <input name="successor" pattern="[a-z][a-z0-9\-]{0,47}" placeholder="接替端 ID" required>
+  <button>替换</button>
+</form>

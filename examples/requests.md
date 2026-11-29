@@ -35,4 +35,6 @@
 
 `GET /api/channels/carbon-ridge/releases/2` 查看试发席位以及当前门槛。控制面发往同一路径的 `widen`、`settle` 或 `withdraw` 子路径，使用空对象 `{}`。创建新的发布向发布集合 POST `{"revision":1,"fraction":40}`，需先结束当前在途发布。
 
+试发或扩大阶段替换席位：先登记接替端，再向 `/api/channels/carbon-ridge/releases/2/seats/fir-remote/replace` POST `{"successor":"fir-remote-next"}`。接替端须与退役端标签一致并兼容本轮版本；响应中的 `replacements` 列出退役端、接替端以及旧领取件和旧回执序号。`GET /api/channels/carbon-ridge/replacements` 返回整条配置线的替换清单。
+
 `GET /api/channels/carbon-ridge/events` 查看新到旧的事件号。下一页带 `?before=<next_before>`。

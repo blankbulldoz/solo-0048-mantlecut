@@ -98,11 +98,23 @@ def _release(db, slug, raw, token):
     number = control_api.number(raw)
     data = rollout.status(db, slug, number)
     path = f"/lines/{slug}/releases/{number}"
-    roster = table(("席位", "订阅端", "试发", "领取情况", "应用回执"), (
-        (str(seat["rank"]), link(f"/lines/{slug}/subscribers/{seat['node']}", seat["node"]),
+    active = data["stage"] in {"trial", "wide"}
+    roster = table(("席位", "订阅端", "试发", "领取情况", "应用回执", "替换"), (
+        (str(seat["rank"]),
+         link(f"/lines/{slug}/subscribers/{seat['node']}", seat["node"])
+         + (f'<span class="muted"> · 接替 {text(seat["from_node"])}</span>' if seat["replaced"] else ""),
          "是" if seat["trial"] else "—", badge("paused" if seat["paused"] else seat["latest"] or "unissued"),
-         f"#{seat['applied_seq']}" if seat["applied_seq"] else "—") for seat in data["seats"]
+         f"#{seat['applied_seq']}" if seat["applied_seq"] else "—",
+         render("replace_form", path=text(path), node=text(seat["node"]), token=text(token)) if active else "—")
+        for seat in data["seats"]
     ))
+    swaps = table(("退役端", "接替端", "时间", "原领取件", "原回执"), (
+        (link(f"/lines/{slug}/subscribers/{item['from_node']}", item["from_node"]),
+         link(f"/lines/{slug}/subscribers/{item['to_node']}", item["to_node"]), text(_at(item["at_ms"])),
+         f'#{item["old_offer_seq"]} {text(item["old_offer_state"] or "—")}',
+         f'#{item["old_receipt_seq"]} {text(item["old_receipt_result"] or "—")}' if item["old_receipt_seq"] else "—")
+        for item in data["replacements"]
+    ), "本轮没有席位替换")
     actions = ""
     if data["stage"] in {"trial", "wide"}:
         action, label = ("widen", "扩大到冻结全量") if data["stage"] == "trial" else ("settle", "切为稳态")
@@ -115,7 +127,7 @@ def _release(db, slug, raw, token):
     return page(f"发布 #{number}", render(
         "release", revision=link(f"/lines/{slug}/revisions/{data['revision']}", f"版本 #{data['revision']}"),
         release=number, badge=badge(data["stage"]), done=data["confirmed"], needed=data["required"], fraction=data["fraction"],
-        waiting=text(waiting), seats=roster, actions=actions,
+        waiting=text(waiting), seats=roster, swaps=swaps, actions=actions,
     ), slug)
 
 
@@ -131,10 +143,20 @@ def _node(db, now, slug, node, token):
     paused = subscriber["paused"]
     action = forms.button(f"/lines/{slug}/subscribers/{node}/pause", "恢复取件" if paused else "暂停取件", token,
                           paused="false" if paused else "true")
+    swaps = table(("发布", "角色", "对方", "时间", "原领取件", "原回执"), (
+        (link(f"/lines/{slug}/releases/{item['release']}", f"#{item['release']}"),
+         "接替" if item["to_node"] == node else "退役",
+         link(f"/lines/{slug}/subscribers/{item['from_node'] if item['to_node'] == node else item['to_node']}",
+              item["from_node"] if item["to_node"] == node else item["to_node"]),
+         text(_at(item["at_ms"])),
+         f'#{item["old_offer_seq"]} {text(item["old_offer_state"] or "—")}' if item["old_offer_seq"] else "—",
+         f'#{item["old_receipt_seq"]} {text(item["old_receipt_result"] or "—")}' if item["old_receipt_seq"] else "—")
+        for item in status["replacements"]
+    ), "没有席位替换记录")
     return page(node, render("subscriber", node=text(node), state=badge("paused" if paused else "enabled"),
                 wire=subscriber["wire"], tags=pretty(subscriber["tags"]),
                 target=link(f"/lines/{slug}/releases/{target['id']}", f"发布 #{target['id']}") if target else "暂无适用发布",
-                offers=entries, action=action), slug)
+                offers=entries, swaps=swaps, action=action), slug)
 
 
 def _events(db, slug, query):
@@ -174,6 +196,8 @@ def form_result(path, result):
             return back, page("领取密钥", render("key", key=text(result["key"]), back=text(back)), slug)
         case ["channels", slug, "subscribers", node, "pause"]:
             return f"/lines/{slug}/subscribers/{node}", None
+        case ["channels", slug, "releases", release, "seats", *_]:
+            return f"/lines/{slug}/releases/{release}", None
         case ["channels", slug, ("revisions" | "releases") as section, *_]:
             return f"/lines/{slug}/{section}/{result['id']}", None
         case _:
