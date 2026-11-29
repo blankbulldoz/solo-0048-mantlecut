@@ -5,7 +5,36 @@ from pathlib import Path
 
 from .errors import Rejected
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+
+_MIGRATION_TABLES = """
+CREATE TABLE IF NOT EXISTS migrations (
+    id INTEGER PRIMARY KEY,
+    slug TEXT NOT NULL REFERENCES channels(slug),
+    title TEXT NOT NULL,
+    old_key TEXT NOT NULL,
+    new_key TEXT NOT NULL,
+    stage TEXT NOT NULL CHECK (stage IN ('planned', 'in_progress', 'completed', 'aborted')),
+    plan TEXT NOT NULL,
+    created_ms INTEGER NOT NULL,
+    updated_ms INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS migrations_by_channel ON migrations(slug, id DESC);
+CREATE TABLE IF NOT EXISTS migration_batches (
+    id INTEGER PRIMARY KEY,
+    migration INTEGER NOT NULL REFERENCES migrations(id),
+    slug TEXT NOT NULL,
+    scope TEXT NOT NULL CHECK (scope IN ('endpoints', 'rules')),
+    mode TEXT NOT NULL CHECK (mode IN ('adopt', 'retire', 'translate')),
+    stage TEXT NOT NULL CHECK (stage IN ('applied', 'reverted')),
+    targets TEXT NOT NULL,
+    evidence TEXT NOT NULL,
+    created_ms INTEGER NOT NULL,
+    applied_ms INTEGER NOT NULL,
+    reverted_ms INTEGER
+);
+CREATE INDEX IF NOT EXISTS migration_batches_by_migration ON migration_batches(migration, id);
+"""
 
 
 class Storage:
@@ -18,6 +47,11 @@ class Storage:
             if current == 0:
                 script = Path(__file__).with_name("schema.sql").read_text(encoding="utf-8")
                 db.executescript(f"BEGIN IMMEDIATE;\n{script}\nPRAGMA user_version = {SCHEMA_VERSION};\nCOMMIT;")
+            elif current == 1:
+                db.executescript(
+                    "BEGIN IMMEDIATE;\n" + _MIGRATION_TABLES +
+                    f"\nPRAGMA user_version = {SCHEMA_VERSION};\nCOMMIT;"
+                )
             elif current != SCHEMA_VERSION:
                 raise RuntimeError(f"状态库版本 {current} 不受当前服务支持")
             db.execute("PRAGMA journal_mode = WAL")

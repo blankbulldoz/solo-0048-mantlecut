@@ -80,3 +80,29 @@ CREATE TABLE IF NOT EXISTS events (
     detail TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS events_by_channel ON events(slug, id DESC);
+CREATE TABLE IF NOT EXISTS migrations (
+    id INTEGER PRIMARY KEY,
+    slug TEXT NOT NULL REFERENCES channels(slug),
+    title TEXT NOT NULL,
+    old_key TEXT NOT NULL,
+    new_key TEXT NOT NULL,
+    stage TEXT NOT NULL CHECK (stage IN ('planned', 'in_progress', 'completed', 'aborted')),
+    plan TEXT NOT NULL,
+    created_ms INTEGER NOT NULL,
+    updated_ms INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS migrations_by_channel ON migrations(slug, id DESC);
+CREATE TABLE IF NOT EXISTS migration_batches (
+    id INTEGER PRIMARY KEY,
+    migration INTEGER NOT NULL REFERENCES migrations(id),
+    slug TEXT NOT NULL,
+    scope TEXT NOT NULL CHECK (scope IN ('endpoints', 'rules')),
+    mode TEXT NOT NULL CHECK (mode IN ('adopt', 'retire', 'translate')),
+    stage TEXT NOT NULL CHECK (stage IN ('applied', 'reverted')),
+    targets TEXT NOT NULL,
+    evidence TEXT NOT NULL,
+    created_ms INTEGER NOT NULL,
+    applied_ms INTEGER NOT NULL,
+    reverted_ms INTEGER
+);
+CREATE INDEX IF NOT EXISTS migration_batches_by_migration ON migration_batches(migration, id);

@@ -1,0 +1,31 @@
+<header class="heading">
+  <div><p class="eyebrow">配置线 <code>$slug</code> · 标签换代</p><h1>$title</h1></div>
+  <a class="button" href="$line">返回操作台</a>
+</header>
+<section class="panel" id="plan">
+  <div class="section-head">
+    <h2>影响试算（旧键 <code>$old_key</code> → 新键 <code>$new_key</code>，基于封存版 #$source_revision）</h2>
+  </div>
+  <p class="muted">两套命中并行复算：旧视图只读端登记的旧键，新视图只读新键；封存规则保持原样，差异逐端逐叠层列出。</p>
+  $layer_table
+  $endpoint_table
+  $conflict_box
+</section>
+<section class="panel" id="new-migration">
+  <details open>
+    <summary>建立换代计划</summary>
+    <form method="post" action="$line/migrations" class="narrow stack">
+      <input type="hidden" name="_token" value="$token">
+      <label>换代标题<input name="title" maxlength="80" required value="site 到 region 标签换代"></label>
+      <div class="inline">
+        <label class="grow">旧标签键<input name="old_key" value="$old_key" readonly></label>
+        <label class="grow">新标签键<input name="new_key" value="$new_key" readonly></label>
+      </div>
+      <button class="primary">建立计划并冻结首版试算</button>
+    </form>
+  </details>
+</section>
+<section class="panel" id="migrations">
+  <h2>换代计划与批次</h2>
+  $migration_list
+</section>

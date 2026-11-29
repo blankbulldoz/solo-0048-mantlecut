@@ -27,3 +27,17 @@ python3 -m examples.walkthrough
 代理调用 `/agents/<slug>/<node>/pull` 和 `/agents/<slug>/<node>/receipts`，请求携带 `Authorization: Bearer <领取密钥>`。领取响应包含 `seq`、`revision`、`release`、`expires_ms`、`sha256` 及 Base64 制品 `body_b64`。代理核验 Base64 解码后 UTF-8 字节的摘要，应用后以 `seq`、`sha256` 和 `applied` 提交回执，也可提交 `rejected` 和原因。`idle` 表示当前无待应用领取件。
 
 自动化测试延后。`python3 -m compileall -q mantlecut examples` 执行离线构建检查，场景复走启动真实 HTTP 服务并使用临时 SQLite 状态。
+
+## 标签换代（site → region）
+
+旧代理仍会登记 `site`，同一端可能短期同时携带取值不同的 `site` 与 `region`。配置线页的「标签换代」先做无副作用的双视图试算：逐叠层、逐端列出旧键视图与新键视图的命中，并单列冲突标签端，确认哪些叠层和端会改变命中后再分批操作。
+
+- 端批次 `adopt` 按旧值给端补登 `region`（双标签并存），`retire` 在确认新键后移除 `site`；未补新键就退役旧键会被拒绝。
+- 规则批次从最新封存版复制带血缘的新草稿，仅把叠层选择器的 `site` 改写为 `region`，封存版永不在原位修改，撤回换代后旧规则继续按 `site` 决定命中。
+- 任何批次都可撤回，端标签还原到批次前并复算影响面；试算、前后标签快照和操作全部进入审计事件。
+
+```sh
+python3 -m examples.migration_walkthrough
+```
+
+该复走覆盖冲突标签裁决、封存历史版本的命中归属、批次撤回恢复，以及一条完整的 adopt → 规则换代发布 → retire → 完成链路。

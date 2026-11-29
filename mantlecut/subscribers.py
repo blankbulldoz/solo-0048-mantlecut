@@ -67,6 +67,17 @@ def change_pause(db, now, slug, node, paused):
     return public(get(db, slug, node))
 
 
+def retag(db, now, slug, node, tags):
+    """换代批次专用：改写端登记标签，键值形状与登记入口同标准并留审计。"""
+    subscriber = get(db, slug, node)
+    tags = labels(tags)
+    if canonical(tags) == canonical(subscriber["tags"]):
+        raise conflict("tags_unchanged", f"{node} 的标签没有变化")
+    db.execute("UPDATE subscribers SET tags = ? WHERE slug = ? AND node = ?", (canonical(tags), slug, node))
+    events.record(db, slug, now, "subscriber_retagged", node=node, before=subscriber["tags"], after=tags)
+    return public(get(db, slug, node))
+
+
 def authenticate(db, slug, node, key):
     try:
         subscriber = get(db, slug, node)

@@ -1,4 +1,4 @@
-from . import channels, inspection, revisions, rollout, subscribers
+from . import channels, inspection, migration, revisions, rollout, subscribers
 from .errors import missing, Rejected
 
 MAX_NUMBER = 2**63 - 1
@@ -26,6 +26,12 @@ def read(db, now, path, query):
             return revisions.preflight(db, revisions.get(db, slug, number(value)))
         case ["channels", slug, "releases", value]:
             return rollout.status(db, slug, number(value))
+        case ["channels", slug, "migrations"]:
+            return {"migrations": migration.list_migrations(db, slug)}
+        case ["channels", slug, "migrations", value]:
+            return migration.detail(db, number(value))
+        case ["channels", slug, "migration-plan"]:
+            return migration.current_plan(db, slug, query.get("old", "site"), query.get("new", "region"))
         case ["channels", slug, "events"]:
             return inspection.audit_page(db, slug, number(query["before"]) if "before" in query else MAX_NUMBER)
         case _:
@@ -51,5 +57,15 @@ def change(db, now, path, data):
             return rollout.start(db, now, slug, value("revision"), value("fraction"))
         case ["channels", slug, "releases", release, ("widen" | "settle" | "withdraw") as action]:
             return rollout.advance(db, now, slug, number(release), action)
+        case ["channels", slug, "migrations"]:
+            return migration.create(db, now, slug, value("title"), value("old_key", "site"), value("new_key", "region"))
+        case ["channels", slug, "migrations", mig, "batches", "endpoints"]:
+            return migration.apply_endpoint_batch(db, now, number(mig), value("mode"), value("targets"))
+        case ["channels", slug, "migrations", mig, "batches", "rules"]:
+            return migration.apply_rules_batch(db, now, number(mig), value("title"))
+        case ["channels", slug, "migration-batches", batch, "revert"]:
+            return migration.revert_batch(db, now, number(batch))
+        case ["channels", slug, "migrations", mig, ("complete" | "abort") as action]:
+            return migration.complete(db, now, number(mig)) if action == "complete" else migration.abort(db, now, number(mig))
         case _:
             raise missing("接口")

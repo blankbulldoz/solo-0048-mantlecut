@@ -72,6 +72,11 @@ td { overflow-wrap: anywhere; }
 .badge.trial, .badge.wide { color: #55431a; background: var(--gold); border-color: #e5d28f; }
 .badge.stable, .badge.applied, .badge.enabled { color: #204f31; background: var(--fresh); border-color: #cedcb3; }
 .badge.rejected, .badge.withdrawn { color: #703429; background: #f8e6df; border-color: #eac8bc; }
+.badge.site, .badge.retire, .badge.reverted { color: #703429; background: #f8e6df; border-color: #eac8bc; }
+.badge.region, .badge.translate, .badge.adopt, .badge.completed { color: #204f31; background: var(--fresh); border-color: #cedcb3; }
+.badge.in_progress, .badge.rules, .badge.endpoints { color: #55431a; background: var(--gold); border-color: #e5d28f; }
+.callout { border-left: .3rem solid var(--red); background: #fbf0ea; margin-top: 1rem; }
+.callout ul { margin: .5rem 0 0; padding-left: 1.2rem; display: grid; gap: .3rem; }
 .current-release { border-top: .3rem solid #60824b; background: #f3f5e7; }
 .readout { padding: .5rem 0; color: #405244; font-variant-numeric: tabular-nums; }
 .readout strong { font-size: 32px; color: var(--ink); }

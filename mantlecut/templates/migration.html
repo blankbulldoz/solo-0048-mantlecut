@@ -1,0 +1,36 @@
+<header class="heading">
+  <div><p class="eyebrow">换代计划 #$migration_id · 配置线 <code>$slug</code></p><h1>$title</h1></div>
+  <a class="button" href="$line/migrations">返回换代台</a>
+</header>
+<section class="panel">
+  <div class="meta">
+    $stage_badge
+    <span class="muted">旧键 <code>$old_key</code> → 新键 <code>$new_key</code></span>
+    <span class="muted">建基于封存版 #$source_revision</span>
+  </div>
+  $actions
+</section>
+<section class="panel">
+  <h2>实时影响面（随批次推进复算）</h2>
+  $layer_table
+  $endpoint_table
+  $conflict_box
+</section>
+<section class="panel">
+  <h2>批次流水（含撤回，证据可复查）</h2>
+  $batch_table
+  <details class="stack" id="endpoint-batch" $open_batch>
+    <summary>新建端登记批次</summary>
+    <form method="post" action="$line/migrations/$migration_id/batches/endpoints" class="stack narrow">
+      <input type="hidden" name="_token" value="$token">
+      <label>批次模式
+        <select name="mode">
+          <option value="adopt">adopt · 给只报旧键的端补登新键（双标签并存）</option>
+          <option value="retire">retire · 双标签确认后移除端上的旧键</option>
+        </select>
+      </label>
+      <label>目标订阅端 JSON 数组<textarea name="targets" rows="3" spellcheck="false">[]</textarea></label>
+      <button class="primary">应用端批次</button>
+    </form>
+  </details>
+</section>

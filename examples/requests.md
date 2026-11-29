@@ -36,3 +36,15 @@
 `GET /api/channels/carbon-ridge/releases/2` 查看试发席位以及当前门槛。控制面发往同一路径的 `widen`、`settle` 或 `withdraw` 子路径，使用空对象 `{}`。创建新的发布向发布集合 POST `{"revision":1,"fraction":40}`，需先结束当前在途发布。
 
 `GET /api/channels/carbon-ridge/events` 查看新到旧的事件号。下一页带 `?before=<next_before>`。
+
+## 标签换代（site → region）
+
+`GET /api/channels/carbon-ridge/migration-plan` 做无副作用试算：对当前封存叠层和全部登记端并行复算旧键视图与新键视图，`layers[].hit_changes` 列出命中改变的端，`endpoints[].hit_changed` 逐端标注，`conflicts` 列出 `site` 与 `region` 取值不一致的端。
+
+`POST /api/channels/carbon-ridge/migrations` 建立换代计划，主体 `{"title":"site 到 region 标签换代","old_key":"site","new_key":"region"}`，计划冻结首版试算并进入审计。
+
+端登记分批改写。`POST /api/channels/carbon-ridge/migrations/1/batches/endpoints`，主体 `{"mode":"adopt","targets":["agate-west"]}` 给只报 `site` 的端补登同值 `region`；`mode` 换 `retire` 并在双标签确认后移除 `site`。未补登新键就 `retire` 返回 409。批次证据 `evidence.changes` 记录每个端改写前后的标签，`evidence.plan_after` 是改写后的复算计划。
+
+规则换代。`POST /api/channels/carbon-ridge/migrations/1/batches/rules`，主体 `{"title":"region 标签规则换代稿"}`，从最新封存版复制带 `source_id` 血缘的新草稿，仅把选择器中的 `site` 改写为 `region`，并随附全端预检结果。草稿仍通过 `/revisions/<id>/seal` 和发布接口走既有流程；封存版不被修改。
+
+撤回与收尾。`POST /api/channels/carbon-ridge/migration-batches/<batch>/revert` 撤回批次：端批次把标签还原到批次前并复算计划，规则批次只回退批次状态、草稿保留。`POST /api/channels/carbon-ridge/migrations/1/complete` 在仍有 `site` 残留时返回 409，全部清零后才宣告完成；`.../abort` 在没有已应用批次时中止计划。`GET /api/channels/carbon-ridge/migrations/1` 返回计划、全部批次和实时影响面。

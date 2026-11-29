@@ -1,9 +1,119 @@
 from datetime import datetime, timezone
 
-from . import channels, control_api, forms, inspection, revisions, rollout
+from . import channels, control_api, forms, inspection, migration, revisions, rollout
 from .errors import Rejected, missing
 from .seed import DEFAULT_CONFIG
 from .view import EVENTS, badge, link, page, pretty, render, table, text
+
+
+def _plan_tables(plan):
+    layer_rows = (
+        (f'<code>{text(row["id"])}</code>', str(row["priority"]),
+         f'<code>{text(pretty(row["when"]))}</code>', badge(row["language"]),
+         text("、".join(row["old_hits"]) or "—"), text("、".join(row["new_hits"]) or "—"),
+         ("<strong>" + text("、".join(row["hit_changes"])) + "</strong>") if row["hit_changes"] else "—")
+        for row in plan["layers"]
+    )
+    layer_table = table(
+        ("叠层", "优先序", "条件", "语言", "旧视图命中端", "新视图命中端", "命中改变"),
+        layer_rows, "没有叠层引用换代标签键",
+    )
+    endpoint_rows = (
+        (text(row["node"]), f'v{row["wire"]}', f'<code>{text(pretty(row["tags"]))}</code>',
+         text(" → ".join(row["old_language_hits"]) or "仅基底"),
+         text(" → ".join(row["new_language_hits"]) or "仅基底"),
+         badge("rejected" if row["hit_changed"] else "stable"),
+         ("<strong>" + text(f'{row["conflict"]["site"]} ≠ {row["conflict"]["region"]}') + "</strong>") if row["conflict"] else "—")
+        for row in plan["endpoints"]
+    )
+    endpoint_table = table(
+        ("订阅端", "协议", "登记标签", "旧语言命中", "新语言命中", "命中变化", "双标签冲突"),
+        endpoint_rows,
+    )
+    if plan["conflicts"]:
+        items = "".join(
+            f'<li><code>{text(item["node"])}</code>：site=<code>{text(item["site"])}</code> 与 '
+            f'region=<code>{text(item["region"])}</code> 不一致，两套规则会给出不同命中</li>'
+            for item in plan["conflicts"]
+        )
+        conflict_box = (
+            f'<div class="panel callout" role="alert"><h2>冲突标签</h2><ul>{items}</ul>'
+            '<p class="muted">冲突期间命中由端实际携带的标签键与叠层选择器共同决定：旧封存规则读 site，'
+            '新规则草稿读 region；工具不替端选择取值。</p></div>'
+        )
+    else:
+        conflict_box = '<p class="muted">当前没有取值不一致的双标签端。</p>'
+    return layer_table, endpoint_table, conflict_box
+
+
+def _migration_index(db, slug, token):
+    line = f"/lines/{slug}"
+    try:
+        plan = migration.current_plan(db, slug, "site", "region")
+    except Rejected as exc:
+        if exc.code != "no_sealed_revision":
+            raise
+        empty = '<p class="muted">先封存至少一个配置版本，才能复算标签换代的命中影响面。</p>'
+        plan = None
+        layer_table = endpoint_table = conflict_box = empty
+    else:
+        layer_table, endpoint_table, conflict_box = _plan_tables(plan)
+    rows = (
+        (link(f"{line}/migrations/{item['id']}", f"#{item['id']} {item['title']}"), badge(item["stage"]),
+         f'<code>{text(item["old_key"])}→{text(item["new_key"])}</code>', text(_at(item["updated_ms"])))
+        for item in migration.list_migrations(db, slug)
+    )
+    migration_list = table(("换代计划", "阶段", "语言", "最近活动"), rows, "尚无换代计划")
+    return page("标签换代", render(
+        "migrations", title="标签换代台", slug=text(slug), line=text(line), token=text(token),
+        old_key=text(plan["old_key"] if plan else "site"), new_key=text(plan["new_key"] if plan else "region"),
+        source_revision=text(plan["source_revision"] if plan else "—"),
+        layer_table=layer_table, endpoint_table=endpoint_table, conflict_box=conflict_box,
+        migration_list=migration_list,
+    ), slug)
+
+
+def _migration_detail(db, slug, raw, token):
+    migration_id = control_api.number(raw)
+    detail = migration.detail(db, migration_id)
+    item = detail["migration"]
+    line = f"/lines/{slug}"
+    layer_table, endpoint_table, conflict_box = _plan_tables(detail["live_plan"])
+    rule_form = ""
+    if item["stage"] in ("planned", "in_progress"):
+        rule_form = (
+            f'<form method="post" action="{line}/migrations/{migration_id}/batches/rules" class="inline narrow">'
+            f'<input type="hidden" name="_token" value="{text(token)}">'
+            '<label class="grow">规则草稿标题<input name="title" maxlength="80" required value="region 标签规则换代稿"></label>'
+            '<button class="primary">生成规则换代草稿</button></form>'
+        )
+    actions = ""
+    if item["stage"] in ("planned", "in_progress"):
+        actions += rule_form
+        actions += forms.button(f"{line}/migrations/{migration_id}/complete", "宣告换代完成", token)
+        actions += forms.button(f"{line}/migrations/{migration_id}/abort", "中止换代", token, "danger")
+    batch_rows = []
+    for batch in detail["batches"]:
+        evidence = batch["evidence"]
+        if batch["scope"] == "endpoints":
+            summary = text("、".join(batch["targets"]))
+            detail_line = "改写 " + text(str(len(evidence.get("changes", [])))) + " 个端"
+        else:
+            summary = f'草稿 <code>#{text(evidence.get("draft_revision", "—"))}</code>'
+            failures = evidence.get("preflight", {}).get("failures", [])
+            detail_line = ("预检阻挡 " + text("、".join(f["node"] or "基底" for f in failures))) if failures else "预检通过"
+        revert = forms.button(f"{line}/migration-batches/{batch['id']}/revert", "撤回", token, "danger") \
+            if batch["stage"] == "applied" and item["stage"] in ("planned", "in_progress") else "—"
+        batch_rows.append((f"#{batch['id']}", badge(batch["scope"]), badge(batch["mode"]), badge(batch["stage"]),
+                           summary, detail_line, text(_at(batch["applied_ms"])), revert))
+    batch_table = table(("批次", "范围", "模式", "状态", "目标", "证据", "应用时间", "撤回"), batch_rows)
+    return page(item["title"], render(
+        "migration", migration_id=migration_id, slug=text(slug), line=text(line), title=text(item["title"]),
+        stage_badge=badge(item["stage"]), old_key=text(item["old_key"]), new_key=text(item["new_key"]),
+        source_revision=text(detail["live_plan"]["source_revision"]), actions=actions, token=text(token),
+        layer_table=layer_table, endpoint_table=endpoint_table, conflict_box=conflict_box,
+        batch_table=batch_table, open_batch="open" if item["stage"] in ("planned", "in_progress") else "",
+    ), slug)
 
 
 def _at(value):
@@ -161,6 +271,10 @@ def read(db, now, path, query, token):
             return _node(db, now, slug, node, token)
         case ["lines", slug, "events"]:
             return _events(db, slug, query)
+        case ["lines", slug, "migrations"]:
+            return _migration_index(db, slug, token)
+        case ["lines", slug, "migrations", number]:
+            return _migration_detail(db, slug, number, token)
         case _:
             raise missing("页面")
 
@@ -176,5 +290,11 @@ def form_result(path, result):
             return f"/lines/{slug}/subscribers/{node}", None
         case ["channels", slug, ("revisions" | "releases") as section, *_]:
             return f"/lines/{slug}/{section}/{result['id']}", None
+        case ["channels", slug, "migrations"]:
+            return f"/lines/{slug}/migrations/{result['id']}", None
+        case ["channels", slug, "migration-batches", *_]:
+            return f"/lines/{slug}/migrations", None
+        case ["channels", slug, "migrations", *_]:
+            return f"/lines/{slug}/migrations", None
         case _:
             raise missing("页面")
