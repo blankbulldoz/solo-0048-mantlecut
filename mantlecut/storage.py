@@ -7,6 +7,26 @@ from .errors import Rejected
 
 SCHEMA_VERSION = 1
 
+# 对已初始化（user_version=1）的状态库做只增不删的幂等迁移。
+MIGRATIONS = """
+CREATE TABLE IF NOT EXISTS recovery_evidence (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    slug TEXT NOT NULL REFERENCES channels(slug),
+    bundle_id TEXT NOT NULL,
+    node TEXT NOT NULL,
+    release INTEGER NOT NULL,
+    revision INTEGER NOT NULL,
+    offer_seq INTEGER NOT NULL,
+    sha256 TEXT NOT NULL,
+    result TEXT NOT NULL CHECK (result IN ('applied', 'rejected')),
+    reason TEXT,
+    received_ms INTEGER NOT NULL,
+    imported_ms INTEGER NOT NULL,
+    UNIQUE(bundle_id, node, offer_seq)
+);
+CREATE INDEX IF NOT EXISTS recovery_evidence_by_channel ON recovery_evidence(slug, id);
+"""
+
 
 class Storage:
     def __init__(self, path: Path, clock=None):
@@ -20,6 +40,7 @@ class Storage:
                 db.executescript(f"BEGIN IMMEDIATE;\n{script}\nPRAGMA user_version = {SCHEMA_VERSION};\nCOMMIT;")
             elif current != SCHEMA_VERSION:
                 raise RuntimeError(f"状态库版本 {current} 不受当前服务支持")
+            db.executescript(MIGRATIONS)
             db.execute("PRAGMA journal_mode = WAL")
 
     @contextmanager

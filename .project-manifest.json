@@ -100,6 +100,21 @@
       "id": "agent_api",
       "path": "mantlecut/agent_api.py",
       "responsibility": "代理领取与回执入口"
+    },
+    {
+      "id": "retention",
+      "path": "mantlecut/retention.py",
+      "responsibility": "导出并校验稳态保留包（按端制品与整包摘要）"
+    },
+    {
+      "id": "standby",
+      "path": "mantlecut/standby.py",
+      "responsibility": "备站紧急模式的独立状态、紧急领取与回执"
+    },
+    {
+      "id": "recovery",
+      "path": "mantlecut/recovery.py",
+      "responsibility": "回主后复核备站事实并落为只读恢复证据"
     }
   ],
   "workflows": [
@@ -399,6 +414,30 @@
       "success": "继续使用原领取件并更新门槛",
       "failure": "带过期或目标已变的凭据无法新记",
       "verification": "python3 -m examples.walkthrough reopen"
+    },
+    {
+      "id": "standby-recovery",
+      "name": "备站紧急恢复",
+      "module_ids": [
+        "retention",
+        "standby",
+        "recovery",
+        "server",
+        "storage",
+        "wire",
+        "targets",
+        "receipts"
+      ],
+      "entry": "边缘代理丢失本地配置且主站不可达，备站仅持有落后一版的稳态保留包",
+      "steps": [
+        "主站导出冻结稳态的保留包，备站独立加载且拒绝控制面写入",
+        "代理在备站领取稳态制品并回传应用或拒绝事实",
+        "主站恢复后复核备站交接报告，落为不计门槛的恢复证据",
+        "代理按主站当时目标重新领取，由原发布链扩大并切稳"
+      ],
+      "success": "端先恢复到落后一版稳态，回主后收敛到主站当时目标",
+      "failure": "篡改制品复核失败、备站凭据无法向主站确认、控制面写入被拒",
+      "verification": "python3 -m examples.walkthrough standby-recovery"
     }
   ],
   "complexity": {

@@ -4,7 +4,7 @@ import secrets
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import agent_api, control_api, forms, http_input, pages
+from . import agent_api, control_api, forms, http_input, pages, standby
 from .errors import Rejected, missing
 from .view import page, render, text
 
@@ -12,8 +12,9 @@ from .view import page, render, text
 class Server(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, port, storage, *, ttl_ms=45000):
+    def __init__(self, port, storage, *, ttl_ms=45000, standby_store=None):
         self.storage = storage
+        self.standby_store = standby_store
         self.token = secrets.token_hex(24)
         self.ttl_ms = ttl_ms
         super().__init__(("127.0.0.1", port), Handler)
@@ -62,6 +63,8 @@ class Handler(BaseHTTPRequestHandler):
         path = []
         try:
             self._enforce_local(write)
+            if self.server.standby_store is not None:
+                return self._handle_standby(write)
             path, query = http_input.request_target(self.path)
             if not write and path == ["health"]:
                 with self.server.storage.transaction() as (db, _):
@@ -86,6 +89,31 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError, TimeoutError):
             self.close_connection = True
             return None
+
+    def _handle_standby(self, write):
+        path, _ = http_input.request_target(self.path)
+        if not write and path == ["health"]:
+            return self._json({"status": "ready", "mode": "standby"})
+        if path and path[0] == "agents":
+            body = http_input.read_data(self, "application/json") if write else {}
+            scheme, _, key = self.headers.get("Authorization", "").partition(" ")
+            if scheme.lower() != "bearer":
+                key = ""
+            reply = self._standby_agent(path[1:], key, body)
+            return self._json(reply)
+        raise Rejected("standby_emergency_only", "备站只提供紧急领取与回执，控制面与发布操作仍由主站负责", 403)
+
+    def _standby_agent(self, path, key, body):
+        match path:
+            case [slug, node, "pull"]:
+                return standby.pull(self.server.standby_store, slug, node, key, self.server.ttl_ms)
+            case [slug, node, "receipts"]:
+                return standby.accept_receipt(
+                    self.server.standby_store, slug, node, key,
+                    body.get("seq"), body.get("sha256"), body.get("result"), body.get("reason"),
+                )
+            case _:
+                raise missing("备站代理接口")
 
     def _api(self, path, query, write):
         if not write and path[0] != "api":

@@ -80,3 +80,19 @@ CREATE TABLE IF NOT EXISTS events (
     detail TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS events_by_channel ON events(slug, id DESC);
+CREATE TABLE IF NOT EXISTS recovery_evidence (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    slug TEXT NOT NULL REFERENCES channels(slug),
+    bundle_id TEXT NOT NULL,
+    node TEXT NOT NULL,
+    release INTEGER NOT NULL,
+    revision INTEGER NOT NULL,
+    offer_seq INTEGER NOT NULL,
+    sha256 TEXT NOT NULL,
+    result TEXT NOT NULL CHECK (result IN ('applied', 'rejected')),
+    reason TEXT,
+    received_ms INTEGER NOT NULL,
+    imported_ms INTEGER NOT NULL,
+    UNIQUE(bundle_id, node, offer_seq)
+);
+CREATE INDEX IF NOT EXISTS recovery_evidence_by_channel ON recovery_evidence(slug, id);

@@ -2,6 +2,7 @@
 
 import argparse
 import base64
+import copy
 import hashlib
 import json
 import re
@@ -14,6 +15,7 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+from mantlecut import retention, standby
 from mantlecut.seed import DEFAULT_CONFIG, NODES, SLUG, key, seed
 from mantlecut.server import Handler, Server
 from mantlecut.storage import Storage
@@ -87,6 +89,19 @@ def serve(path, demo_time, *, initialize=True):
     if initialize:
         seed(storage)
     with Server(0, storage, ttl_ms=1000) as server:
+        worker = Thread(target=server.serve_forever, kwargs={"poll_interval": .02}, daemon=True)
+        worker.start()
+        try:
+            yield Demo(f"http://127.0.0.1:{server.server_port}", demo_time)
+        finally:
+            server.shutdown()
+            worker.join(timeout=2)
+
+
+@contextmanager
+def serve_standby(path, bundle, demo_time):
+    store = standby.StandbyStore(path, bundle, clock=demo_time)
+    with Server(0, None, ttl_ms=1000, standby_store=store) as server:
         worker = Thread(target=server.serve_forever, kwargs={"poll_interval": .02}, daemon=True)
         worker.start()
         try:
@@ -285,11 +300,125 @@ def reopen(path, demo_time):
         require(demo.status()["confirmed"] == 2, "发布门槛应从持久回执恢复")
 
 
+def standby_recovery(directory, demo_time):
+    """备站落后一版且主站有在途试发时的紧急恢复演练。"""
+    directory = Path(directory)
+    primary_db = directory / "primary.sqlite3"
+    standby_db = directory / "standby.sqlite3"
+
+    # 阶段 0：主站在线，建立稳态与在途试发，并冻结一版稳态保留包给备站。
+    with serve(primary_db, demo_time) as primary:
+        overview = primary.request(LINE)
+        stable_release = overview["channel"]["stable_release"]
+        trial = primary.status(2)
+        require(stable_release == 1 and trial["stage"] == "trial", "演练起点应为稳态发布 1 加在途试发 2")
+        seat_nodes = {s["node"] for s in trial["seats"] if s["trial"]}
+        failed_seat = next(node for node in trial["blockers"] if node in seat_nodes)
+        # 在保留包冻结前新登记一个端：它在主站没有任何领取历史，且不在本轮冻结席位内。
+        fresh = primary.request(LINE + "/subscribers", {"node": "gale-new", "wire": 2, "tags": {"site": "east"}})
+        require(fresh["node"] == "gale-new", "新端在试发期间登记，留在稳态且不进入冻结席位")
+        failed_other, failed_other_key = "gale-new", fresh["key"]
+        bundle = primary.request(LINE + "/retention/export", {})
+        require(bundle["stable_release"] == 1 and bundle["revision"] == 1, "保留包只冻结已切稳的上一版")
+        require(set(bundle["nodes"][0]) >= {"node", "wire", "tags", "key_sha256", "artifact"}, "保留包按端携带制品与凭据摘要")
+        # 备站保留的稳态字节必须与主站同一版本的合成字节逐字节一致。
+        for entry in bundle["nodes"]:
+            preview = primary.request(f"{LINE}/revisions/1/preview?node={entry['node']}")
+            require(preview["sha256"] == entry["artifact"]["sha256"], "保留制品应由主站按端重合成并绑定相同摘要")
+        bundle_bytes = json.dumps(bundle, ensure_ascii=False).encode("utf-8")
+        loaded = retention.load_bundle(json.loads(bundle_bytes.decode("utf-8")))
+        require(loaded["bundle_sha256"] == bundle["bundle_sha256"], "保留包整包摘要应可被独立复核")
+
+    # 阶段 1：边缘代理本地配置丢失，同时主站不可达，只剩备站紧急路径。
+    with serve_standby(standby_db, loaded, demo_time) as standby_site:
+        denied = standby_site.request(LINE + "/releases", {"revision": 1, "fraction": 100}, status=403)
+        require(denied["error"] == "standby_emergency_only", "备站不得承接发布等控制面写入")
+        require(standby_site.pull("ghost-node", token=key(failed_seat), status=401)["error"] == "invalid_key",
+                "备站只认识保留包内登记过的端身份")
+
+        seat_offer = standby_site.pull(failed_seat)
+        other_offer = standby_site.pull(failed_other, token=failed_other_key)
+        for offer in (seat_offer, other_offer):
+            require(offer["mode"] == "standby" and offer["release"] == 1 and offer["revision"] == 1,
+                    "无论是否试发席位，备站都只能让端恢复到落后一版的稳态")
+        require(seat_offer["sha256"] == next(
+            e["artifact"]["sha256"] for e in bundle["nodes"] if e["node"] == failed_seat),
+            "备站下发的就是保留包中的稳态制品")
+        # 同目标未过期领取件幂等重送。
+        require(standby_site.pull(failed_seat) == seat_offer, "备站领取件在未过期前应可重送")
+
+        seat_receipt = standby_site.receipt(failed_seat, seat_offer)
+        other_receipt = standby_site.receipt(failed_other, other_offer, "rejected",
+                                             reason="本地队列排空失败", token=failed_other_key)
+        require(not seat_receipt["replayed"] and other_receipt["result"] == "rejected", "备站分别记录应用与拒绝事实")
+        replay = standby_site.receipt(failed_seat, seat_offer)
+        require(replay["replayed"] and replay["received_ms"] == seat_receipt["received_ms"], "备站回执同样幂等")
+        require(standby_site.receipt(failed_seat, seat_offer, "rejected", reason="改写", status=409)["error"]
+                == "receipt_conflict", "备站不得让不同终态覆盖已记录事实")
+
+    # 阶段 2：主站仍不可达期间，从备站状态库取出可带回主站的应用事实。
+    report = standby.build_report(standby.StandbyStore(standby_db, loaded, clock=demo_time))
+    require({r["node"] for r in report["receipts"]} == {failed_seat, failed_other}, "报告应覆盖全部备站终局回执")
+    require(all(r["release"] == 1 and r["revision"] == 1 for r in report["receipts"]), "报告只包含保留的稳态版本事实")
+
+    # 阶段 3：主站恢复，由原发布链接管；先复核备站带回的事实。
+    with serve(primary_db, demo_time, initialize=False) as primary:
+        tampered = copy.deepcopy(report)
+        tampered["receipts"][0]["sha256"] = "0" * 64
+        require(primary.request(LINE + "/recovery/import", {"report": tampered}, status=409)["error"]
+                == "artifact_unverified", "主站按自己重合成的字节复核，篡改制品不得入账")
+        imported = primary.request(LINE + "/recovery/import", {"report": report})
+        require(imported["imported"] == 2 and imported["duplicates"] == 0, "两类应用事实经复核后落为恢复证据")
+        again = primary.request(LINE + "/recovery/import", {"report": report})
+        require(again["imported"] == 0 and again["duplicates"] == 2, "同一保留包证据重复交接应幂等去重")
+        evidence = primary.request(LINE + "/recovery/evidence")["evidence"]
+        require({e["node"] for e in evidence} == {failed_seat, failed_other}, "恢复证据可按端追查")
+
+        trial_status = primary.status(2)
+        require(failed_seat in trial_status["blockers"], "备站的稳态应用不得顶替在途试发目标，门槛不被推进")
+        require(trial_status["confirmed"] == 1, "发布门槛仍只认主站自己链路的回执")
+
+        # 阶段 4：回主后代理按主站当时目标收敛。备站领取件不属于主站，无法向主站确认。
+        stale_seat = dict(seat_offer)
+        require(primary.receipt(failed_seat, stale_seat, status=404)["error"] == "not_found",
+                "备站序号与制品不在主站领取目录，旧件不能向主站确认")
+        target_offer = primary.pull(failed_seat)
+        require(target_offer["release"] == 2 and target_offer["revision"] == 2,
+                "试发席位回主后应领取在途试发候选，而非停在备站稳态")
+        require(primary.receipt(failed_seat, dict(target_offer, sha256="0" * 64), status=409)["error"]
+                == "digest_mismatch", "主站回执仍以自己发出的字节摘要为准")
+        primary.receipt(failed_seat, target_offer)
+        # 非试发端的当时目标是主站稳态（发布 1，与备站同版）。它在主站没有历史，
+        # 备站拒绝只是恢复证据，主站仍按自己的目标重新发件，由代理在原发布链上处置。
+        non_seat_pull = primary.pull(failed_other, token=failed_other_key)
+        require(non_seat_pull["kind"] == "offer" and non_seat_pull["release"] == 1,
+                "备站拒绝不构成主站终局，主站按当时稳态目标重新发件")
+        primary.receipt(failed_other, non_seat_pull, token=failed_other_key)
+        require(primary.pull(failed_other, token=failed_other_key)["reason"] == "current",
+                "主站链路确认后才进入已收敛的空闲态")
+
+        # 其余阻塞席位补齐后，发布链按自己的证据扩大并切稳，全体端收敛到同一目标。
+        for node in primary.status(2)["blockers"]:
+            primary.receipt(node, primary.pull(node))
+        wide = primary.advance(2, "widen")
+        for node in [s["node"] for s in wide["seats"] if not s["trial"]]:
+            pull = primary.pull(node)
+            if pull["kind"] == "offer":
+                primary.receipt(node, pull)
+        settled = primary.advance(2, "settle")
+        require(settled["stage"] == "stable" and primary.request(LINE)["channel"]["stable_release"] == 2,
+                "切稳仍由原发布链驱动，备站只负责让端先恢复")
+        for node in [*NODES, failed_other]:
+            state = primary.request(f"{LINE}/subscribers/{node}")
+            require(state["target"]["id"] == 2, f"回主收敛后端 {node} 的目标应指向新稳态发布 2")
+
+
 SCENARIOS = {
     "agent-enroll": agent_enroll, "draft-edit": draft_edit, "layered-preview": layered_preview, "seal-check": seal_check,
     "trial-roster": trial_roster, "wire-pull": wire_pull, "pause-resume": pause_resume, "signed-receipt": signed_receipt,
     "widen-settle": widen_and_settle, "withdraw": withdraw, "expire-reject": expire_and_reject,
     "concurrent-receipt": concurrent_receipt, "audit-cursor": audit_cursor, "html-console": html_console, "reopen": reopen,
+    "standby-recovery": standby_recovery,
 }
 
 
@@ -304,6 +433,8 @@ def main():
             demo_time = DemoTime()
             if name == "reopen":
                 reopen(state, demo_time)
+            elif name == "standby-recovery":
+                standby_recovery(directory, demo_time)
             else:
                 with serve(state, demo_time) as demo:
                     SCENARIOS[name](demo)
