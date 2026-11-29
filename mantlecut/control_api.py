@@ -1,4 +1,4 @@
-from . import channels, inspection, revisions, rollout, subscribers
+from . import channels, inspection, revisions, rollout, subscribers, trialfit
 from .errors import missing, Rejected
 
 MAX_NUMBER = 2**63 - 1
@@ -47,6 +47,9 @@ def change(db, now, path, data):
             return revisions.update(db, now, slug, number(revision), value("generation"), value("title"), value("base"), value("layers"))
         case ["channels", slug, "revisions", revision, "seal"]:
             return revisions.seal(db, now, slug, number(revision), value("generation"))
+        case ["channels", slug, "trialfit"]:
+            # 试配只读，经写入入口进入仅为携带样本主体
+            return trialfit.compare(db, slug, data)
         case ["channels", slug, "releases"]:
             return rollout.start(db, now, slug, value("revision"), value("fraction"))
         case ["channels", slug, "releases", release, ("widen" | "settle" | "withdraw") as action]:

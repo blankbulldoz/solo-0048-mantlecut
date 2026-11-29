@@ -5,7 +5,7 @@ def normalize(base, layers):
     return contract.fields(base), selectors.normalize_layers(layers, contract.fields)
 
 
-def resolve(base, layers, tags):
+def merge(base, layers, tags):
     value = base.copy()
     matched = []
     for layer in layers:
@@ -16,6 +16,11 @@ def resolve(base, layers, tags):
                     value.pop(field, None)
                 else:
                     value[field] = replacement
+    return value, matched
+
+
+def resolve(base, layers, tags):
+    value, matched = merge(base, layers, tags)
     contract.enforce(value)
     value.setdefault("compression", "off")
     return value, matched

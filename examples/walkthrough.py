@@ -179,6 +179,65 @@ def trial_roster(demo):
     require(chosen == sorted(NODES, key=lambda node: hashlib.sha256(f"{SLUG}/{trial['id']}/{node}".encode()).digest())[:2], "试发席位应可复算")
 
 
+def trial_fit(demo):
+    layers = [
+        {"id": "west-fast", "priority": 10, "when": {"site": "west"}, "patch": {"poll_ms": 1500, "flush_ms": 6000}},
+        {"id": "edge-gzip", "priority": 20, "when": {"tier": "edge"}, "patch": {"compression": "gzip"}},
+        {"id": "south-window", "priority": 30, "when": {"site": "south"}, "patch": {"flush_ms": 12000}},
+        {"id": "east-pilot", "priority": 40, "when": {"site": "east"}, "patch": {"sampling": 50}},
+    ]
+    draft = demo.draft(layers=layers)
+    samples = [
+        {"group": "west-edge-legacy", "stations": 8, "tags": {"site": "west", "tier": "edge"}, "wire": 1},
+        {"group": "west-core-modern", "stations": 5, "tags": {"site": "west", "tier": "core"}, "wire": 2},
+        {"group": "north-edge-legacy", "stations": 3, "tags": {"site": "north", "tier": "edge"}, "wire": 1},
+        {"group": "north-core-modern", "stations": 4, "tags": {"site": "north", "tier": "core"}, "wire": 2},
+        {"group": "south-core-modern", "stations": 10, "tags": {"site": "south", "tier": "core"}, "wire": 2},
+    ]
+    body = {"drafts": [1, draft["id"]], "samples": samples}
+    report = demo.request(f"{LINE}/trialfit", body)
+    require([item["state"] for item in report["drafts"]] == ["sealed", "draft"], "试配应并列封存版与草稿")
+    by_group = {group["group"]: group for group in report["groups"]}
+    legacy = by_group["west-edge-legacy"]
+    require(legacy["verdict"] == "second_fails" and legacy["results"][1]["error"] == "legacy_compression",
+            "组合触发的协议问题应定位到具体站群")
+    require(legacy["results"][0]["compatible"] and legacy["results"][1]["matched"] == ["west-fast", "edge-gzip"],
+            "同一站群在两稿下应分别判定")
+    require(by_group["north-core-modern"]["verdict"] == "aligned", "两稿一致的站群应标为一致")
+    require(by_group["west-core-modern"]["verdict"] == "diverged", "制品不同的兼容站群应标为分叉")
+    west = next(item for item in report["layer_reports"] if item["draft"] == draft["id"] and item["layer"] == "west-fast")
+    require(west["coverage"] == "observed" and west["incompatible"] == ["west-edge-legacy"],
+            "叠层报告应分开列出已观测不兼容站群")
+    require(west["intersections"] == [{"layer": "edge-gzip", "groups": ["west-edge-legacy"]}],
+            "叠层报告应给出共同命中的交集")
+    east = next(item for item in report["layer_reports"] if item["layer"] == "east-pilot")
+    require(east["coverage"] == "unobserved" and not east["hits"], "无样本命中的叠层应标为未观测")
+    boundary = report["boundary"]
+    kinds = {(item["kind"], tuple(item["layers"])) for item in boundary["unjudged"]}
+    require(("layer", ("east-pilot",)) in kinds and ("intersection", ("edge-gzip", "south-window")) in kinds,
+            "证据边界应列出未观测的叠层与交集")
+    require(boundary["keys"]["site"]["unobserved"] == ["east"], "证据边界应列出样本缺少的取值")
+    require(["west-fast", "edge-gzip"] in boundary["observed_signatures"][1]["matched_sets"],
+            "证据边界应列出样本实际走过的命中组合")
+    require(["west-fast", "south-window"] in [item["layers"] for item in boundary["disjoint_pairs"]],
+            "条件互斥的叠层对应单独标出")
+    summary = report["summary"]
+    require(summary["stations"] == 30 and summary["verdicts"]["second_fails"] == 2, "汇总应统计样本规模与结论分布")
+    require(summary["observed_incompatible"] == [{"draft": 1, "groups": []},
+            {"draft": draft["id"], "groups": ["west-edge-legacy", "north-edge-legacy"]}],
+            "已观测不兼容站群应按稿分列")
+    require(summary["unjudged_combinations"] == 2, "无从判断的组合应计数")
+    same = demo.request(f"{LINE}/trialfit", {"drafts": [1, 1], "samples": samples}, status=422)
+    require(same["error"] == "invalid_drafts", "同一版本不得重复对比")
+    missing = demo.request(f"{LINE}/trialfit", {"drafts": [1, 999], "samples": samples}, status=404)
+    require(missing["error"] == "not_found", "未知版本应返回未找到")
+    duplicated = demo.request(f"{LINE}/trialfit", {"drafts": [1, draft["id"]], "samples": samples + samples}, status=422)
+    require(duplicated["error"] == "duplicate_group", "站群名重复应被拒绝")
+    before = demo.request(LINE)
+    demo.request(f"{LINE}/trialfit", body)
+    require(demo.request(LINE) == before, "试配不应改写配置线状态")
+
+
 def wire_pull(demo):
     demo.advance(2, "withdraw")
     for node, interval in ((LEGACY, "poll_s"), (MODERN, "poll_ms")):
@@ -287,7 +346,7 @@ def reopen(path, demo_time):
 
 SCENARIOS = {
     "agent-enroll": agent_enroll, "draft-edit": draft_edit, "layered-preview": layered_preview, "seal-check": seal_check,
-    "trial-roster": trial_roster, "wire-pull": wire_pull, "pause-resume": pause_resume, "signed-receipt": signed_receipt,
+    "trial-roster": trial_roster, "trial-fit": trial_fit, "wire-pull": wire_pull, "pause-resume": pause_resume, "signed-receipt": signed_receipt,
     "widen-settle": widen_and_settle, "withdraw": withdraw, "expire-reject": expire_and_reject,
     "concurrent-receipt": concurrent_receipt, "audit-cursor": audit_cursor, "html-console": html_console, "reopen": reopen,
 }

@@ -18,7 +18,7 @@ python3 -m mantlecut --seed
 
 ## HTTP 接口
 
-控制面接受 `application/json`，GET 返回 JSON。业务错误包含 `error` 和 `message`，状态冲突使用 409。配置参数约束见 [项目规格](PROJECT_SPEC.md)。完整的请求样本见 [API 样例](examples/requests.md)，演示脚本可在临时实例完成完整交付和撤回。
+控制面接受 `application/json`，GET 返回 JSON。业务错误包含 `error` 和 `message`，状态冲突使用 409。配置参数约束见 [项目规格](PROJECT_SPEC.md)。完整的请求样本见 [API 样例](examples/requests.md)，演示脚本可在临时实例完成完整交付和撤回。接入新机房前，`POST /api/channels/<slug>/trialfit` 可用各站标签组合与协议代际的汇总样本对比两个草稿，报告分开列出已观测不兼容的站群与样本未覆盖的证据边界。
 
 ```sh
 python3 -m examples.walkthrough
