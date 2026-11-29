@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from . import channels, control_api, forms, inspection, revisions, rollout
+from . import channels, control_api, forms, handoffs, inspection, revisions, rollout
 from .errors import Rejected, missing
 from .seed import DEFAULT_CONFIG
 from .view import EVENTS, badge, link, page, pretty, render, table, text
@@ -46,11 +46,15 @@ def _overview(db, slug, token):
         (link(f"{path}/releases/{r['id']}", f"#{r['id']}"), badge(r["stage"]), f"#{r['revision']}", text(_at(r["started_ms"])))
         for r in board["releases"]
     ))
+    table_handoffs = table(("交接", "旧上游", "新上游", "状态"), (
+        (link(f"{path}/handoffs/{h['id']}", f"#{h['id']}"), text(h["old_upstream"]), text(h["new_upstream"]),
+         badge(h["outcome"]) if h["outcome"] else badge("handoff_open")) for h in board["handoffs"]
+    ))
     editor = render("revision_fields", title="", base=pretty(DEFAULT_CONFIG), layers="[]")
     return page(board["channel"]["title"], render(
         "line", title=text(board["channel"]["title"]), slug=text(slug), path=text(path), token=text(token), active=work,
         stable=link(f"{path}/releases/{steady}", f"发布 #{steady}") if steady else '尚无稳态',
-        revisions=table_revisions, nodes=table_nodes, releases=table_releases, editor=editor,
+        revisions=table_revisions, nodes=table_nodes, releases=table_releases, handoffs=table_handoffs, editor=editor,
     ), slug)
 
 
@@ -147,6 +151,58 @@ def _events(db, slug, query):
     return page("审计记录", render("events", events=rows, more=more), slug)
 
 
+def _handoff(db, slug, raw, token):
+    number = control_api.number(raw)
+    data = handoffs.report(db, slug, number)
+    handoff = data["handoff"]
+    frozen = data["evidence"]
+    path = f"/lines/{slug}/handoffs/{number}"
+    if frozen:
+        verdict = frozen["recommendation"]
+        message = frozen["message"]
+        retain = frozen["retain_paths"]
+        counts = frozen["counts"]
+        nodes = frozen["nodes"]
+        blockers = [node for node in nodes if node["status"] != "moved"]
+        source = "结案时冻结的证据快照"
+    else:
+        evaluation = data["evaluation"]
+        verdict = evaluation["recommendation"]
+        message = evaluation["message"]
+        retain = evaluation["retain_paths"]
+        counts = evaluation["counts"]
+        nodes = evaluation["nodes"]
+        blockers = evaluation["blockers"]
+        source = "当前实时评估"
+    roster = table(("订阅端", "结论", "当前目标上游", "最后签收上游", "指向旧上游的叠层", "依据"), (
+        (link(f"/lines/{slug}/subscribers/{node['node']}", node["node"]), badge(node["status"]),
+         text(node["target_upstream"] or "—"), text(node["applied_upstream"] or "—"),
+         text("、".join(node["pinning"]) or "—"), text(node["reason"])) for node in nodes
+    ))
+    pending = table(("尚未迁移", "结论", "依据"), (
+        (text(node["node"] or "发布状态"), badge(node["status"]), text(node["reason"]))
+        for node in blockers
+    ), "全部订阅端已完成迁移")
+    if handoff["outcome"] is None:
+        actions = forms.button(f"{path}/cancel", "取消交接", token, "danger")
+        if data["evaluation"]["ready"]:
+            actions += forms.button(f"{path}/retire", "结案并退役旧上游", token, "primary")
+    else:
+        actions = '<p class="muted">本次交接已结案，证据快照不可更改。</p>'
+    return page(f"上游交接 #{number}", render(
+        "handoff", number=number, opened=text(_at(handoff["opened_ms"])), closed=text(_at(handoff["closed_ms"])),
+        old=text(handoff["old_upstream"]), new=text(handoff["new_upstream"]),
+        state=badge(handoff["outcome"]) if handoff["outcome"] else badge("handoff_open"),
+        verdict=badge(verdict), message=text(message), source=text(source),
+        retain=text("、".join(retain) or "—"),
+        counts=text(" · ".join(f"{label} {counts[key]}" for key, label in (
+            ("moved", "已迁移"), ("pending", "待签收"), ("holds_old", "仍指旧上游"),
+            ("offline", "离线"), ("no_target", "无目标"), ("other_upstream", "其他"),
+        )) + f" · 共 {counts['total']}"),
+        nodes=roster, blockers=pending, actions=actions,
+    ), slug)
+
+
 def read(db, now, path, query, token):
     match path:
         case []:
@@ -159,6 +215,8 @@ def read(db, now, path, query, token):
             return _release(db, slug, number, token)
         case ["lines", slug, "subscribers", node]:
             return _node(db, now, slug, node, token)
+        case ["lines", slug, "handoffs", number]:
+            return _handoff(db, slug, number, token)
         case ["lines", slug, "events"]:
             return _events(db, slug, query)
         case _:
@@ -176,5 +234,7 @@ def form_result(path, result):
             return f"/lines/{slug}/subscribers/{node}", None
         case ["channels", slug, ("revisions" | "releases") as section, *_]:
             return f"/lines/{slug}/{section}/{result['id']}", None
+        case ["channels", slug, "handoffs", *_]:
+            return f"/lines/{slug}/handoffs/{result['handoff']['id']}", None
         case _:
             raise missing("页面")

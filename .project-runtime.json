@@ -69,6 +69,18 @@
     {
       "workflow_id": "reopen",
       "command": "python3 -m examples.walkthrough reopen"
+    },
+    {
+      "workflow_id": "upstream-handoff",
+      "command": "python3 -m examples.walkthrough upstream-handoff"
+    },
+    {
+      "workflow_id": "upstream-retire",
+      "command": "python3 -m examples.walkthrough upstream-retire"
+    },
+    {
+      "workflow_id": "handoff-report",
+      "command": "python3 -m examples.walkthrough handoff-report"
     }
   ]
 }

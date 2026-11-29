@@ -36,3 +36,10 @@
 `GET /api/channels/carbon-ridge/releases/2` 查看试发席位以及当前门槛。控制面发往同一路径的 `widen`、`settle` 或 `withdraw` 子路径，使用空对象 `{}`。创建新的发布向发布集合 POST `{"revision":1,"fraction":40}`，需先结束当前在途发布。
 
 `GET /api/channels/carbon-ridge/events` 查看新到旧的事件号。下一页带 `?before=<next_before>`。
+
+## 上游交接
+
+切换逻辑上游时，先开立一次交接，再发布带新 `upstream` 的稳态。`POST /api/channels/carbon-ridge/handoffs` 传 `{"old_upstream": "collector-main", "new_upstream": "collector-next"}`。`GET /api/channels/carbon-ridge/handoffs/1` 返回逐端证据和退役结论：`recommendation` 为 `retire_old`、`hold_old`、`hold_both` 或 `hold_new`，`retain_paths` 列出应继续保留的路径，`nodes` 中每端带 `status`、当前目标上游、最后签收上游和指向旧上游的叠层。
+
+`POST /api/channels/carbon-ridge/handoffs/1/retire` 只在结论为 `retire_old` 时成功，否则返回 409 `handoff_blocked` 并点名阻挡端；`POST /api/channels/carbon-ridge/handoffs/1/cancel` 随时可结束本轮交接。结案后 `evidence` 保留当时的证据快照。
+

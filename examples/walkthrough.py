@@ -80,6 +80,15 @@ class Demo:
     def status(self, release=2):
         return self.request(f"{LINE}/releases/{release}")
 
+    def handoff(self, old, new, status=200):
+        return self.request(LINE + "/handoffs", {"old_upstream": old, "new_upstream": new}, status=status)
+
+    def ruling(self, number, status=200):
+        return self.request(f"{LINE}/handoffs/{number}", status=status)
+
+    def handoff_action(self, number, action, status=200):
+        return self.request(f"{LINE}/handoffs/{number}/{action}", {}, status=status)
+
 
 @contextmanager
 def serve(path, demo_time, *, initialize=True):
@@ -285,11 +294,121 @@ def reopen(path, demo_time):
         require(demo.status()["confirmed"] == 2, "发布门槛应从持久回执恢复")
 
 
+def test_upstream_handoff(demo):
+    demo.advance(2, "withdraw")
+    opened = demo.handoff("collector-main", "collector-next")
+    number = opened["handoff"]["id"]
+    opening = opened["evaluation"]
+    require(opening["recommendation"] == "hold_old" and opening["retain_paths"] == ["collector-main"], "迁移未开始应保留旧上游")
+    require(demo.handoff("collector-main", "collector-next", status=409)["error"] == "handoff_in_progress", "同线只允许一个未结案交接")
+    require(demo.handoff_action(number, "retire", 409)["error"] == "handoff_blocked", "无迁移证据时不得退役旧上游")
+
+    base = dict(DEFAULT_CONFIG, upstream="collector-next")
+    layers = [{"id": "south-legacy-upstream", "priority": 10, "when": {"site": "south"}, "patch": {"upstream": "collector-main"}}]
+    migration = demo.seal(demo.draft(base=base, layers=layers))
+    candidate = demo.start(migration["id"], 100)
+
+    signed = demo.pull(MODERN)
+    require(payload(signed)["upstream"] == "collector-next", "未命中叠层的端应取到新上游")
+    demo.receipt(MODERN, signed)
+
+    in_flight = demo.pull(LEGACY)
+    require(payload(in_flight)["upstream"] == "collector-next", "候选发布按叠层合成分发")
+    before_withdraw = demo.ruling(number)["evaluation"]
+    require(before_withdraw["recommendation"] == "hold_both", "叠层钉子加已签收新上游应同时保留两条路径")
+    demo.advance(candidate["id"], "withdraw")
+    require(demo.receipt(LEGACY, in_flight, status=409)["error"] == "superseded_offer", "撤回后旧目的回执不得落账")
+
+    after_withdraw = demo.ruling(number)["evaluation"]
+    modern = next(node for node in after_withdraw["nodes"] if node["node"] == MODERN)
+    require(modern["status"] == "holds_old" and modern["applied_upstream"] == "collector-next" and modern["reverted"],
+            "撤回应把曾应用新上游的端拉回稳态旧路径")
+    require("重领稳态核对" in modern["reason"], "撤回造成的迁移证据应提示补领")
+    require(after_withdraw["recommendation"] == "hold_both", "撤回后仍保留新上游的已应用证据，必须双路径保留。")
+
+    demo.request(f"{LINE}/subscribers/{LEGACY}/pause", {"paused": True})
+    redeployed = demo.start(migration["id"], 100)
+
+    final = demo.ruling(number)["evaluation"]
+    require(final["recommendation"] == "hold_both", "叠层钉子与离线端同时存在时须保留新旧两条路径")
+    require(final["retain_paths"] == ["collector-main", "collector-next"], "保留清单应同时列出旧上游和新上游")
+    south = next(node for node in final["nodes"] if node["node"] == "ember-fan")
+    require(south["status"] == "holds_old" and south["pinning"] == ["south-legacy-upstream"], "南区的叠层仍把端钉在旧上游")
+    require(next(node for node in final["nodes"] if node["node"] == MODERN)["status"] == "pending",
+            "重新发布后未签收的端不得直接算作已迁移")
+    offline = next(node for node in final["nodes"] if node["node"] == LEGACY)
+    require(offline["status"] == "offline", "离线端应标为沿用最后应用证据")
+    require(any(blocker["status"] == "release_in_flight" for blocker in final["blockers"]), "在途发布本身也是退役阻挡")
+    require("collector-main" in final["message"], "结论应点名仍需保留的旧上游")
+
+    blocked = demo.handoff_action(number, "retire", 409)
+    require(blocked["error"] == "handoff_blocked" and "collector-main" in blocked["message"], "退役拒绝应给出保留路径")
+    demo.receipt(MODERN, demo.pull(MODERN))
+    require(demo.ruling(number)["evaluation"]["recommendation"] == "hold_both", "仅解除一个阻挡不应改变保留结论")
+
+    demo.advance(redeployed["id"], "withdraw")
+    demo.request(f"{LINE}/subscribers/{LEGACY}/pause", {"paused": False})
+    restored = demo.ruling(number)["evaluation"]
+    require(restored["recommendation"] == "hold_both", "撤回前已应用新上游的端未补领稳态前，新路径仍不可退役")
+    modern = next(node for node in restored["nodes"] if node["node"] == MODERN)
+    require(modern["reverted"] and modern["status"] == "holds_old", "该端应在旧目标上补领核对后再计为迁移")
+    demo.receipt(MODERN, demo.pull(MODERN))
+    settled = demo.ruling(number)["evaluation"]
+    require(settled["retain_paths"] == ["collector-main"], "补领稳态成功后新上游证据清零，只需保留旧路径")
+
+
+def handoff_target_only(demo):
+    demo.advance(2, "withdraw")
+    number = demo.handoff("collector-main", "collector-next")["handoff"]["id"]
+    revision = demo.seal(demo.draft(base=dict(DEFAULT_CONFIG, upstream="collector-next")))
+    demo.start(revision["id"], 20)
+    review = demo.ruling(number)["evaluation"]
+    require(review["recommendation"] == "hold_both", "新发布已在试发但尚无签收时，新路径也应保留")
+    require(review["counts"]["pending"] > 0 and review["counts"]["holds_old"] > 0, "试发外端仍取稳态旧上游")
+    demo.advance(3, "withdraw")
+    require(demo.ruling(number)["evaluation"]["recommendation"] == "hold_old", "撤回未签收的试发后应回到只保留旧路径")
+
+    canceled = demo.handoff_action(number, "cancel")
+    require(canceled["handoff"]["outcome"] == "canceled" and canceled["evidence"]["recommendation"] == "hold_old", "取消应冻结当时的证据")
+    require(demo.handoff_action(number, "cancel", 409)["error"] == "handoff_closed", "结案后不得重复处理")
+    require(demo.request(LINE)["handoffs"][0]["outcome"] == "canceled", "配置线概览应显示交接结论")
+    reopened = demo.handoff("collector-main", "collector-next")
+    require(reopened["handoff"]["id"] == number + 1, "取消后可开立新的交接")
+
+
+def upstream_retire(demo):
+    demo.advance(2, "withdraw")
+    opened = demo.handoff("collector-main", "collector-next")
+    number = opened["handoff"]["id"]
+    revision = demo.seal(demo.draft(base=dict(DEFAULT_CONFIG, upstream="collector-next")))
+    release = demo.start(revision["id"], 100)
+    require(demo.handoff_action(number, "retire", 409)["error"] == "handoff_blocked", "发布在途时不得退役旧上游")
+    for node in NODES:
+        demo.receipt(node, demo.pull(node))
+    demo.advance(release["id"], "widen")
+    demo.advance(release["id"], "settle")
+
+    final = demo.ruling(number)["evaluation"]
+    require(final["recommendation"] == "retire_old" and final["retain_paths"] == ["collector-next"], "全员签收后才可只保留新上游")
+    require(final["counts"]["moved"] == len(NODES), "全部订阅端都应完成迁移")
+    finished = demo.handoff_action(number, "retire")
+    require(finished["handoff"]["outcome"] == "retired" and finished["evidence"]["recommendation"] == "retire_old", "结案应保留可复核证据")
+    events = demo.request(LINE + "/events")["events"]
+    require(any(event["kind"] == "handoff_retired" for event in events), "退役应写入审计序列")
+
+
+def handoff_report_checks(demo):
+    require(demo.ruling(9, status=404)["error"] == "not_found", "不存在的交接应返回未找到")
+    require(demo.handoff("collector-main", "collector-main", status=422)["error"] == "same_upstream", "新旧上游不可相同")
+
+
 SCENARIOS = {
     "agent-enroll": agent_enroll, "draft-edit": draft_edit, "layered-preview": layered_preview, "seal-check": seal_check,
     "trial-roster": trial_roster, "wire-pull": wire_pull, "pause-resume": pause_resume, "signed-receipt": signed_receipt,
     "widen-settle": widen_and_settle, "withdraw": withdraw, "expire-reject": expire_and_reject,
     "concurrent-receipt": concurrent_receipt, "audit-cursor": audit_cursor, "html-console": html_console, "reopen": reopen,
+    "upstream-handoff": test_upstream_handoff, "upstream-retire": upstream_retire,
+    "handoff-target-only": handoff_target_only, "handoff-report": handoff_report_checks,
 }
 
 

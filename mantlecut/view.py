@@ -11,6 +11,12 @@ LABELS = {
     "draft": "草稿", "sealed": "已封存", "open": "已领取", "expired": "已过期",
     "superseded": "目标已变", "applied": "已应用", "rejected": "已拒绝", "paused": "已暂停",
     "enabled": "可取件", "unissued": "未领取",
+    "moved": "已迁新上游", "pending": "待签收", "holds_old": "仍指旧上游",
+    "offline": "离线", "no_target": "无目标", "other_upstream": "其他上游",
+    "release_in_flight": "发布在途",
+    "retired": "旧上游已退役", "canceled": "交接已取消", "handoff_open": "进行中",
+    "retire_old": "可退役旧上游", "hold_old": "保留旧上游", "hold_both": "新旧均保留",
+    "hold_new": "保留新上游",
 }
 
 EVENTS = {
@@ -19,6 +25,7 @@ EVENTS = {
     "revision_sealed": "封存版本", "release_started": "启动试发", "release_wide": "扩大受众",
     "release_stable": "切为稳态", "release_withdrawn": "撤回发布", "offer_issued": "代理领取制品",
     "offer_expired": "领取超时", "offer_superseded": "领取目标变更", "receipt_recorded": "记录应用回执",
+    "handoff_opened": "开立上游交接", "handoff_retired": "退役旧上游", "handoff_canceled": "取消上游交接",
 }
 
 

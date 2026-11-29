@@ -72,6 +72,36 @@ CREATE TABLE IF NOT EXISTS receipts (
     received_ms INTEGER NOT NULL,
     FOREIGN KEY (seq, sha256) REFERENCES offers(seq, sha256)
 );
+CREATE TABLE IF NOT EXISTS upstream_handoffs (
+    id INTEGER PRIMARY KEY,
+    slug TEXT NOT NULL REFERENCES channels(slug),
+    old_upstream TEXT NOT NULL,
+    new_upstream TEXT NOT NULL,
+    opened_ms INTEGER NOT NULL,
+    closed_ms INTEGER,
+    outcome TEXT CHECK (outcome IN ('retired', 'canceled')),
+    evidence TEXT,
+    CHECK (old_upstream != new_upstream),
+    CHECK ((closed_ms IS NULL) = (outcome IS NULL)),
+    CHECK ((evidence IS NULL) = (outcome IS NULL))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS one_open_handoff ON upstream_handoffs(slug) WHERE outcome IS NULL;
+CREATE INDEX IF NOT EXISTS handoffs_by_channel ON upstream_handoffs(slug, id DESC);
+CREATE TABLE IF NOT EXISTS upstream_handoffs (
+    id INTEGER PRIMARY KEY,
+    slug TEXT NOT NULL REFERENCES channels(slug),
+    old_upstream TEXT NOT NULL,
+    new_upstream TEXT NOT NULL,
+    opened_ms INTEGER NOT NULL,
+    closed_ms INTEGER,
+    outcome TEXT CHECK (outcome IN ('retired', 'canceled')),
+    evidence TEXT,
+    CHECK (old_upstream != new_upstream),
+    CHECK ((closed_ms IS NULL) = (outcome IS NULL)),
+    CHECK ((evidence IS NULL) = (outcome IS NULL))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS one_open_handoff ON upstream_handoffs(slug) WHERE outcome IS NULL;
+CREATE INDEX IF NOT EXISTS handoffs_by_channel ON upstream_handoffs(slug, id DESC);
 CREATE TABLE IF NOT EXISTS events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     slug TEXT NOT NULL REFERENCES channels(slug),

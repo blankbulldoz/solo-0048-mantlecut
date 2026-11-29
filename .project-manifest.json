@@ -42,6 +42,10 @@
       "responsibility": "灰度状态切换与门槛"
     },
     {
+      "id": "handoffs",
+      "path": "mantlecut/handoffs.py",
+      "responsibility": "上游迁移交接、逐端证据与退役结论"
+    },    {
       "id": "cohorts",
       "path": "mantlecut/cohorts.py",
       "responsibility": "冻结席位和应用进度"

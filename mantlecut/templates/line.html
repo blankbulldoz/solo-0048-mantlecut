@@ -16,6 +16,10 @@
       <div class="section-head"><h2>发布记录</h2></div>
       $releases
     </section>
+    <section class="panel" id="handoffs">
+      <div class="section-head"><h2>上游交接</h2></div>
+      $handoffs
+    </section>
   </div>
   <aside class="stack">
     <section class="panel current-release">
@@ -39,6 +43,15 @@
         <label>协议代际<select name="wire"><option value="2">2 · 毫秒</option><option value="1">1 · 整数秒</option></select></label>
         <label>标签 JSON<textarea name="tags" rows="3" spellcheck="false">{"site":"west"}</textarea></label>
         <button class="primary">登记并生成领取密钥</button>
+      </form>
+    </details>
+    <details class="panel" id="new-handoff">
+      <summary>开立上游交接</summary>
+      <form method="post" action="$path/handoffs" class="stack">
+        <input type="hidden" name="_token" value="$token">
+        <label>旧上游<input name="old_upstream" pattern="[a-z][a-z0-9\-]{0,47}" required></label>
+        <label>新上游<input name="new_upstream" pattern="[a-z][a-z0-9\-]{0,47}" required></label>
+        <button class="primary">记录迁移起点</button>
       </form>
     </details>
   </aside>

@@ -5,7 +5,7 @@ from pathlib import Path
 
 from .errors import Rejected
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 class Storage:
@@ -16,6 +16,10 @@ class Storage:
         with self.connection() as db:
             current = db.execute("PRAGMA user_version").fetchone()[0]
             if current == 0:
+                script = Path(__file__).with_name("schema.sql").read_text(encoding="utf-8")
+                db.executescript(f"BEGIN IMMEDIATE;\n{script}\nPRAGMA user_version = {SCHEMA_VERSION};\nCOMMIT;")
+            elif current < SCHEMA_VERSION:
+                # 版本 1 到 2 只新增 upstream_handoffs 表，旧库中的发布、领取和回执原样保留。
                 script = Path(__file__).with_name("schema.sql").read_text(encoding="utf-8")
                 db.executescript(f"BEGIN IMMEDIATE;\n{script}\nPRAGMA user_version = {SCHEMA_VERSION};\nCOMMIT;")
             elif current != SCHEMA_VERSION:

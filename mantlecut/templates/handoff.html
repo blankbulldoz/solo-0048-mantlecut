@@ -1,0 +1,24 @@
+<header class="heading">
+  <div><p class="eyebrow">上游交接 #$number · 开立 $opened</p><h1>$old → $new</h1></div>
+  <div class="meta">$state</div>
+</header>
+<div class="workspace">
+  <div class="stack">
+    <section class="panel">
+      <div class="section-head"><h2>逐端迁移证据</h2><span class="muted">$counts</span></div>
+      $nodes
+    </section>
+    <section class="panel">
+      <div class="section-head"><h2>尚未迁移</h2></div>
+      $blockers
+    </section>
+  </div>
+  <aside class="panel current-release">
+    <h2>退役结论</h2>
+    <div class="meta">$verdict <span class="muted">$source</span></div>
+    <p class="waiting">$message</p>
+    <p class="steady">应保留路径 <strong>$retain</strong></p>
+    <p class="muted">结案时间 $closed</p>
+    <div class="actions">$actions</div>
+  </aside>
+</div>
