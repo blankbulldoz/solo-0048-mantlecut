@@ -5,7 +5,23 @@ from pathlib import Path
 
 from .errors import Rejected
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+
+# 代际 1 库到代际 2：登记端与领取件补上能力快照列。既有行按登记时协议取默认能力
+# （代际 1 仅 off，代际 2 接受两种压缩且批量上限为上限值）。
+MIGRATIONS = {1: (
+    "ALTER TABLE subscribers ADD COLUMN capabilities TEXT NOT NULL DEFAULT '{}'",
+    "ALTER TABLE subscribers ADD COLUMN capability_seq INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE offers ADD COLUMN capabilities TEXT NOT NULL DEFAULT '{}'",
+    "ALTER TABLE offers ADD COLUMN capability_seq INTEGER NOT NULL DEFAULT 0",
+    """UPDATE subscribers SET capabilities = CASE wire
+         WHEN 1 THEN '{"compression":["off"],"max_burst":16384}'
+         ELSE '{"compression":["off","gzip"],"max_burst":16384}' END""",
+    """UPDATE offers SET capabilities = (SELECT s.capabilities FROM subscribers s
+         WHERE s.slug = offers.slug AND s.node = offers.node),
+         capability_seq = (SELECT s.capability_seq FROM subscribers s
+         WHERE s.slug = offers.slug AND s.node = offers.node)""",
+)}
 
 
 class Storage:
@@ -18,6 +34,9 @@ class Storage:
             if current == 0:
                 script = Path(__file__).with_name("schema.sql").read_text(encoding="utf-8")
                 db.executescript(f"BEGIN IMMEDIATE;\n{script}\nPRAGMA user_version = {SCHEMA_VERSION};\nCOMMIT;")
+            elif current in MIGRATIONS:
+                steps = "".join(f"{step};\n" for step in MIGRATIONS[current])
+                db.executescript(f"BEGIN IMMEDIATE;\n{steps}PRAGMA user_version = {SCHEMA_VERSION};\nCOMMIT;")
             elif current != SCHEMA_VERSION:
                 raise RuntimeError(f"状态库版本 {current} 不受当前服务支持")
             db.execute("PRAGMA journal_mode = WAL")

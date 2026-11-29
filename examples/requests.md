@@ -19,15 +19,24 @@
 }
 ```
 
-`GET /api/channels/carbon-ridge/revisions/2/preview?node=reed-aux` 预览种子版本和订阅端。压缩层只命中北区订阅端。查询 `preflight` 可获取版本在当前登记人群中的所有兼容问题。
+`GET /api/channels/carbon-ridge/revisions/2/preview?node=reed-aux` 预览种子版本和订阅端。压缩层只命中北区订阅端。查询 `preflight` 可获取版本在当前登记人群中的所有兼容问题，`endpoints` 逐端列出所报能力、有效值、是否可用与阻挡原因。
 
 `POST /api/channels/carbon-ridge/revisions/3/seal` 检查并封存演示草稿。传 `{"generation":1}`。复制封存版则在创建草稿的入口使用 `{"title":"复核副本","source_id":1}`。
 
 ## 代理取件
 
-`POST /agents/carbon-ridge/agate-west/pull`，使用 JSON 主体 `{}` 和头 `Authorization: Bearer mantlecut-demo-agate-west`。`agate-west` 是代际 1，`fir-remote` 是代际 2。两个端均可使用各自的演示密钥 `mantlecut-demo-<订阅端ID>`。已有端可能直接收到 `current`，可先创建新发布或注册新端体验领取。若收到 `offer`，解码制品并比对摘要。
+`POST /agents/carbon-ridge/agate-west/pull`，使用 JSON 主体 `{}` 和头 `Authorization: Bearer mantlecut-demo-agate-west`。`agate-west` 是代际 1，`fir-remote` 是代际 2。两个端均可使用各自的演示密钥 `mantlecut-demo-<订阅端ID>`。已有端可能直接收到 `current`，可先创建新发布或注册新端体验领取。领取响应携带发放时的 `capability_seq` 与 `capabilities`。若收到 `offer`，解码制品并比对摘要；若收到 `capability_mismatch`，表示当前配置超出端已报能力，需改报能力或调整配置。
 
-`POST /agents/carbon-ridge/agate-west/receipts` 使用同一凭据。主体中 `seq` 和 `sha256` 从自己的取件响应取值。提交 `result: "applied"` 表示已应用。提交 `result: "rejected"` 时附带 `reason`。
+登记时可带 `capabilities`，例如 `{"compression": ["off"], "max_burst": 64}`；省略按协议取默认。代理在领取后、签收前改报能力：
+
+```
+POST /agents/carbon-ridge/reed-aux/capabilities
+{"capabilities": {"compression": ["off", "gzip"], "max_burst": 48}}
+```
+
+改报成功后 `capability_seq` 递增，旧领取件不能再签收（`capabilities_changed`），重新 `pull` 会按新能力发件。
+
+`POST /agents/carbon-ridge/agate-west/receipts` 使用同一凭据。主体中 `seq` 和 `sha256` 从自己的取件响应取值。提交 `result: "applied"` 表示已应用。提交 `result: "rejected"` 时附带 `reason`。回执响应返回当时接受的 `capability_seq`。
 
 代理单路处理领取件。应用前应校验摘要，验证尚在到期窗口内并防止旧领取件覆盖本地较高序号的应用结果。收到目标变化或过期的拒绝后，重新查询下发目标。
 

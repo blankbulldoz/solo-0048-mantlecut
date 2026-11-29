@@ -1,6 +1,7 @@
 import base64
 import hashlib
 
+from . import capabilities as capability
 from .documents import canonical
 from .errors import Rejected
 from .rules import resolve
@@ -25,10 +26,24 @@ def encode(value, protocol):
     return canonical(data).encode("utf-8")
 
 
-def compile_for(base, layers, tags, protocol):
+def compile_for(base, layers, tags, protocol, caps=None):
+    caps = caps or capability.normalize(None, protocol)
     value, matched = resolve(base, layers, tags)
     payload = encode(value, protocol)
+    capability.check(value, caps)
     return value, matched, payload
+
+
+def usable(base, layers, tags, protocol, caps=None):
+    """按端能力试算；协议可表达性优先，其后核对端上报的压缩与批量上限。"""
+    caps = caps or capability.normalize(None, protocol)
+    value, matched = resolve(base, layers, tags)
+    try:
+        encode(value, protocol)
+        capability.check(value, caps)
+    except Rejected as exc:
+        return {"usable": False, "matched": matched, "effective": value, "error": exc.code, "message": str(exc)}
+    return {"usable": True, "matched": matched, "effective": value}
 
 
 def pack(payload):

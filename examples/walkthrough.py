@@ -72,6 +72,10 @@ class Demo:
     def pull(self, node, *, token=None, status=200):
         return self.request(f"/agents/{SLUG}/{node}/pull", {}, token=token or key(node), status=status)
 
+    def report(self, node, capabilities, *, token=None, status=200):
+        return self.request(f"/agents/{SLUG}/{node}/capabilities", {"capabilities": capabilities},
+                            token=token or key(node), status=status)
+
     def receipt(self, node, offer, result="applied", *, reason=None, token=None, status=200):
         return self.request(f"/agents/{SLUG}/{node}/receipts", {
             "seq": offer["seq"], "sha256": offer["sha256"], "result": result, "reason": reason,
@@ -212,6 +216,93 @@ def signed_receipt(demo):
     require(demo.receipt(node, offer, "rejected", reason="执行拒绝", status=409)["error"] == "receipt_conflict", "重送不得改写终态")
 
 
+def capability_check(demo):
+    demo.advance(2, "withdraw")
+    config = dict(DEFAULT_CONFIG, compression="gzip")
+    gzip_edge = {"id": "edge-compress", "priority": 10, "when": {"tier": "edge"}, "patch": {"compression": "gzip"}}
+    large_edge = {"id": "large-burst", "priority": 20, "when": {"site": "north"}, "patch": {"burst": 56}}
+    mixed = demo.draft(base=config, layers=[gzip_edge, large_edge])
+
+    report = demo.request(f"{LINE}/revisions/{mixed['id']}/preflight")
+    outcomes = {item["node"]: item for item in report["endpoints"]}
+    require(outcomes[LEGACY]["error"] == "legacy_compression", "代际 1 端应显示无法表达压缩")
+    require(outcomes[MODERN]["usable"] and outcomes[MODERN]["compression"] == "gzip", "代际 2 端应能取 gzip 配置")
+    require(outcomes["ember-fan"]["usable"], "空余容量足够的端应可用")
+    require(outcomes["moraine-hub"]["error"] == "legacy_compression", "未报压缩能力的旧端也应指名阻挡")
+    require(outcomes["reed-aux"]["error"] == "burst_over_capability", "批量超过端上限应被阻挡")
+    require(demo.seal(mixed, 409)["error"] == "compatibility_blocked", "任何端受阻都阻止封存")
+
+    require(demo.request(LINE + "/subscribers", {
+        "node": "narrow-batch", "wire": 2, "tags": {"site": "east"},
+        "capabilities": {"compression": ["off"], "max_burst": 16},
+    }, status=409)["error"] == "subscriber_incompatible", "登记时按所报能力拒绝不可用版本")
+    added = demo.request(LINE + "/subscribers", {
+        "node": "narrow-batch", "wire": 2, "tags": {"site": "east"},
+        "capabilities": {"compression": ["off"], "max_burst": 64},
+    })
+    require(added["capabilities"] == {"compression": ["off"], "max_burst": 64}, "登记可携带端能力")
+
+    demo.report(LEGACY, {"compression": ["off", "gzip"]}, status=422)
+    demo.report(MODERN, {"compression": ["gzip"]}, status=422)
+    demo.report(MODERN, {"max_burst": 0}, status=422)
+
+
+def capability_change(demo):
+    demo.advance(2, "withdraw")
+    layer = {"id": "gzip-north", "priority": 10, "when": {"site": "north"}, "patch": {"compression": "gzip"}}
+    target = "reed-aux"
+    original = demo.seal(demo.draft(layers=[layer]))
+    trial = demo.start(original["id"], 100)
+    require(all(seat["trial"] for seat in trial["seats"]), "全量试发便于逐端改报")
+
+    report = demo.request(f"{LINE}/revisions/{original['id']}/preflight")
+    outcomes = {item["node"]: item for item in report["endpoints"]}
+    require(outcomes[target]["usable"] and outcomes[target]["compression"] == "gzip", "北区端应接受压缩配置")
+
+    in_flight = demo.pull(target)
+    require(in_flight["kind"] == "offer" and payload(in_flight)["compression"] == "gzip", "改报前按原能力发件")
+    require(in_flight["capability_seq"] == 0 and in_flight["capabilities"]["max_burst"] == 48, "领取件应携带接受的能力")
+
+    reported = demo.report(target, {"compression": ["off"], "max_burst": 32})
+    require(reported["capability_seq"] == 1 and reported["capabilities"]["compression"] == ["off"], "能力代次应递增")
+    require(demo.receipt(target, in_flight, status=409)["error"] == "capabilities_changed", "旧能力领取件不得签收")
+
+    blocked = demo.pull(target)
+    require(blocked["kind"] == "idle" and blocked["reason"] == "capability_mismatch"
+            and blocked["error"] == "compression_unsupported", "改报后不足的能力应显式说明而非复用旧件")
+    require(not any(event["kind"] == "offer_issued" and event["detail"].get("capability_seq") == 1
+                    for event in demo.request(LINE + "/events")["events"]), "能力不足时不发新件")
+
+    demo.report(target, {"compression": ["off", "gzip"], "max_burst": 32})
+    reissued = demo.pull(target)
+    require(reissued["seq"] > in_flight["seq"] and payload(reissued)["compression"] == "gzip", "改报后按新能力重发")
+    require(reissued["capability_seq"] == 2 and reissued["capabilities"]["max_burst"] == 32, "新领取件记录新能力代次")
+    require(demo.receipt(target, reissued)["capability_seq"] == 2, "回执返回当时接受的能力代次")
+
+    history = demo.request(f"{LINE}/subscribers/{target}")
+    states = {offer["seq"]: offer for offer in history["offers"]}
+    require(states[in_flight["seq"]]["state"] == "superseded" and not states[in_flight["seq"]]["current"],
+            "改报后旧领取件保留原能力并标记失效")
+    require(states[reissued["seq"]]["current"] and states[reissued["seq"]]["capabilities"]["max_burst"] == 32,
+            "历史签收解释应显示当时能力")
+    events = demo.request(LINE + "/events")["events"]
+    require({"capabilities_reported", "offer_blocked"} <= {event["kind"] for event in events}, "改报与阻挡应进入审计")
+
+    demo.report(target, {"compression": ["off", "gzip"], "max_burst": 48})
+    restated = demo.pull(target)
+    require(restated["kind"] == "offer" and restated["seq"] > reissued["seq"], "已签收端能力变化后应重新发件")
+    require(payload(restated)["compression"] == "gzip" and restated["capability_seq"] == 3,
+            "能力扩大后按新快照重新发件")
+    require(demo.pull(target) == restated, "同一新能力下重发件应幂等")
+    require(demo.receipt(target, restated)["capability_seq"] == 3, "后续回执引用最新能力代次")
+
+    demo.advance(trial["id"], "withdraw")
+    fresh = demo.seal(demo.draft(layers=[layer]))
+    demo.start(fresh["id"], 100)
+    require(payload(demo.pull(target))["compression"] == "gzip", "新发件沿用已改报能力")
+    require(demo.pull(MODERN)["kind"] == "offer", "未改报端仍按登记能力取件")
+
+
 def widen_and_settle(demo):
     require(demo.advance(2, "widen", 409)["error"] == "receipts_pending", "试发未确认应阻挡扩大")
     result = complete(demo, 2)
@@ -288,6 +379,7 @@ def reopen(path, demo_time):
 SCENARIOS = {
     "agent-enroll": agent_enroll, "draft-edit": draft_edit, "layered-preview": layered_preview, "seal-check": seal_check,
     "trial-roster": trial_roster, "wire-pull": wire_pull, "pause-resume": pause_resume, "signed-receipt": signed_receipt,
+    "capability-check": capability_check, "capability-change": capability_change,
     "widen-settle": widen_and_settle, "withdraw": withdraw, "expire-reject": expire_and_reject,
     "concurrent-receipt": concurrent_receipt, "audit-cursor": audit_cursor, "html-console": html_console, "reopen": reopen,
 }

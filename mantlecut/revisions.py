@@ -1,6 +1,6 @@
 import json
 
-from . import channels, events, rules, subscribers, wire
+from . import capabilities, channels, events, rules, subscribers, wire
 from .documents import canonical
 from .errors import Rejected, conflict, missing
 from .inputs import integer, short_text
@@ -64,17 +64,23 @@ def update(db, now, slug, number, generation, title, base, layers):
 
 def preflight(db, revision):
     failures = []
+    endpoints = []
     try:
         rules.resolve(revision["base"], revision["layers"], {})
     except Rejected as exc:
         failures.append({"node": None, "error": exc.code, "message": str(exc)})
-    endpoints = subscribers.list_subscribers(db, revision["slug"])
-    for endpoint in endpoints:
-        try:
-            wire.compile_for(revision["base"], revision["layers"], endpoint["tags"], endpoint["wire"])
-        except Rejected as exc:
-            failures.append({"node": endpoint["node"], "error": exc.code, "message": str(exc)})
-    return {"checked": len(endpoints), "failures": failures}
+    for endpoint in subscribers.list_subscribers(db, revision["slug"]):
+        outcome = wire.usable(revision["base"], revision["layers"], endpoint["tags"], endpoint["wire"], endpoint["capabilities"])
+        endpoints.append({
+            "node": endpoint["node"], "wire": endpoint["wire"], "capabilities": endpoint["capabilities"],
+            "matched": outcome["matched"], "usable": outcome["usable"],
+            "compression": outcome["effective"].get("compression", "off"),
+            "burst": outcome["effective"].get("burst"),
+            "error": outcome.get("error"), "message": outcome.get("message"),
+        })
+        if not outcome["usable"]:
+            failures.append({"node": endpoint["node"], "error": outcome["error"], "message": outcome["message"]})
+    return {"checked": len(endpoints), "failures": failures, "endpoints": endpoints}
 
 
 def seal(db, now, slug, number, generation):
@@ -93,8 +99,13 @@ def preview(db, slug, number, node):
     revision = get(db, slug, number)
     subscriber = subscribers.get(db, slug, node)
     value, matches = rules.resolve(revision["base"], revision["layers"], subscriber["tags"])
-    result = {"revision": number, "node": node, "wire": subscriber["wire"], "effective": value, "matched": matches}
+    result = {
+        "revision": number, "node": node, "wire": subscriber["wire"],
+        "capabilities": subscriber["capabilities"], "capability_seq": subscriber["capability_seq"],
+        "effective": value, "matched": matches,
+    }
     try:
+        capabilities.check(value, subscriber["capabilities"])
         payload = wire.encode(value, subscriber["wire"])
     except Rejected as exc:
         return dict(result, compatible=False, error=exc.code, message=str(exc))

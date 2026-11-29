@@ -19,7 +19,8 @@ def to_control(path, form):
         case ["channels"]:
             return path, {"slug": value("slug"), "title": value("title")}
         case ["channels", _, "subscribers"]:
-            return path, {"node": value("node"), "wire": number(value("wire", "")), "tags": parse(value("tags", "{}"))}
+            return path, {"node": value("node"), "wire": number(value("wire", "")),
+                          "tags": parse(value("tags", "{}")), "capabilities": parse(value("capabilities", "{}"))}
         case ["channels", _, "subscribers", _, "pause"]:
             if value("paused") not in {"true", "false"}:
                 raise Rejected("invalid_pause", "订阅端操作无效")

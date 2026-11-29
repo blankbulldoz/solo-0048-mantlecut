@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import json
 
 from . import channels, control_api, forms, inspection, revisions, rollout
 from .errors import Rejected, missing
@@ -10,6 +11,12 @@ def _at(value):
     if value is None:
         return "—"
     return datetime.fromtimestamp(value / 1000, timezone.utc).strftime("%m-%d %H:%M:%S UTC")
+
+
+def _capabilities(value):
+    if isinstance(value, (str, bytes)):
+        value = json.loads(value)
+    return "压缩 " + "、".join(value["compression"]) + f" · 批量上限 {value['max_burst']}"
 
 
 def _channel_index(db, token):
@@ -37,9 +44,11 @@ def _overview(db, slug, token):
          text(f"#{r['source_id']}" if r["source_id"] else "—"), text(_at(r["sealed_ms"])))
         for r in board["revisions"]
     ))
-    table_nodes = table(("订阅端", "状态", "协议", "标签"), (
+    table_nodes = table(("订阅端", "状态", "协议", "可用配置", "标签"), (
         (link(f"{path}/subscribers/{s['node']}", s["node"]), badge("paused" if s["paused"] else "enabled"),
-         f"v{s['wire']}", text(" · ".join(f"{key}={value}" for key, value in s["tags"].items()) or "—"))
+         f"v{s['wire']}",
+         text("压缩 " + "、".join(s["capabilities"]["compression"]) + f" · 批量上限 {s['capabilities']['max_burst']}"),
+         text(" · ".join(f"{key}={value}" for key, value in s["tags"].items()) or "—"))
         for s in board["subscribers"]
     ))
     table_releases = table(("发布", "阶段", "版本", "起始时间"), (
@@ -76,9 +85,14 @@ def _revision(db, now, slug, raw, token, query):
                                  hits=text(" → ".join(outcome["matched"]) or "仅使用基底"),
                                  message=text(outcome.get("message", "协议可表达")), payload=text(outcome.get("payload", "—")))
     report = revisions.preflight(db, data)
-    compatibility = table(("来源", "阻挡原因"), (
+    compatibility = table(("来源", "能力", "有效值", "结果"), (
+        (text(item["node"] or "基底"), text("—" if item["node"] is None else _capabilities(item["capabilities"])),
+         text("—" if item["node"] is None else f"压缩 {item['compression']} · 批量 {item['burst']}"),
+         text("可用") if item["usable"] else text(item["message"]))
+        for item in report["endpoints"]
+    ), "尚无登记端") + table(("来源", "阻挡原因"), (
         (text(item["node"] or "基底"), text(item["message"])) for item in report["failures"]
-    ), "全部已登记端可用")
+    ), "全部已登记端按所报能力可用")
     if data["signature"]:
         editor = render("sealed", base=pretty(data["base"]), layers=pretty(data["layers"]), signature=text(data["signature"]))
         actions = render("sealed_actions", line=text(line), token=text(token), revision=number, fork=text(f"{data['title'][:75]} · 副本"))
@@ -123,16 +137,28 @@ def _node(db, now, slug, node, token):
     status = inspection.subscriber_state(db, now, slug, node)
     subscriber = status["subscriber"]
     target = status["target"]
-    entries = table(("领取件", "发布／版本", "状态", "摘要", "签收时间", "原因"), (
-        (f"#{offer['seq']}", f"#{offer['release']} / #{offer['revision']}", badge(offer["state"]),
+    entries = table(("领取件", "发布／版本", "发放能力", "状态", "摘要", "签收时间", "原因"), (
+        (f"#{offer['seq']}", f"#{offer['release']} / #{offer['revision']}",
+         text(f"#{offer['capability_seq']} · " + _capabilities(offer["capabilities"])
+              if offer["current"] else f"#{offer['capability_seq']} · " + text("已改为当前能力")),
+         badge(offer["state"]),
          f'<code title="{text(offer["sha256"])}">{text(offer["sha256"][:12])}</code>', text(_at(offer["received_ms"])),
          text(offer["reason"] or "—")) for offer in status["offers"]
     ))
     paused = subscriber["paused"]
+    delivery = status["delivery"]
+    if delivery is None:
+        readiness = "端已暂停或无适用发布"
+    elif delivery["usable"]:
+        readiness = f"当前目标可用（压缩 {delivery['compression']} · 批量 {delivery['burst']}）"
+    else:
+        readiness = f"当前目标超出端能力：{delivery['message']}"
     action = forms.button(f"/lines/{slug}/subscribers/{node}/pause", "恢复取件" if paused else "暂停取件", token,
                           paused="false" if paused else "true")
     return page(node, render("subscriber", node=text(node), state=badge("paused" if paused else "enabled"),
                 wire=subscriber["wire"], tags=pretty(subscriber["tags"]),
+                capabilities=pretty(subscriber["capabilities"]), capability_seq=subscriber["capability_seq"],
+                readiness=text(readiness),
                 target=link(f"/lines/{slug}/releases/{target['id']}", f"发布 #{target['id']}") if target else "暂无适用发布",
                 offers=entries, action=action), slug)
 

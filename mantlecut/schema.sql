@@ -21,6 +21,8 @@ CREATE TABLE IF NOT EXISTS subscribers (
     node TEXT NOT NULL,
     tags TEXT NOT NULL,
     wire INTEGER NOT NULL CHECK (wire IN (1, 2)),
+    capabilities TEXT NOT NULL DEFAULT '{}',
+    capability_seq INTEGER NOT NULL DEFAULT 0,
     key_sha256 TEXT NOT NULL,
     paused INTEGER NOT NULL DEFAULT 0 CHECK (paused IN (0, 1)),
     PRIMARY KEY (slug, node)
@@ -54,6 +56,8 @@ CREATE TABLE IF NOT EXISTS offers (
     node TEXT NOT NULL,
     release INTEGER NOT NULL REFERENCES releases(id),
     sha256 TEXT NOT NULL,
+    capabilities TEXT NOT NULL,
+    capability_seq INTEGER NOT NULL,
     payload BLOB NOT NULL,
     issued_ms INTEGER NOT NULL,
     expires_ms INTEGER NOT NULL,

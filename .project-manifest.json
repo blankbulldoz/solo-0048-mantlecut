@@ -17,6 +17,11 @@
       "responsibility": "登记身份、协议兼容及暂停取件"
     },
     {
+      "id": "capabilities",
+      "path": "mantlecut/capabilities.py",
+      "responsibility": "端能力规范化、快照与可用性判定"
+    },
+    {
       "id": "contract",
       "path": "mantlecut/contract.py",
       "responsibility": "配置字段、单位和跨字段约束"
@@ -399,6 +404,54 @@
       "success": "继续使用原领取件并更新门槛",
       "failure": "带过期或目标已变的凭据无法新记",
       "verification": "python3 -m examples.walkthrough reopen"
+    },
+    {
+      "id": "capability-negotiate",
+      "name": "端能力协商",
+      "module_ids": [
+        "control_api",
+        "agent_api",
+        "subscribers",
+        "capabilities",
+        "wire",
+        "revisions",
+        "offers",
+        "receipts"
+      ],
+      "entry": "登记或改报能力",
+      "steps": [
+        "登记时上报能力并核对现行版本",
+        "按端能力预检与封存",
+        "领取后签收前改报能力",
+        "检查旧件、重发件与后续新发件"
+      ],
+      "success": "各端按当时接受的能力取得可用配置",
+      "failure": "能力不足的配置被指名阻挡且旧能力领取件不能签收",
+      "verification": "python3 -m examples.walkthrough capability-check"
+    },
+    {
+      "id": "capability-change",
+      "name": "改报能力",
+      "module_ids": [
+        "control_api",
+        "agent_api",
+        "subscribers",
+        "capabilities",
+        "wire",
+        "revisions",
+        "offers",
+        "receipts"
+      ],
+      "entry": "领取后改报",
+      "steps": [
+        "领取件绑定能力快照",
+        "签收前改报能力",
+        "旧件失效并重发",
+        "后续发布沿用新能力"
+      ],
+      "success": "领取和回执可追溯当时接受的能力",
+      "failure": "能力不足的配置被指名阻挡且旧能力领取件不能签收",
+      "verification": "python3 -m examples.walkthrough capability-change"
     }
   ],
   "complexity": {

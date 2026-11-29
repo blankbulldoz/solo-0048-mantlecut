@@ -24,9 +24,11 @@ def accept(db, now, subscriber, seq, fingerprint, result, reason):
     if existing:
         if (existing["result"], existing["reason"]) != (result, reason):
             raise conflict("receipt_conflict", "领取件已有不同终态回执")
-        return dict(existing, replayed=True)
+        return dict(existing, capability_seq=offer["capability_seq"], replayed=True)
     if subscriber["paused"]:
         raise conflict("paused_subscriber", "订阅端处于暂停状态")
+    if offer["capability_seq"] != subscriber["capability_seq"]:
+        raise conflict("capabilities_changed", "领取件按旧能力发放，请重新领取后签收")
     if offer["state"] == "expired" or (offer["state"] == "open" and offer["expires_ms"] <= now):
         raise conflict("offer_expired", "领取件已过期，请重新领取")
     desired = targets.for_node(db, slug, node)
@@ -35,4 +37,5 @@ def accept(db, now, subscriber, seq, fingerprint, result, reason):
     db.execute("INSERT INTO receipts(seq, sha256, result, reason, received_ms) VALUES (?, ?, ?, ?, ?)", (seq, fingerprint, result, reason, now))
     db.execute("UPDATE offers SET state = ? WHERE seq = ?", (result, seq))
     events.record(db, slug, now, "receipt_recorded", node=node, seq=seq, release=offer["release"], result=result)
-    return {"seq": seq, "sha256": fingerprint, "result": result, "reason": reason, "received_ms": now, "replayed": False}
+    return {"seq": seq, "sha256": fingerprint, "result": result, "reason": reason, "received_ms": now,
+            "capability_seq": offer["capability_seq"], "replayed": False}

@@ -69,6 +69,14 @@
     {
       "workflow_id": "reopen",
       "command": "python3 -m examples.walkthrough reopen"
+    },
+    {
+      "workflow_id": "capability-check",
+      "command": "python3 -m examples.walkthrough capability-check"
+    },
+    {
+      "workflow_id": "capability-change",
+      "command": "python3 -m examples.walkthrough capability-change"
     }
   ]
 }

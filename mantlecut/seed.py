@@ -3,11 +3,11 @@ from . import channels, offers, receipts, revisions, rollout, subscribers
 SLUG = "carbon-ridge"
 DEFAULT_CONFIG = {"poll_ms": 2000, "flush_ms": 8000, "inflight": 64, "burst": 24, "upstream": "collector-main", "sampling": 100}
 NODES = {
-    "agate-west": ({"site": "west", "tier": "edge"}, 1),
-    "fir-remote": ({"site": "west", "tier": "edge"}, 2),
-    "ember-fan": ({"site": "south", "tier": "core"}, 2),
-    "moraine-hub": ({"site": "south", "tier": "core"}, 1),
-    "reed-aux": ({"site": "north", "tier": "edge"}, 2),
+    "agate-west": ({"site": "west", "tier": "edge"}, 1, {"compression": ["off"], "max_burst": 16384}),
+    "fir-remote": ({"site": "west", "tier": "edge"}, 2, {"compression": ["off", "gzip"], "max_burst": 16384}),
+    "ember-fan": ({"site": "south", "tier": "core"}, 2, {"compression": ["off", "gzip"], "max_burst": 64}),
+    "moraine-hub": ({"site": "south", "tier": "core"}, 1, {"compression": ["off"], "max_burst": 16384}),
+    "reed-aux": ({"site": "north", "tier": "edge"}, 2, {"compression": ["off", "gzip"], "max_burst": 48}),
 }
 
 
@@ -20,8 +20,8 @@ def seed(storage):
         if db.execute("SELECT 1 FROM channels LIMIT 1").fetchone():
             return False
         channels.create(db, now, SLUG, "脊线采集")
-        for node, (tags, protocol) in NODES.items():
-            subscribers.register(db, now, SLUG, node, tags, protocol, demo_key=key(node))
+        for node, (tags, protocol, capabilities) in NODES.items():
+            subscribers.register(db, now, SLUG, node, tags, protocol, capabilities=capabilities, demo_key=key(node))
         layers = [{"id": "west-colder", "priority": 10, "when": {"site": "west"}, "patch": {"sampling": 70}}]
         initial = revisions.create(db, now, SLUG, "稳态 · 主采集窗口", DEFAULT_CONFIG, layers)
         revisions.seal(db, now, SLUG, initial["id"], initial["generation"])

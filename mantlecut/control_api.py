@@ -38,7 +38,8 @@ def change(db, now, path, data):
         case ["channels"]:
             return channels.create(db, now, value("slug"), value("title"))
         case ["channels", slug, "subscribers"]:
-            return subscribers.register(db, now, slug, value("node"), value("tags"), value("wire"))
+            return subscribers.register(db, now, slug, value("node"), value("tags"), value("wire"),
+                                        capabilities=value("capabilities"))
         case ["channels", slug, "subscribers", node, "pause"]:
             return subscribers.change_pause(db, now, slug, node, value("paused"))
         case ["channels", slug, "revisions"]:
