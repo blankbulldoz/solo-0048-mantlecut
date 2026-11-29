@@ -52,6 +52,11 @@
       "responsibility": "按订阅端决定发布目标"
     },
     {
+      "id": "bases",
+      "path": "mantlecut/bases.py",
+      "responsibility": "按端登记已下发底本字节"
+    },
+    {
       "id": "offers",
       "path": "mantlecut/offers.py",
       "responsibility": "制品领取、过期与补领"
@@ -240,6 +245,29 @@
       "success": "保留席位并可领取新凭据",
       "failure": "旧领取件失效",
       "verification": "python3 -m examples.walkthrough pause-resume"
+    },
+    {
+      "id": "delta-pull",
+      "name": "差量取件",
+      "module_ids": [
+        "agent_api",
+        "offers",
+        "bases",
+        "wire",
+        "targets",
+        "cohorts",
+        "receipts"
+      ],
+      "entry": "端申报本地底本摘要",
+      "steps": [
+        "建立旧底本",
+        "只改一个参数后凭底本领差量",
+        "撤回后重借旧底本补领稳态",
+        "按完整目标字节核对后签收"
+      ],
+      "success": "代际 1 与代际 2 都以差量少传，还原字节与新目标逐字节一致后落账",
+      "failure": "底本丢失或摘要未被服务端下发过时改发完整制品，不得凭旧摘要签收",
+      "verification": "python3 -m examples.walkthrough delta-pull"
     },
     {
       "id": "signed-receipt",

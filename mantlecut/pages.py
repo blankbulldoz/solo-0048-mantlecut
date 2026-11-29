@@ -123,6 +123,11 @@ def _node(db, now, slug, node, token):
     status = inspection.subscriber_state(db, now, slug, node)
     subscriber = status["subscriber"]
     target = status["target"]
+    bases_table = table(("底本摘要", "来源发布", "登记时间", "最近当底本"), (
+        (f'<code title="{text(item["sha256"])}">{text(item["sha256"][:12])}</code>', f"#{item['release']}",
+         text(_at(item["recorded_ms"])), text(_at(item["last_sent_ms"])))
+        for item in status["bases"]
+    ), "尚未登记底本，端只能领取完整制品")
     entries = table(("领取件", "发布／版本", "状态", "摘要", "签收时间", "原因"), (
         (f"#{offer['seq']}", f"#{offer['release']} / #{offer['revision']}", badge(offer["state"]),
          f'<code title="{text(offer["sha256"])}">{text(offer["sha256"][:12])}</code>', text(_at(offer["received_ms"])),
@@ -134,7 +139,7 @@ def _node(db, now, slug, node, token):
     return page(node, render("subscriber", node=text(node), state=badge("paused" if paused else "enabled"),
                 wire=subscriber["wire"], tags=pretty(subscriber["tags"]),
                 target=link(f"/lines/{slug}/releases/{target['id']}", f"发布 #{target['id']}") if target else "暂无适用发布",
-                offers=entries, action=action), slug)
+                bases=bases_table, offers=entries, action=action), slug)
 
 
 def _events(db, slug, query):

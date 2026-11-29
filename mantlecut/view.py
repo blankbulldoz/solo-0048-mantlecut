@@ -13,12 +13,15 @@ LABELS = {
     "enabled": "可取件", "unissued": "未领取",
 }
 
+MODES = {"full": "完整制品", "delta": "差量", "identical": "同字节底本"}
+
 EVENTS = {
     "channel_created": "创建配置线", "subscriber_registered": "登记订阅端", "subscriber_paused": "暂停订阅端",
     "subscriber_resumed": "恢复订阅端", "draft_created": "创建草稿", "draft_edited": "编辑草稿",
     "revision_sealed": "封存版本", "release_started": "启动试发", "release_wide": "扩大受众",
     "release_stable": "切为稳态", "release_withdrawn": "撤回发布", "offer_issued": "代理领取制品",
     "offer_expired": "领取超时", "offer_superseded": "领取目标变更", "receipt_recorded": "记录应用回执",
+    "basis_recorded": "登记差量底本", "offer_delta_issued": "按底本下发差量", "basis_unavailable": "底本不可用改发完整制品",
 }
 
 

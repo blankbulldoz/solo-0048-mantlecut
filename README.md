@@ -26,4 +26,15 @@ python3 -m examples.walkthrough
 
 代理调用 `/agents/<slug>/<node>/pull` 和 `/agents/<slug>/<node>/receipts`，请求携带 `Authorization: Bearer <领取密钥>`。领取响应包含 `seq`、`revision`、`release`、`expires_ms`、`sha256` 及 Base64 制品 `body_b64`。代理核验 Base64 解码后 UTF-8 字节的摘要，应用后以 `seq`、`sha256` 和 `applied` 提交回执，也可提交 `rejected` 和原因。`idle` 表示当前无待应用领取件。
 
+### 差量取件
+
+配置只改一两个参数时，代理不必重下整包。取件主体可带 `{"basis": "<本地底本的 64 位 SHA-256>"}`，表示该端自证持有这份字节；`sha256` 是完整目标的摘要，不是底本摘要。
+
+- `mode: "full"`：附 `body_b64` 完整制品。没有可用底本（含底本丢失、摘要未下发过）时走这里。
+- `mode: "identical"`：补领目标与所持底本字节相同，零增量，直接按本地字节核对。
+- `mode: "delta"`：附 `basis_sha256` 与 `patch_b64`。对底本字节施加前后缀差量即得完整目标字节，再用目标 `sha256` 核对。
+- `basis_rejected` 为真表示所报底本服务端不认账（从未下发或已清理），本次已改发完整制品，端应据此丢弃旧底本猜测。
+
+端只在本地核验还原后字节的摘要与 `sha256` 一致后应用并签收；摘要不符或长度不符一律丢弃并重新取件。服务端在 `bases` 表登记每端实际下发过的完整字节，仅这些摘要可作底本；撤回后重领稳态时，原先领过的旧底本依然可用。取件主体可加 `"delta": false` 强制完整制品。代理侧接口均为 `POST`；`POST /agents/<slug>/<node>/bases` 返回服务端记录的该端底本清单，供端核对本地存货。
+
 自动化测试延后。`python3 -m compileall -q mantlecut examples` 执行离线构建检查，场景复走启动真实 HTTP 服务并使用临时 SQLite 状态。

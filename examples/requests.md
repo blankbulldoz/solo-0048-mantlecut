@@ -29,6 +29,20 @@
 
 `POST /agents/carbon-ridge/agate-west/receipts` 使用同一凭据。主体中 `seq` 和 `sha256` 从自己的取件响应取值。提交 `result: "applied"` 表示已应用。提交 `result: "rejected"` 时附带 `reason`。
 
+## 差量取件
+
+改一个参数重新发布后，端可申报本地底本，只收差量：
+
+```json
+{"basis": "<本地底本的 64 位 SHA-256>"}
+```
+
+响应中 `sha256` 是完整目标的摘要。`mode` 为 `delta` 时带 `basis_sha256` 与 `patch_b64`，对底本字节施加前后缀差量还原；`identical` 表示目标与底本字节相同；`full` 表示附完整 `body_b64`。`basis_rejected` 为真时服务端不认该底本，已改发完整制品。用 `POST /agents/carbon-ridge/agate-west/bases` 可读服务端为该端登记的底本清单。端须在还原后按 `sha256` 核对一致方可提交 `applied`。
+
+```sh
+python3 -m examples.walkthrough delta-pull
+```
+
 代理单路处理领取件。应用前应校验摘要，验证尚在到期窗口内并防止旧领取件覆盖本地较高序号的应用结果。收到目标变化或过期的拒绝后，重新查询下发目标。
 
 ## 发布决策

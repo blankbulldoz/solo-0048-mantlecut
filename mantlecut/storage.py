@@ -5,7 +5,17 @@ from pathlib import Path
 
 from .errors import Rejected
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+
+ADDITIVE_MIGRATIONS = {
+    1: "CREATE TABLE IF NOT EXISTS bases ("
+       " slug TEXT NOT NULL, node TEXT NOT NULL, sha256 TEXT NOT NULL,"
+       " release INTEGER NOT NULL REFERENCES releases(id), payload BLOB NOT NULL,"
+       " recorded_ms INTEGER NOT NULL, last_sent_ms INTEGER,"
+       " PRIMARY KEY (slug, node, sha256),"
+       " FOREIGN KEY (slug, node) REFERENCES subscribers(slug, node));"
+       "CREATE INDEX IF NOT EXISTS bases_by_node ON bases(slug, node, last_sent_ms DESC);",
+}
 
 
 class Storage:
@@ -18,8 +28,14 @@ class Storage:
             if current == 0:
                 script = Path(__file__).with_name("schema.sql").read_text(encoding="utf-8")
                 db.executescript(f"BEGIN IMMEDIATE;\n{script}\nPRAGMA user_version = {SCHEMA_VERSION};\nCOMMIT;")
-            elif current != SCHEMA_VERSION:
-                raise RuntimeError(f"状态库版本 {current} 不受当前服务支持")
+            else:
+                while current < SCHEMA_VERSION:
+                    if current not in ADDITIVE_MIGRATIONS:
+                        raise RuntimeError(f"状态库版本 {current} 不受当前服务支持")
+                    db.executescript(f"BEGIN IMMEDIATE;\n{ADDITIVE_MIGRATIONS[current]}\nPRAGMA user_version = {current + 1};\nCOMMIT;")
+                    current += 1
+                if current != SCHEMA_VERSION:
+                    raise RuntimeError(f"状态库版本 {current} 不受当前服务支持")
             db.execute("PRAGMA journal_mode = WAL")
 
     @contextmanager

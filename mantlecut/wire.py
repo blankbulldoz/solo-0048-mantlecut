@@ -1,9 +1,13 @@
 import base64
 import hashlib
+import struct
 
 from .documents import canonical
 from .errors import Rejected
 from .rules import resolve
+
+PATCH_MAGIC = b"MC1"
+PATCH_HEADER = len(PATCH_MAGIC) + 12
 
 
 def digest(raw: bytes) -> str:
@@ -33,3 +37,32 @@ def compile_for(base, layers, tags, protocol):
 
 def pack(payload):
     return {"body_b64": base64.b64encode(payload).decode("ascii"), "sha256": digest(payload)}
+
+
+def patch(basis: bytes, target: bytes) -> bytes:
+    """构建以 basis 为底本、可还原 target 的最小前后缀差量。"""
+    limit = min(len(basis), len(target))
+    prefix = 0
+    while prefix < limit and basis[prefix] == target[prefix]:
+        prefix += 1
+    suffix = 0
+    while suffix < limit - prefix and basis[-1 - suffix] == target[-1 - suffix]:
+        suffix += 1
+    if prefix >= len(target):
+        middle = b""
+    else:
+        middle = target[prefix:len(target) - suffix]
+    return PATCH_MAGIC + struct.pack(">III", len(target), prefix, suffix) + middle
+
+
+def apply(basis: bytes, patch_body: bytes) -> bytes:
+    """用本地底本还原差量；结构、边界或底本长度不符时拒绝。"""
+    if not patch_body.startswith(PATCH_MAGIC) or len(patch_body) < PATCH_HEADER:
+        raise Rejected("invalid_delta", "差量缺少可识别的头")
+    total, prefix, suffix = struct.unpack(">III", patch_body[len(PATCH_MAGIC):PATCH_HEADER])
+    middle = patch_body[PATCH_HEADER:]
+    if prefix + suffix + len(middle) != total or prefix + suffix > len(basis):
+        raise Rejected("invalid_delta", "差量边界与目标长度不符")
+    if total > 1024 * 1024:
+        raise Rejected("invalid_delta", "差量目标超出制品上限")
+    return basis[:prefix] + middle + (basis[len(basis) - suffix:] if suffix else b"")

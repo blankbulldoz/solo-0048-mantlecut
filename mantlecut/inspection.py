@@ -1,4 +1,4 @@
-from . import channels, events, offers, revisions, rollout, subscribers, targets
+from . import bases, channels, events, offers, revisions, rollout, subscribers, targets
 
 
 def overview(db, slug):
@@ -12,7 +12,10 @@ def overview(db, slug):
 def subscriber_state(db, now, slug, node):
     subscriber = subscribers.get(db, slug, node)
     target = targets.for_node(db, slug, node) if not subscriber["paused"] else None
-    return {"subscriber": subscribers.public(subscriber), "target": target, "offers": offers.list_offers(db, slug, node, now)}
+    return {
+        "subscriber": subscribers.public(subscriber), "target": target,
+        "offers": offers.list_offers(db, slug, node, now), "bases": bases.stock(db, slug, node),
+    }
 
 
 def audit_page(db, slug, before):

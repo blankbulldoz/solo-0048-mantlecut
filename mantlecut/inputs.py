@@ -27,3 +27,11 @@ def labels(value):
     if not isinstance(value, dict) or len(value) > 12:
         raise Rejected("invalid_labels", "标签使用至多 12 个键值对")
     return {identifier(k, "标签键"): identifier(v, "标签值") for k, v in value.items()}
+
+
+def flag(value, default, label):
+    if value is None:
+        return default
+    if not isinstance(value, bool):
+        raise Rejected("invalid_flag", f"{label} 使用布尔值")
+    return value

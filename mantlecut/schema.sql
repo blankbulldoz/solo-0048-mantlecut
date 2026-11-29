@@ -72,6 +72,18 @@ CREATE TABLE IF NOT EXISTS receipts (
     received_ms INTEGER NOT NULL,
     FOREIGN KEY (seq, sha256) REFERENCES offers(seq, sha256)
 );
+CREATE TABLE IF NOT EXISTS bases (
+    slug TEXT NOT NULL,
+    node TEXT NOT NULL,
+    sha256 TEXT NOT NULL,
+    release INTEGER NOT NULL REFERENCES releases(id),
+    payload BLOB NOT NULL,
+    recorded_ms INTEGER NOT NULL,
+    last_sent_ms INTEGER,
+    PRIMARY KEY (slug, node, sha256),
+    FOREIGN KEY (slug, node) REFERENCES subscribers(slug, node)
+);
+CREATE INDEX IF NOT EXISTS bases_by_node ON bases(slug, node, last_sent_ms DESC);
 CREATE TABLE IF NOT EXISTS events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     slug TEXT NOT NULL REFERENCES channels(slug),

@@ -39,6 +39,10 @@
       "command": "python3 -m examples.walkthrough pause-resume"
     },
     {
+      "workflow_id": "delta-pull",
+      "command": "python3 -m examples.walkthrough delta-pull"
+    },
+    {
       "workflow_id": "signed-receipt",
       "command": "python3 -m examples.walkthrough signed-receipt"
     },

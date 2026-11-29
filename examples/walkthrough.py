@@ -17,6 +17,7 @@ from urllib.request import Request, urlopen
 from mantlecut.seed import DEFAULT_CONFIG, NODES, SLUG, key, seed
 from mantlecut.server import Handler, Server
 from mantlecut.storage import Storage
+from mantlecut.wire import apply as apply_patch
 
 LINE = "/api/channels/" + SLUG
 LEGACY = "agate-west"
@@ -69,8 +70,11 @@ class Demo:
     def advance(self, release, action, status=200):
         return self.request(f"{LINE}/releases/{release}/{action}", {}, status=status)
 
-    def pull(self, node, *, token=None, status=200):
-        return self.request(f"/agents/{SLUG}/{node}/pull", {}, token=token or key(node), status=status)
+    def pull(self, node, *, token=None, status=200, **data):
+        return self.request(f"/agents/{SLUG}/{node}/pull", data, token=token or key(node), status=status)
+
+    def bases(self, node, *, token=None, status=200):
+        return self.request(f"/agents/{SLUG}/{node}/bases", {}, token=token or key(node), status=status)
 
     def receipt(self, node, offer, result="applied", *, reason=None, token=None, status=200):
         return self.request(f"/agents/{SLUG}/{node}/receipts", {
@@ -105,6 +109,25 @@ def payload(offer):
     raw = base64.b64decode(offer["body_b64"], validate=True)
     require(hashlib.sha256(raw).hexdigest() == offer["sha256"], "制品摘要应与收到的 UTF-8 字节一致")
     return json.loads(raw)
+
+
+def digest(raw):
+    return hashlib.sha256(raw).hexdigest()
+
+
+def artifact(node, mine, offer):
+    """按领取件声明的模式还原完整目标字节，并按摘要核对。"""
+    if offer["mode"] == "full":
+        raw = base64.b64decode(offer["body_b64"], validate=True)
+    elif offer["mode"] == "identical":
+        raw = mine[offer["basis_sha256"]]
+    elif offer["mode"] == "delta":
+        raw = apply_patch(mine[offer["basis_sha256"]], base64.b64decode(offer["patch_b64"], validate=True))
+    else:
+        raise RuntimeError(f"{node} 收到未知领取模式 {offer['mode']}")
+    require(len(raw) == offer["size"], f"{node} 还原字节长度应为 {offer['size']}")
+    require(digest(raw) == offer["sha256"], f"{node} 还原字节摘要应与目标完整字节一致")
+    return raw
 
 
 def complete(demo, release):
@@ -263,6 +286,100 @@ def audit_cursor(demo):
     require("subscriber" in entry and "offers" in entry and "target" in entry, "端视图应关联期望目标和历史证据")
 
 
+def delta_pull(demo):
+    """代际 1 和代际 2 各验一遍差量交接，末轮以新目标完整字节核对后才签收。"""
+    demo.advance(2, "withdraw")
+    store = {}
+    for node, generation, first, second in (
+        (LEGACY, 1, {"poll_ms": 3000, "flush_ms": 9000}, {"poll_ms": 4000, "flush_ms": 8000}),
+        (MODERN, 2, {"poll_ms": 3000, "flush_ms": 9000}, {"poll_ms": 4000, "flush_ms": 12000}),
+    ):
+        label = f"代际 {generation}"
+        # 旧底本：端领取当前完整制品，留存完整字节作为本地底本。
+        old = demo.pull(node)
+        if old["kind"] == "idle":
+            stable_truth = demo.request(f"{LINE}/revisions/1/preview?node={node}")
+            raw = stable_truth["payload"].encode("utf-8")
+            require(old["reason"] == "current", f"{label} 已应用稳态且无候选时应空闲")
+        else:
+            require(old["mode"] == "full", f"{label} 未申报底本时应下发完整制品")
+            raw = artifact(node, store, old)
+            demo.receipt(node, old)
+        store[digest(raw)] = raw
+        basis = digest(raw)
+        require(demo.pull(node)["reason"] == "current", f"{label} 应用后同目标不再发件")
+
+        # 新目标：只改一个参数，端凭旧底本领差量；独立算出的完整字节核对一致后才签收。
+        revision = demo.draft(base=dict(DEFAULT_CONFIG, **first), layers=[])
+        demo.seal(revision)
+        demo.start(revision["id"], 100)
+        truth = demo.request(f"{LINE}/revisions/{revision['id']}/preview?node={node}")
+        full = truth["payload"].encode("utf-8")
+        require(digest(full) == truth["sha256"], f"{label} 预览应给出新目标完整字节摘要")
+        offer = demo.pull(node, basis=basis)
+        require(offer["mode"] == "delta" and offer["basis_sha256"] == basis, f"{label} 自证持有底本时应下发差量")
+        require(len(base64.b64decode(offer["patch_b64"], validate=True)) < len(full), f"{label} 差量体积应小于完整制品")
+        raw = artifact(node, store, offer)
+        require(raw == full, f"{label} 还原字节须与新目标完整字节逐字节一致")
+        wrong = dict(offer, sha256=basis)
+        require(demo.receipt(node, wrong, status=409)["error"] == "digest_mismatch", f"{label} 旧底本摘要不得冒充新目标签收")
+        require(demo.receipt(node, offer)["result"] == "applied", f"{label} 核对一致后才可签收")
+        store[digest(raw)] = raw
+        applied = digest(raw)
+
+        # 中途撤回：代理重借旧底本（此前应用过的字节），撤回后旧目标不可再签收。
+        demo.advance(demo.request(LINE)["active"]["id"], "withdraw")
+        replacement = demo.draft(base=dict(DEFAULT_CONFIG, **second), layers=[])
+        demo.seal(replacement)
+        withdrawn = demo.start(replacement["id"], 100)
+        stale = demo.pull(node, basis=applied)
+        require(stale["mode"] == "delta" and stale["basis_sha256"] == applied, f"{label} 撤回前应可凭底本领取候选")
+        demo.advance(withdrawn["id"], "withdraw")
+        require(demo.receipt(node, stale, status=409)["error"] == "superseded_offer", f"{label} 撤回后旧目的不可签收")
+        stable_truth = demo.request(f"{LINE}/revisions/1/preview?node={node}")
+        stable = stable_truth["payload"].encode("utf-8")
+        restored = demo.pull(node, basis=basis)
+        require(not restored["basis_rejected"] and restored["basis_sha256"] == basis, f"{label} 重借的旧底本仍须可识别")
+        require(restored["mode"] in {"identical", "delta"}, f"{label} 重借旧底本后不应重下完整制品")
+        require(artifact(node, store, restored) == stable, f"{label} 补领稳态须与稳态完整字节逐字节一致")
+        require(demo.receipt(node, restored)["result"] == "applied", f"{label} 补领稳态核对一致后才可签收")
+        require(demo.pull(node)["reason"] == "current", f"{label} 补领后回到空闲")
+        require(demo.request(f"{LINE}/subscribers/{node}")["bases"][0]["sha256"] == basis, f"{label} 端视图应登记该底本")
+
+        # 再次只改一个参数：凭重借的旧底本差量取件，按新目标完整字节核对后签收。
+        revision = demo.draft(base=dict(DEFAULT_CONFIG, **second, burst=30), layers=[])
+        demo.seal(revision)
+        demo.start(revision["id"], 100)
+        truth = demo.request(f"{LINE}/revisions/{revision['id']}/preview?node={node}")
+        full = truth["payload"].encode("utf-8")
+        offer = demo.pull(node, basis=basis)
+        require(offer["mode"] == "delta", f"{label} 重借旧底本后应继续差量")
+        require(len(base64.b64decode(offer["patch_b64"], validate=True)) < len(full), f"{label} 第二轮差量仍应更小")
+        raw = artifact(node, store, offer)
+        require(raw == full, f"{label} 第二轮还原须与新目标完整字节一致")
+        require(demo.receipt(node, offer)["result"] == "applied", f"{label} 第二轮核对一致后才可签收")
+        store[digest(raw)] = raw
+
+        # 底本丢失：端不申报底本，仍须取到完整制品并签收。
+        demo.advance(demo.request(LINE)["active"]["id"], "withdraw")
+        drifted = demo.draft(base=dict(DEFAULT_CONFIG, **first, sampling=55), layers=[])
+        demo.seal(drifted)
+        demo.start(drifted["id"], 100)
+        truth = demo.request(f"{LINE}/revisions/{drifted['id']}/preview?node={node}")
+        lost = demo.pull(node)
+        require(lost["mode"] == "full", f"{label} 底本丢失时须下发完整制品")
+        require(artifact(node, store, lost) == truth["payload"].encode("utf-8"), f"{label} 无底本端仍应取到新目标完整字节")
+        require(demo.receipt(node, lost)["result"] == "applied", f"{label} 无底本端核对完整字节后签收")
+        demo.advance(demo.request(LINE)["active"]["id"], "withdraw")
+
+    # 陌生摘要不得当底本：服务端从未向此端发过，只能拿到完整制品。
+    revision = demo.draft(base=dict(DEFAULT_CONFIG, flush_ms=14000), layers=[])
+    demo.seal(revision)
+    demo.start(revision["id"], 100)
+    forged = demo.pull(LEGACY, basis="0" * 64)
+    require(forged.get("basis_rejected") and forged["mode"] == "full", "未下发过的摘要不得作为底本")
+
+
 def html_console(demo):
     page = demo.request(f"/lines/{SLUG}")
     token = re.search(r'name="_token" value="([a-f0-9]+)"', page)[1]
@@ -290,6 +407,7 @@ SCENARIOS = {
     "trial-roster": trial_roster, "wire-pull": wire_pull, "pause-resume": pause_resume, "signed-receipt": signed_receipt,
     "widen-settle": widen_and_settle, "withdraw": withdraw, "expire-reject": expire_and_reject,
     "concurrent-receipt": concurrent_receipt, "audit-cursor": audit_cursor, "html-console": html_console, "reopen": reopen,
+    "delta-pull": delta_pull,
 }
 
 
