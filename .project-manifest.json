@@ -100,6 +100,11 @@
       "id": "agent_api",
       "path": "mantlecut/agent_api.py",
       "responsibility": "代理领取与回执入口"
+    },
+    {
+      "id": "site_blocks",
+      "path": "mantlecut/site_blocks.py",
+      "responsibility": "按站点独立拒绝证据触发自动停发及处置"
     }
   ],
   "workflows": [
@@ -399,6 +404,29 @@
       "success": "继续使用原领取件并更新门槛",
       "failure": "带过期或目标已变的凭据无法新记",
       "verification": "python3 -m examples.walkthrough reopen"
+    },
+    {
+      "id": "site-block",
+      "name": "站点自动停发",
+      "module_ids": [
+        "control_api",
+        "site_blocks",
+        "receipts",
+        "offers",
+        "events"
+      ],
+      "entry": "为站点设定阈值与处置",
+      "steps": [
+        "为站点设定阈值与处置",
+        "重复上报同一笔拒绝",
+        "只有离线沉默",
+        "停发前领包未回执",
+        "停发后领包",
+        "重开后核对证据"
+      ],
+      "success": "独立拒绝达到阈值后该站不再获得新候选，其他站与稳态取件照常",
+      "failure": "重复或沉默不放大证据；停发站仍可领取稳态并核对在途处置",
+      "verification": "python3 -m examples.walkthrough site-block"
     }
   ],
   "complexity": {

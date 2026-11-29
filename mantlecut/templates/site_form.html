@@ -1,0 +1,11 @@
+<form method="post" action="$path" class="inline">
+  <input type="hidden" name="_token" value="$token">
+  <input type="hidden" name="site" value="$site">
+  <label>站点 <strong>$site</strong></label>
+  <label>独立拒绝阈值<input name="threshold" type="number" min="1" max="1000" value="$threshold" required></label>
+  <label>停发处置<select name="disposition">
+    <option value="expire"$expire_selected>保留在途件到期</option>
+    <option value="revoke"$revoke_selected>即时失效在途件</option>
+  </select></label>
+  <button class="primary">保存策略</button>
+</form>

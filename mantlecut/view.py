@@ -19,6 +19,10 @@ EVENTS = {
     "revision_sealed": "封存版本", "release_started": "启动试发", "release_wide": "扩大受众",
     "release_stable": "切为稳态", "release_withdrawn": "撤回发布", "offer_issued": "代理领取制品",
     "offer_expired": "领取超时", "offer_superseded": "领取目标变更", "receipt_recorded": "记录应用回执",
+    "site_policy_set": "启用站点停发", "site_policy_changed": "调整站点停发",
+    "site_blocked": "站点达到停发", "site_block_triggered": "拒绝触发站点停发",
+    "site_block_released": "解除站点停发", "site_offer_revoked": "停发作废在途领取件",
+    "site_pull_suppressed": "停发拦截领取",
 }
 
 

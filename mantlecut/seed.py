@@ -1,4 +1,4 @@
-from . import channels, offers, receipts, revisions, rollout, subscribers
+from . import channels, offers, receipts, revisions, rollout, site_blocks, subscribers
 
 SLUG = "carbon-ridge"
 DEFAULT_CONFIG = {"poll_ms": 2000, "flush_ms": 8000, "inflight": 64, "burst": 24, "upstream": "collector-main", "sampling": 100}
@@ -40,6 +40,8 @@ def seed(storage):
         subscriber = subscribers.get(db, SLUG, first_trial["node"])
         offer = offers.pull(db, now, subscriber, 45000)
         receipts.accept(db, now, subscriber, offer["seq"], offer["sha256"], "applied", None)
+        site_blocks.configure(db, now, SLUG, "west", 3, "expire")
+        site_blocks.configure(db, now, SLUG, "south", 2, "revoke")
         draft_layer = {"id": "south-window", "priority": 30, "when": {"site": "south"}, "patch": {"flush_ms": 12000}}
         revisions.create(db, now, SLUG, "南区延长批量窗口", DEFAULT_CONFIG, layers + [draft_layer])
         return True

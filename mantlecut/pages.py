@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from . import channels, control_api, forms, inspection, revisions, rollout
+from . import channels, control_api, forms, inspection, revisions, rollout, site_blocks
 from .errors import Rejected, missing
 from .seed import DEFAULT_CONFIG
 from .view import EVENTS, badge, link, page, pretty, render, table, text
@@ -46,12 +46,43 @@ def _overview(db, slug, token):
         (link(f"{path}/releases/{r['id']}", f"#{r['id']}"), badge(r["stage"]), f"#{r['revision']}", text(_at(r["started_ms"])))
         for r in board["releases"]
     ))
+    sites = _sites(db, slug, token)
     editor = render("revision_fields", title="", base=pretty(DEFAULT_CONFIG), layers="[]")
     return page(board["channel"]["title"], render(
         "line", title=text(board["channel"]["title"]), slug=text(slug), path=text(path), token=text(token), active=work,
         stable=link(f"{path}/releases/{steady}", f"发布 #{steady}") if steady else '尚无稳态',
-        revisions=table_revisions, nodes=table_nodes, releases=table_releases, editor=editor,
+        revisions=table_revisions, nodes=table_nodes, releases=table_releases, sites=sites, editor=editor,
     ), slug)
+
+
+def _sites(db, slug, token):
+    board = inspection.site_board(db, slug)
+    rows = []
+    for item in board["sites"]:
+        path = f"/lines/{slug}/sites/{item['site']}"
+        setting = f"{item['threshold']} 笔 · {'保留到期' if item['disposition'] == 'expire' else '即时失效'}" \
+            if item["configured"] else "未启用"
+        state = f'<span class="badge rejected">停发 #{item["block"]["id"]}</span>' if item["blocked"] else "正常"
+        actions = forms.button(f"{path}/release", "解除停发", token) if item["blocked"] else ""
+        rows.append((
+            text(item["site"]), text(f"{len(item['nodes'])}"), text(f"{item['distinct']}"), text(setting),
+            state, actions or "—",
+        ))
+    table_sites = table(("站点", "代理数", "独立拒绝", "策略", "状态", "扭转"), rows,
+                        "登记带 site 标签的订阅端后可设停发策略")
+    history = table(("停发", "站点", "触发时间", "证据", "处置", "解除"), (
+        (f"#{item['id']}", text(item["site"]), text(_at(item["triggered_ms"])),
+         text("、".join(f"#{row['seq']}" for row in item["evidence"]) or "—"),
+         text("保留到期" if item["disposition"] == "expire" else "即时失效"),
+         text(_at(item["released_ms"]))) for item in board["blocks"]
+    ), "尚无停发记录")
+    forms_html = "".join(render(
+        "site_form", path=text(f"/lines/{slug}/sites/{item['site']}"), site=text(item["site"]),
+        token=text(token), threshold=item["threshold"] or 3,
+        expire_selected=" selected" if item["disposition"] != "revoke" else "",
+        revoke_selected=" selected" if item["disposition"] == "revoke" else "",
+    ) for item in board["sites"])
+    return render("sites", table=table_sites, history=history, forms=forms_html)
 
 
 def _revision(db, now, slug, raw, token, query):
@@ -176,5 +207,9 @@ def form_result(path, result):
             return f"/lines/{slug}/subscribers/{node}", None
         case ["channels", slug, ("revisions" | "releases") as section, *_]:
             return f"/lines/{slug}/{section}/{result['id']}", None
+        case ["channels", slug, "sites", site]:
+            return f"/lines/{slug}#sites", None
+        case ["channels", slug, "sites", site, "release"]:
+            return f"/lines/{slug}#sites", None
         case _:
             raise missing("页面")

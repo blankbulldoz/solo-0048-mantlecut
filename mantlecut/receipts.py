@@ -1,7 +1,7 @@
 import hmac
 import re
 
-from . import events, offers, targets
+from . import events, offers, site_blocks, targets
 from .errors import Rejected, conflict
 from .inputs import integer, short_text
 
@@ -29,10 +29,24 @@ def accept(db, now, subscriber, seq, fingerprint, result, reason):
         raise conflict("paused_subscriber", "订阅端处于暂停状态")
     if offer["state"] == "expired" or (offer["state"] == "open" and offer["expires_ms"] <= now):
         raise conflict("offer_expired", "领取件已过期，请重新领取")
+    revoked = db.execute(
+        "SELECT 1 FROM site_block_offers WHERE seq = ? AND disposition = 'revoked'", (seq,)
+    ).fetchone()
     desired = targets.for_node(db, slug, node)
-    if offer["state"] != "open" or desired is None or desired["id"] != offer["release"]:
+    if offer["state"] != "open" or revoked or desired is None or desired["id"] != offer["release"]:
         raise conflict("superseded_offer", "领取件的发布目标已改变")
     db.execute("INSERT INTO receipts(seq, sha256, result, reason, received_ms) VALUES (?, ?, ?, ?, ?)", (seq, fingerprint, result, reason, now))
     db.execute("UPDATE offers SET state = ? WHERE seq = ?", (result, seq))
     events.record(db, slug, now, "receipt_recorded", node=node, seq=seq, release=offer["release"], result=result)
-    return {"seq": seq, "sha256": fingerprint, "result": result, "reason": reason, "received_ms": now, "replayed": False}
+    triggered = None
+    if result == "rejected":
+        tripped = site_blocks.evaluate(db, now, slug, subscriber)
+        if tripped is not None:
+            triggered = tripped
+            events.record(db, slug, now, "site_block_triggered",
+                          site=tripped["site"], block=tripped["id"], threshold=tripped["threshold"],
+                          disposition=tripped["disposition"], evidence=tripped["evidence"])
+    reply = {"seq": seq, "sha256": fingerprint, "result": result, "reason": reason, "received_ms": now, "replayed": False}
+    if triggered is not None:
+        reply["site_blocked"] = triggered
+    return reply

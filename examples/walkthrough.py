@@ -285,11 +285,117 @@ def reopen(path, demo_time):
         require(demo.status()["confirmed"] == 2, "发布门槛应从持久回执恢复")
 
 
+def site_block(path, demo_time):
+    """站点独立拒绝达阈值后自动停发候选，其他站与稳态照常。
+
+    演示三件事：
+    - 同一笔拒绝重送、以及只有离线沉默，都不增加独立证据；
+    - 停发前已领包、到停发点仍未回执的代理，在 expire 处置下可在途到期；
+      另一个站点切换为 revoke 处置后，同形态的在途件被即时作废；
+    - 服务重开后仍能查到触发停发的是哪几笔领取件。
+    """
+    with serve(path, demo_time) as demo:
+        _site_block_stage(demo)
+    with serve(path, demo_time, initialize=False) as demo:
+        _site_block_reopen(demo)
+
+
+def _block_of(demo, site):
+    return next(item for item in demo.request(LINE + "/sites")["sites"] if item["site"] == site)
+
+
+def _site_block_stage(demo):
+    # 建一个覆盖全部站点的候选发布。先补两台西区代理，便于同时展示
+    # “停发前已领包未回执”和“停发后完全不发的端”。
+    extra = {}
+    for node in ("juniper-west", "kestrel-west"):
+        extra[node] = demo.request(LINE + "/subscribers", {"node": node, "wire": 2, "tags": {"site": "west"}})["key"]
+    demo.advance(2, "withdraw")
+    draft = demo.seal(demo.draft(base=dict(DEFAULT_CONFIG, burst=26)))
+    release = demo.start(draft["id"], 100)
+    require(all(seat["trial"] for seat in release["seats"]), "全量试发应覆盖全部站点")
+    require(all(item["distinct"] == 0 and not item["blocked"] for item in demo.request(LINE + "/sites")["sites"]),
+            "初始时各站无停发")
+    demo.request(f"{LINE}/sites/west", {"threshold": 2, "disposition": "expire"})
+    demo.request(f"{LINE}/sites/south", {"threshold": 1, "disposition": "revoke"})
+
+    # 西区第一笔拒绝，并原样重送：独立证据仍是 1。
+    first = demo.receipt("agate-west", demo.pull("agate-west"), "rejected", reason="队列排空失败")
+    require(first["replayed"] is False and "site_blocked" not in first, "单笔拒绝不应立即停发")
+    replay = demo.receipt("agate-west", first, "rejected", reason="队列排空失败")
+    require(replay["replayed"] is True, "同一笔拒绝重送应幂等")
+    require(_block_of(demo, "west")["distinct"] == 1, "重复上报同一笔拒绝只算一笔证据")
+
+    # juniper-west 停发前已领包但一直沉默；kestrel-west 从未领取。
+    silent = demo.pull("juniper-west", token=extra["juniper-west"])
+    require(silent["kind"] == "offer", "停发前西区代理的在途件应已发出")
+    require(_block_of(demo, "west")["distinct"] == 1, "只有离线沉默不增加独立证据")
+    require(not _block_of(demo, "west")["blocked"], "沉默不能触发停发")
+
+    # fir-remote 的独立拒绝达到阈值，西区停发；juniper-west 的在途件按 expire 保留。
+    tripped = demo.receipt("fir-remote", demo.pull("fir-remote"), "rejected", reason="解析器不认新窗口")
+    block = tripped["site_blocked"]
+    require(block["tripped_now"] and block["site"] == "west", "达到阈值的那笔拒绝应落成停发")
+    require(len(block["evidence"]) == 2, "停发证据应恰好两笔独立拒绝")
+    require({item["seq"] for item in block["offers"]} == {silent["seq"]}, "expire 处置应保留沉默端的在途件")
+    require(demo.pull("juniper-west", token=extra["juniper-west"]) == silent, "expire 下停发时在途件仍按原件重送")
+
+    # 停发站上从未领取的端拿不到新候选；其他站点原有路径照常。
+    require(demo.pull("kestrel-west", token=extra["kestrel-west"])["reason"] == "site_blocked",
+            "停发站不能获得新的候选领取件")
+    denied = demo.pull("reed-aux")
+    require(denied["kind"] == "offer" and denied["release"] == release["id"], "其他站点仍按原路径领取候选")
+    demo.receipt("reed-aux", denied)
+
+    # 在途件确认后仍不解除停发；到期后也不换发新候选（已应用的端保持 current）。
+    demo.receipt("juniper-west", silent, token=extra["juniper-west"])
+    require(demo.pull("kestrel-west", token=extra["kestrel-west"])["reason"] == "site_blocked", "在途件确认不应解除停发")
+    demo.demo_time.now = silent["expires_ms"]
+    after = demo.pull("juniper-west", token=extra["juniper-west"])
+    require(after["kind"] == "idle" and "seq" not in after, "expire 处置到期后不再换发候选")
+
+    # 南区阈值 1、处置即时失效：先领包，再让同站另一台拒绝触发停发。
+    pending = demo.pull("moraine-hub")
+    require(pending["kind"] == "offer", "南区在途件应在停发前领到")
+    tripped_south = demo.receipt("ember-fan", demo.pull("ember-fan"), "rejected", reason="本地校验不通过")
+    south_block = tripped_south["site_blocked"]
+    require(south_block["disposition"] == "revoke", "南区应使用即时失效处置")
+    require({item["seq"] for item in south_block["offers"]} == {pending["seq"]}, "revoke 应登记作废的在途件")
+    require(demo.receipt("moraine-hub", pending, "applied", status=409)["error"] == "superseded_offer",
+            "即时失效的在途件不可再提交回执")
+
+    board = demo.request(LINE + "/sites")
+    require({item["site"] for item in board["sites"] if item["blocked"]} == {"west", "south"}, "两站停发应持久可见")
+    require(board["blocks"][0]["evidence"], "停发记录应携带触发证据")
+
+    # 撤回候选后，停发站的稳态取件照常恢复。
+    demo.advance(release["id"], "withdraw")
+    steady = demo.pull("kestrel-west", token=extra["kestrel-west"])
+    require(steady["kind"] == "offer" and steady["release"] == 1, "停发只拦候选，本站稳态取件照常")
+
+    # 解除西区停发后重置证据基线并恢复候选发放；停发历史仍完整保留。
+    demo.request(f"{LINE}/sites/west/release", {})
+    cleared = _block_of(demo, "west")
+    require(not cleared["blocked"] and cleared["distinct"] == 0, "解除停发应重置证据基线")
+    events = demo.request(LINE + "/events")["events"]
+    require(any(event["kind"] == "site_blocked" for event in events), "停发应写入审计事件")
+
+
+def _site_block_reopen(demo):
+    board = demo.request(LINE + "/sites")
+    blocked = {item["site"] for item in board["sites"] if item["blocked"]}
+    require(blocked == {"south"}, "重开后仍应看到南区的停发")
+    record = next(item for item in board["blocks"] if item["site"] == "south")
+    require(record["disposition"] == "revoke" and len(record["evidence"]) == 1, "重开后停发证据与处置应仍可查")
+    require(len(demo.request(LINE + "/sites")["blocks"]) == 2, "重开后两次停发历史都应保留")
+
+
 SCENARIOS = {
     "agent-enroll": agent_enroll, "draft-edit": draft_edit, "layered-preview": layered_preview, "seal-check": seal_check,
     "trial-roster": trial_roster, "wire-pull": wire_pull, "pause-resume": pause_resume, "signed-receipt": signed_receipt,
     "widen-settle": widen_and_settle, "withdraw": withdraw, "expire-reject": expire_and_reject,
     "concurrent-receipt": concurrent_receipt, "audit-cursor": audit_cursor, "html-console": html_console, "reopen": reopen,
+    "site-block": site_block,
 }
 
 
@@ -304,6 +410,8 @@ def main():
             demo_time = DemoTime()
             if name == "reopen":
                 reopen(state, demo_time)
+            elif name == "site-block":
+                site_block(state, demo_time)
             else:
                 with serve(state, demo_time) as demo:
                     SCENARIOS[name](demo)

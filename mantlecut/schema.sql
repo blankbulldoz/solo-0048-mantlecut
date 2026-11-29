@@ -53,6 +53,7 @@ CREATE TABLE IF NOT EXISTS offers (
     slug TEXT NOT NULL,
     node TEXT NOT NULL,
     release INTEGER NOT NULL REFERENCES releases(id),
+    candidate INTEGER NOT NULL DEFAULT 1 CHECK (candidate IN (0, 1)),
     sha256 TEXT NOT NULL,
     payload BLOB NOT NULL,
     issued_ms INTEGER NOT NULL,
@@ -80,3 +81,30 @@ CREATE TABLE IF NOT EXISTS events (
     detail TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS events_by_channel ON events(slug, id DESC);
+CREATE TABLE IF NOT EXISTS site_policies (
+    slug TEXT NOT NULL REFERENCES channels(slug),
+    site TEXT NOT NULL,
+    threshold INTEGER NOT NULL CHECK (threshold BETWEEN 1 AND 1000),
+    disposition TEXT NOT NULL CHECK (disposition IN ('expire', 'revoke')),
+    enabled_ms INTEGER NOT NULL,
+    PRIMARY KEY (slug, site)
+);
+CREATE TABLE IF NOT EXISTS site_blocks (
+    id INTEGER PRIMARY KEY,
+    slug TEXT NOT NULL REFERENCES channels(slug),
+    site TEXT NOT NULL,
+    threshold INTEGER NOT NULL CHECK (threshold BETWEEN 1 AND 1000),
+    disposition TEXT NOT NULL CHECK (disposition IN ('expire', 'revoke')),
+    triggered_ms INTEGER NOT NULL,
+    released_ms INTEGER,
+    evidence TEXT NOT NULL,
+    CHECK (released_ms IS NULL OR released_ms >= triggered_ms)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS one_live_site_block ON site_blocks(slug, site) WHERE released_ms IS NULL;
+CREATE INDEX IF NOT EXISTS site_blocks_by_channel ON site_blocks(slug, id DESC);
+CREATE TABLE IF NOT EXISTS site_block_offers (
+    block INTEGER NOT NULL REFERENCES site_blocks(id),
+    seq INTEGER NOT NULL REFERENCES offers(seq),
+    disposition TEXT NOT NULL CHECK (disposition IN ('revoked', 'in_flight')),
+    PRIMARY KEY (block, seq)
+);

@@ -36,3 +36,11 @@
 `GET /api/channels/carbon-ridge/releases/2` 查看试发席位以及当前门槛。控制面发往同一路径的 `widen`、`settle` 或 `withdraw` 子路径，使用空对象 `{}`。创建新的发布向发布集合 POST `{"revision":1,"fraction":40}`，需先结束当前在途发布。
 
 `GET /api/channels/carbon-ridge/events` 查看新到旧的事件号。下一页带 `?before=<next_before>`。
+
+## 站点自动停发
+
+同一机房的代理接连接绝候选时，可按站点启用自动停发。阈值和处置在建站策略时给定，站点取自订阅端的 `site` 标签。
+
+`POST /api/channels/carbon-ridge/sites/west` 主体为 `{"threshold": 2, "disposition": "expire"}`。`expire` 保留停发时已发出的在途候选件，等它自然到期；`revoke` 让在途候选件立即失效，代理重新领取才会换到替换件。`GET /api/channels/carbon-ridge/sites` 返回各站独立拒绝数、当前停发和停发历史。`POST /api/channels/carbon-ridge/sites/south/release` 解除该站停发。
+
+独立拒绝只认不同候选领取件的拒绝：同一领取件原样重送不增加计数，换号重领后再次拒绝同一制品也不增加计数；只有离线沉默（未领取或未回执）同样不计。达到阈值后，该站代理再领取候选会得到 `{"kind": "idle", "reason": "site_blocked", "site": "...", "block": ...}`，而其他站点和该站稳态取件保持原样。触发停发的回执响应会附带 `site_blocked`，其中 `evidence` 是触发停发的领取序号，`offers` 列出每件在途件的处置。服务重开后，停发记录和证据仍可通过 `sites` 接口读到。
