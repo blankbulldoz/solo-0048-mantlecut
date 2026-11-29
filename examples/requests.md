@@ -21,6 +21,14 @@
 
 `GET /api/channels/carbon-ridge/revisions/2/preview?node=reed-aux` 预览种子版本和订阅端。压缩层只命中北区订阅端。查询 `preflight` 可获取版本在当前登记人群中的所有兼容问题。
 
+`GET /api/channels/carbon-ridge/revisions/2/approvals` 返回逐端影响和区域批准状态。每项区域含 `label`、`nodes`、`digest`、`status`（`valid`、`stale` 或 `unsigned`）、可用批准 `usable`、最新记录 `latest` 与历史 `history`；`gaps` 列出仍需批准或补签的区域。以下为北区负责人登记本辖区批准，范围只用 `site` 或 `node`。
+
+```json
+{"scope": {"key": "site", "value": "north"}, "approver": "北区负责人"}
+```
+
+`POST /api/channels/carbon-ridge/revisions/2/approvals` 只接受已封存版本中确有受影响端的区域。未受影响的区域返回 `scope_unaffected`；草稿返回 `draft_not_sealed`。试发、扩大和切稳在缺少对应区域批准时返回 409 `approvals_pending`，消息中列出待补签的区域。
+
 `POST /api/channels/carbon-ridge/revisions/3/seal` 检查并封存演示草稿。传 `{"generation":1}`。复制封存版则在创建草稿的入口使用 `{"title":"复核副本","source_id":1}`。
 
 ## 代理取件
@@ -33,6 +41,6 @@
 
 ## 发布决策
 
-`GET /api/channels/carbon-ridge/releases/2` 查看试发席位以及当前门槛。控制面发往同一路径的 `widen`、`settle` 或 `withdraw` 子路径，使用空对象 `{}`。创建新的发布向发布集合 POST `{"revision":1,"fraction":40}`，需先结束当前在途发布。
+`GET /api/channels/carbon-ridge/releases/2` 查看试发席位、应用门槛，以及 `approvals` 中本轮沿用的有效批准、缺口和扩大后需要核对的区域。控制面发往同一路径的 `widen`、`settle` 或 `withdraw` 子路径，使用空对象 `{}`。创建新的发布向发布集合 POST `{"revision":1,"fraction":40}`，需先结束当前在途发布。
 
 `GET /api/channels/carbon-ridge/events` 查看新到旧的事件号。下一页带 `?before=<next_before>`。

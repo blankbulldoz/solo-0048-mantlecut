@@ -32,6 +32,9 @@ def to_control(path, form):
             return path, dict(revision_fields(form), generation=number(value("generation", "")))
         case ["channels", _, "revisions", _, "seal"]:
             return path, {"generation": number(value("generation", ""))}
+        case ["channels", _, "revisions", _, "approvals"]:
+            scope = parse(value("scope", ""))
+            return path, {"scope": scope, "approver": value("approver")}
         case ["channels", _, "releases"]:
             return path, {"revision": number(value("revision", "")), "fraction": number(value("fraction", ""))}
         case ["channels", _, "releases", _, "widen" | "settle" | "withdraw"]:

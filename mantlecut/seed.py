@@ -1,4 +1,4 @@
-from . import channels, offers, receipts, revisions, rollout, subscribers
+from . import approvals, channels, offers, receipts, revisions, rollout, subscribers
 
 SLUG = "carbon-ridge"
 DEFAULT_CONFIG = {"poll_ms": 2000, "flush_ms": 8000, "inflight": 64, "burst": 24, "upstream": "collector-main", "sampling": 100}
@@ -9,10 +9,16 @@ NODES = {
     "moraine-hub": ({"site": "south", "tier": "core"}, 1),
     "reed-aux": ({"site": "north", "tier": "edge"}, 2),
 }
+LEADS = {"west": "西区负责人", "south": "南区负责人", "north": "北区负责人"}
 
 
 def key(node):
     return f"mantlecut-demo-{node}"
+
+
+def sign(db, now, revision, sites=("west", "south", "north")):
+    for site in sites:
+        approvals.record(db, now, SLUG, revision, {"key": "site", "value": site}, LEADS[site])
 
 
 def seed(storage):
@@ -25,6 +31,7 @@ def seed(storage):
         layers = [{"id": "west-colder", "priority": 10, "when": {"site": "west"}, "patch": {"sampling": 70}}]
         initial = revisions.create(db, now, SLUG, "稳态 · 主采集窗口", DEFAULT_CONFIG, layers)
         revisions.seal(db, now, SLUG, initial["id"], initial["generation"])
+        sign(db, now, initial["id"])
         first = rollout.start(db, now, SLUG, initial["id"], 100)
         for node in NODES:
             subscriber = subscribers.get(db, SLUG, node)
@@ -35,6 +42,7 @@ def seed(storage):
         north_layer = {"id": "north-batch", "priority": 20, "when": {"site": "north"}, "patch": {"burst": 32, "compression": "gzip"}}
         candidate = revisions.create(db, now, SLUG, "北区压缩试发", DEFAULT_CONFIG, layers + [north_layer])
         revisions.seal(db, now, SLUG, candidate["id"], candidate["generation"])
+        sign(db, now, candidate["id"], ("north",))
         second = rollout.start(db, now, SLUG, candidate["id"], 40)
         first_trial = next(seat for seat in second["seats"] if seat["trial"])
         subscriber = subscribers.get(db, SLUG, first_trial["node"])

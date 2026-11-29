@@ -72,6 +72,19 @@ CREATE TABLE IF NOT EXISTS receipts (
     received_ms INTEGER NOT NULL,
     FOREIGN KEY (seq, sha256) REFERENCES offers(seq, sha256)
 );
+CREATE TABLE IF NOT EXISTS approvals (
+    id INTEGER PRIMARY KEY,
+    slug TEXT NOT NULL REFERENCES channels(slug),
+    revision INTEGER NOT NULL REFERENCES revisions(id),
+    scope_key TEXT NOT NULL CHECK (scope_key IN ('site', 'node')),
+    scope_value TEXT NOT NULL,
+    digest TEXT NOT NULL,
+    approver TEXT NOT NULL,
+    batch INTEGER NOT NULL,
+    at_ms INTEGER NOT NULL,
+    UNIQUE (slug, revision, scope_key, scope_value, batch)
+);
+CREATE INDEX IF NOT EXISTS approvals_by_scope ON approvals(slug, scope_key, scope_value, id DESC);
 CREATE TABLE IF NOT EXISTS events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     slug TEXT NOT NULL REFERENCES channels(slug),

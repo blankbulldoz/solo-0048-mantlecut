@@ -80,6 +80,119 @@ class Demo:
     def status(self, release=2):
         return self.request(f"{LINE}/releases/{release}")
 
+    def approvals(self, revision):
+        return self.request(f"{LINE}/revisions/{revision['id']}/approvals")
+
+    def approve(self, revision, site, approver, status=200):
+        return self.request(f"{LINE}/revisions/{revision['id']}/approvals", {
+            "scope": {"key": "site", "value": site}, "approver": approver,
+        }, status=status)
+
+
+def sign_all(demo, revision, nodes=None, prefix="负责人"):
+    """按给定端所在区域登记批准；返回被批准的站点标签，供断言使用。"""
+    report = demo.approvals(revision)
+    sites = sorted({endpoint["region"]["value"] for endpoint in report["endpoints"]
+                    if endpoint["region"]["key"] == "site" and endpoint["affected"]
+                    and (nodes is None or endpoint["node"] in nodes)})
+    for site in sites:
+        demo.approve(revision, site, f"{site} {prefix}")
+    return [f"site={site}" for site in sites]
+
+
+def region_gaps(report):
+    return {gap["label"]: gap["status"] for gap in report["gaps"]}
+
+
+def scope(report, label):
+    return next(item for item in report["scopes"] if item["label"] == label)
+
+
+def approve_scope(demo, revision, scope, approver="负责人", status=200):
+    return demo.request(f"{LINE}/revisions/{revision['id']}/approvals", {
+        "scope": scope, "approver": approver,
+    }, status=status)
+
+
+def approval_walk(demo):
+    """区域批准：只签自己辖区；改稿只补签受影响区域；新端入群使原批准失效。"""
+    demo.advance(2, "withdraw")
+    west = {"id": "west-colder", "priority": 10, "when": {"site": "west"}, "patch": {"sampling": 70}}
+    north = {"id": "north-batch", "priority": 20, "when": {"site": "north"}, "patch": {"burst": 32, "compression": "gzip"}}
+    south = {"id": "south-window", "priority": 30, "when": {"site": "south"}, "patch": {"flush_ms": 12000}}
+    draft = demo.draft(layers=[west, north, south])
+    require(not draft["signature"] and not demo.approvals(draft)["sealed"], "草稿只计算影响，不能登记批准")
+    require(approve_scope(demo, draft, {"key": "site", "value": "north"}, status=409)["error"] == "draft_not_sealed",
+            "草稿阶段不能登记批准")
+    candidate = demo.seal(draft)
+    layout = demo.approvals(candidate)
+    require(layout["baseline_revision"] == 1, "影响应对照当前稳态")
+    require(region_gaps(layout) == {"site=south": "stale"},
+            "北区与稳态字节一致，沿用已有批准；只有南区需要补签")
+    require("site=west" not in {scope["label"] for scope in layout["scopes"]} and
+            approve_scope(demo, candidate, {"key": "site", "value": "west"}, status=409)["error"] == "scope_unaffected",
+            "西区相对稳态无变化，不进入批准清单")
+
+    require(demo.start(candidate["id"], 40, status=409)["error"] == "approvals_pending", "南区补签前不能启动")
+    demo.approve(candidate, "south", "南区负责人")
+    started = demo.start(candidate["id"], 40)
+    require(started["stage"] == "trial" and started["approvals"]["ready"], "南区签过后可以试发")
+    demo.advance(started["id"], "withdraw")
+
+    fork = demo.draft(source=candidate["id"])
+    revised = demo.request(f"{LINE}/revisions/{fork['id']}/edit", {
+        "title": "只动西区采样", "base": fork["base"],
+        "layers": [west | {"patch": {"sampling": 65}}, north, south], "generation": fork["generation"],
+    })
+    revised = demo.seal(revised)
+    after = demo.approvals(revised)
+    require(region_gaps(after) == {"site=west": "stale"}, "改稿只让真正变化的西区补签")
+    require(scope(after, "site=north")["status"] == "valid" and scope(after, "site=south")["status"] == "valid",
+            "未变化的北区南区沿用上稿批准")
+    require(scope(after, "site=west")["latest"]["approver"] == "西区负责人" and scope(after, "site=west")["usable"] is None,
+            "西区显示旧批准但摘要已变，需要补签")
+    require(demo.start(revised["id"], 100, status=409)["error"] == "approvals_pending", "西区补签前不能发布")
+    demo.approve(revised, "west", "西区负责人")
+    require(demo.approvals(revised)["ready"], "补签西区后恢复可发布")
+    require(len(scope(demo.approvals(revised), "site=west")["history"]) == 2, "补签保留旧批准历史")
+
+    trial = demo.start(revised["id"], 100)
+    require(trial["stage"] == "trial", "全量试发启动")
+    registered = demo.request(LINE + "/subscribers", {"node": "new-north", "wire": 2, "tags": {"site": "north", "tier": "core"}})
+    after_new = demo.approvals(revised)
+    require(region_gaps(after_new) == {"site=north": "stale"}, "新端进入北区只让北区原批准失效")
+    require("new-north" in scope(after_new, "site=north")["nodes"], "新端纳入北区成员清单")
+    for seat in trial["seats"]:
+        node = seat["node"]
+        demo.receipt(node, demo.pull(node))
+    blocked = demo.advance(trial["id"], "widen", 409)
+    require(blocked["error"] == "approvals_pending" and "site=north" in blocked["message"], "端群变动后扩大须先补签北区")
+    demo.approve(revised, "north", "北区负责人")
+    require(demo.approvals(revised)["ready"], "北区补签后新成员纳入批准")
+    late = demo.pull("new-north", token=registered["key"])
+    require(late["release"] == 1, "晚登记端在扩大前仍取旧稳态")
+    demo.receipt("new-north", late, token=registered["key"])
+    wide = demo.advance(trial["id"], "widen")
+    require(wide["stage"] == "wide", "批准和回执齐备后扩大")
+    still = demo.pull("new-north", token=registered["key"])
+    require(still["release"] == 1 or still.get("reason") == "current", "扩大只覆盖冻结席位，新端切稳前仍取稳态")
+
+    # 扩大后加入一个代际 1 的新端：它不在冻结席位内，切稳前仍取旧稳态；
+    # 但它会随切稳改取新版本，且代际 1 的字节与代际 2 不同，所以切稳门槛
+    # 按当前登记端重新要求南区批准。
+    demo.request(LINE + "/subscribers", {"node": "late-south", "wire": 1, "tags": {"site": "south", "tier": "core"}})
+    require(region_gaps(demo.approvals(revised)) == {"site=south": "stale"}, "代际 1 新端入群使南区批准再次待补签")
+    south = scope(demo.approvals(revised), "site=south")
+    require({"ember-fan", "moraine-hub", "late-south"} <= set(south["nodes"]), "新协议端应纳入南区成员清单")
+    settled = demo.status(trial["id"])
+    require(not settled["approvals"]["ready"], "切稳门槛应感知新增的南区旧代际端")
+    require(demo.advance(trial["id"], "settle", 409)["error"] == "approvals_pending", "切稳同样被区域批准阻挡")
+    demo.approve(revised, "south", "南区负责人")
+    require(demo.advance(trial["id"], "settle")["stage"] == "stable", "补签后切稳")
+    target = demo.request(f"{LINE}/subscribers/late-south")["target"]
+    require(target["id"] == trial["id"], "切稳后晚登记端的目标应指向新稳态")
+    require(demo.request(LINE)["channel"]["stable_release"] == trial["id"], "稳态指针应指向本轮")
+
 
 @contextmanager
 def serve(path, demo_time, *, initialize=True):
@@ -172,7 +285,10 @@ def trial_roster(demo):
     demo.advance(2, "withdraw")
     draft = demo.draft()
     require(demo.start(draft["id"], status=409)["error"] == "draft_not_sealed", "草稿不可直接发布")
-    trial = demo.start(demo.seal(draft)["id"], 25)
+    sealed = demo.seal(draft)
+    require(demo.start(sealed["id"], 25, status=409)["error"] == "approvals_pending", "未批准区域不得启动试发")
+    sign_all(demo, sealed)
+    trial = demo.start(sealed["id"], 25)
     require(len(trial["seats"]) == 5 and trial["required"] == 2, "试发席位向上取整")
     require(demo.start(1, status=409)["error"] == "release_in_progress", "同线不得同时发布")
     chosen = [seat["node"] for seat in trial["seats"] if seat["trial"]]
@@ -289,7 +405,8 @@ SCENARIOS = {
     "agent-enroll": agent_enroll, "draft-edit": draft_edit, "layered-preview": layered_preview, "seal-check": seal_check,
     "trial-roster": trial_roster, "wire-pull": wire_pull, "pause-resume": pause_resume, "signed-receipt": signed_receipt,
     "widen-settle": widen_and_settle, "withdraw": withdraw, "expire-reject": expire_and_reject,
-    "concurrent-receipt": concurrent_receipt, "audit-cursor": audit_cursor, "html-console": html_console, "reopen": reopen,
+    "concurrent-receipt": concurrent_receipt, "audit-cursor": audit_cursor, "html-console": html_console,
+    "approval-walk": approval_walk, "reopen": reopen,
 }
 
 

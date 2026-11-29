@@ -1,6 +1,7 @@
+import json
 from datetime import datetime, timezone
 
-from . import channels, control_api, forms, inspection, revisions, rollout
+from . import approvals, channels, control_api, forms, inspection, revisions, rollout
 from .errors import Rejected, missing
 from .seed import DEFAULT_CONFIG
 from .view import EVENTS, badge, link, page, pretty, render, table, text
@@ -47,10 +48,20 @@ def _overview(db, slug, token):
         for r in board["releases"]
     ))
     editor = render("revision_fields", title="", base=pretty(DEFAULT_CONFIG), layers="[]")
+    sealed = [r for r in board["revisions"] if r["signature"]]
+    pending_rows = []
+    for revision in sealed[:3]:
+        report = approvals.status(db, slug, revision["id"])
+        pending_rows.append((
+            link(f"{path}/revisions/{revision['id']}", f"#{revision['id']} {revision['title']}"),
+            text("、".join(gap["label"] for gap in report["gaps"]) or "—"),
+            text("全部已批准" if report["ready"] else "尚缺批准"),
+        ))
+    pending = table(("版本", "待批准区域", "全部影响"), pending_rows, "尚无封存版本")
     return page(board["channel"]["title"], render(
         "line", title=text(board["channel"]["title"]), slug=text(slug), path=text(path), token=text(token), active=work,
         stable=link(f"{path}/releases/{steady}", f"发布 #{steady}") if steady else '尚无稳态',
-        revisions=table_revisions, nodes=table_nodes, releases=table_releases, editor=editor,
+        revisions=table_revisions, nodes=table_nodes, releases=table_releases, editor=editor, pending=pending,
     ), slug)
 
 
@@ -86,12 +97,70 @@ def _revision(db, now, slug, raw, token, query):
         fields = render("revision_fields", title=text(data["title"]), base=pretty(data["base"]), layers=pretty(data["layers"]))
         editor = render("edit", path=path, fields=fields, generation=generation, token=text(token))
         actions = forms.button(f"{path}/seal", "封存版本", token, "primary", generation=generation)
+    approval_box = _approvals(db, slug, number, token)
     return page(data["title"], render(
         "revision", title=text(data["title"]), revision=number, state=badge("sealed" if data["signature"] else "draft"),
         generation=generation, editor=editor, actions=actions, options=options,
         preview_form=render("preview_form", path=path, options=options) if options else '<p class="muted">登记订阅端后可试算。</p>',
-        preview=preview_box, compatibility=compatibility, checked=report["checked"],
+        preview=preview_box, compatibility=compatibility, checked=report["checked"], approvals=approval_box,
     ), slug)
+
+
+def _approval_history(scope):
+    if not scope["history"]:
+        return '<span class="muted">尚无批准</span>'
+    return "<br>".join(
+        f'{badge("valid" if row["usable"] else "stale")} 第 {row["batch"]} 次 · '
+        f'{text(row["approver"])} · {text(_at(row["at_ms"]))} · '
+        f'<code title="{text(row["digest"])}">{text(row["digest"][:8])}</code>'
+        for row in scope["history"]
+    )
+
+
+def _approvals(db, slug, number, token):
+    data = approvals.status(db, slug, number)
+    path = f"/lines/{slug}/revisions/{number}"
+    scope_rows = []
+    for scope in data["scopes"]:
+        fresh = "可用" if scope["status"] == "valid" else ("需要补签" if scope["status"] == "stale" else "需要批准")
+        scope_rows.append((
+            text(scope["label"]), text("、".join(scope["nodes"])), badge(scope["status"]),
+            f'<code title="{text(scope["digest"])}">{text(scope["digest"][:12])}</code>',
+            _approval_history(scope), text(fresh),
+        ))
+    table_scopes = table(("区域", "受影响端", "状态", "当前摘要", "历次批准（可用／待补签）", "结论"), scope_rows,
+                         "本版本没有受影响的区域")
+    table_nodes = table(("订阅端", "区域", "协议", "相对稳态", "变化字段", "制品摘要"), (
+        (link(f"/lines/{slug}/subscribers/{endpoint['node']}", endpoint["node"]), text(approvals.label(endpoint["region"])),
+         f"v{endpoint['wire']}",
+         badge("affected" if endpoint["affected"] else "unchanged") if not endpoint["error"] else badge("rejected"),
+         text("、".join(endpoint["changed"]) or "—"),
+         f'<code title="{text(endpoint["digest"] or "")}">{text((endpoint["digest"] or "—")[:12])}</code>')
+        for endpoint in data["endpoints"]
+    ))
+    if data["gaps"]:
+        waiting = "尚需批准：" + "、".join(
+            f"{gap['label']}（{'待补签' if gap['status'] == 'stale' else '未批准'}）" for gap in data["gaps"]
+        )
+    else:
+        waiting = "受影响区域均已有效批准，可以启动试发。"
+    forms_html = "".join(
+        f'<form method="post" action="{text(path)}/approvals" class="inline">'
+        f'<input type="hidden" name="_token" value="{text(token)}">'
+        f'<input type="hidden" name="scope" value="{text(json.dumps({"key": scope["key"], "value": scope["value"]}, ensure_ascii=False))}">'
+        f'<label class="grow">批准人<input name="approver" maxlength="60" required '
+        f'placeholder="{text(scope["label"])} 负责人"></label>'
+        + ('<button class="primary">' if scope["status"] != "valid" else "<button>")
+        + f'记下 {text(scope["label"])} 批准</button></form>'
+        for scope in data["scopes"]
+    ) if data["scopes"] else ""
+    if data["sealed"] is False:
+        waiting = "封存后可按区域登记批准。"
+        forms_html = ""
+    elif data["scopes"]:
+        waiting += " 各区域负责人只登记自己辖区的批准。"
+    return render("approvals", waiting=text(waiting), scopes=table_scopes, nodes=table_nodes,
+                  forms=forms_html, baseline=text(f"#{data['baseline_revision']}" if data["baseline_revision"] else "无稳态"))
 
 
 def _release(db, slug, raw, token):
@@ -104,18 +173,46 @@ def _release(db, slug, raw, token):
          f"#{seat['applied_seq']}" if seat["applied_seq"] else "—") for seat in data["seats"]
     ))
     actions = ""
+    approval_rows = []
+    for scope in data["approvals"]["scopes"]:
+        approval = scope["approval"]
+        evidence = (
+            f'{text(approval["approver"])} · 第 {approval["batch"]} 次 · {text(_at(approval["at_ms"]))}'
+            if approval else "—"
+        )
+        approval_rows.append((
+            text(scope["label"]), text("、".join(scope["nodes"])), badge(scope["status"]), evidence,
+            text("可用" if scope["status"] == "valid" else ("需要补签" if scope["status"] == "stale" else "需要批准")),
+        ))
+    scope_table = table(("区域", "会收到本版的端", "批准状态", "签收证据", "结论"), approval_rows,
+                        "本轮会收到该版本的端都不需要区域批准")
+    if data["approvals"]["gate"]:
+        approval_waiting = f"{data['approvals']['gate_label']}前需补签：" + "、".join(
+            f"{gap['label']}（{'待补签' if gap['status'] == 'stale' else '未批准'}）"
+            for gap in data["approvals"]["gate"]
+        )
+    elif data["approvals"]["scopes"]:
+        approval_waiting = "本轮会收到该版本的端所在区域均已有效批准"
+    else:
+        approval_waiting = "本轮会收到该版本的端都不需要区域批准"
+    if data["approvals"]["later"]:
+        approval_waiting += "；不在冻结席位、扩大后才会核对的区域：" + "、".join(data["approvals"]["later"])
+    waiting = ""
     if data["stage"] in {"trial", "wide"}:
         action, label = ("widen", "扩大到冻结全量") if data["stage"] == "trial" else ("settle", "切为稳态")
-        if not data["blockers"]:
+        if not data["blockers"] and not data["approvals"]["gate"]:
             actions += forms.button(f"{path}/{action}", label, token, "primary")
         actions += forms.button(f"{path}/withdraw", "撤回发布", token, "danger")
-        waiting = "、".join(data["blockers"]) or "本阶段已满足应用门槛"
+        waiting = "、".join(data["blockers"]) or "本阶段的应用门槛已满足"
+        if data["approvals"]["gate"]:
+            waiting += "；区域批准缺口：" + "、".join(gap["label"] for gap in data["approvals"]["gate"])
     else:
         waiting = "本轮已结束，席位保留供复核。"
     return page(f"发布 #{number}", render(
         "release", revision=link(f"/lines/{slug}/revisions/{data['revision']}", f"版本 #{data['revision']}"),
         release=number, badge=badge(data["stage"]), done=data["confirmed"], needed=data["required"], fraction=data["fraction"],
         waiting=text(waiting), seats=roster, actions=actions,
+        approvals=scope_table, approval_state=text(approval_waiting),
     ), slug)
 
 
@@ -174,6 +271,8 @@ def form_result(path, result):
             return back, page("领取密钥", render("key", key=text(result["key"]), back=text(back)), slug)
         case ["channels", slug, "subscribers", node, "pause"]:
             return f"/lines/{slug}/subscribers/{node}", None
+        case ["channels", slug, "revisions", revision, "approvals"]:
+            return f"/lines/{slug}/revisions/{revision}#approvals", None
         case ["channels", slug, ("revisions" | "releases") as section, *_]:
             return f"/lines/{slug}/{section}/{result['id']}", None
         case _:

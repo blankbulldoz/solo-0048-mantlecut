@@ -1,4 +1,4 @@
-from . import channels, cohorts, events, revisions, subscribers, targets
+from . import approvals, channels, cohorts, events, revisions, subscribers, targets
 from .errors import conflict, missing
 from .inputs import integer
 
@@ -19,7 +19,31 @@ def status(db, slug, number):
     seats = cohorts.status(db, number)
     required = [seat for seat in seats if release["widened_ms"] is not None or seat["trial"]]
     blockers = [seat["node"] for seat in required if seat["applied_seq"] is None]
-    return dict(release, seats=seats, required=len(required), confirmed=len(required) - len(blockers), blockers=blockers)
+    seat_nodes = [seat["node"] for seat in seats]
+    if release["stage"] == "trial":
+        # 扩大后全部冻结席位都可领取，所以下一道批准门槛按整个冻结名单核对。
+        gate_nodes, gate_label = seat_nodes, "扩大"
+    elif release["stage"] in ("wide", "stable"):
+        # 切稳后晚登记端也会改取新版本，按当前全部登记端核对。
+        gate_nodes, gate_label = None, "切稳"
+    else:
+        gate_nodes, gate_label = None, "本轮"
+    gate = approvals.review(db, slug, release["revision"], gate_nodes)
+    seats_review = approvals.review(db, slug, release["revision"], seat_nodes)
+    later = []
+    if release["stage"] == "trial":
+        # 冻结名单之外、切稳时才会纳入核对的区域单独提示。
+        seat_labels = {scope["label"] for scope in seats_review["scopes"]}
+        whole = approvals.review(db, slug, release["revision"], None)
+        later = [scope["label"] for scope in whole["scopes"] if scope["label"] not in seat_labels]
+    return dict(
+        release, seats=seats, required=len(required), confirmed=len(required) - len(blockers),
+        blockers=blockers,
+        approvals={
+            "gate": gate["gaps"], "ready": gate["ready"], "gate_label": gate_label,
+            "scopes": gate["scopes"], "later": later,
+        },
+    )
 
 
 def _invalidate_wrong_offers(db, slug):
@@ -42,14 +66,19 @@ def start(db, now, slug, revision, fraction):
     if report["failures"]:
         first = report["failures"][0]
         raise conflict("audience_incompatible", f"{first['node'] or '基底'}无法使用该版本：{first['message']}")
-    number = db.execute(
-        "INSERT INTO releases(slug, revision, fraction, stage, started_ms) VALUES (?, ?, ?, 'trial', ?)",
-        (slug, revision, fraction, now),
-    ).lastrowid
     endpoints = subscribers.list_subscribers(db, slug, active_only=True)
+    number = db.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM releases").fetchone()[0]
+    trial = cohorts.selected(slug, number, fraction, endpoints)
+    approved = approvals.require_ready(db, slug, revision, trial)
+    approved_scopes = [scope["label"] for scope in approved["scopes"]]
+    db.execute(
+        "INSERT INTO releases(id, slug, revision, fraction, stage, started_ms) VALUES (?, ?, ?, ?, 'trial', ?)",
+        (number, slug, revision, fraction, now),
+    )
     count = cohorts.freeze(db, slug, number, fraction, endpoints)
     _invalidate_wrong_offers(db, slug)
-    events.record(db, slug, now, "release_started", release=number, revision=revision, total=len(endpoints), trial=count)
+    events.record(db, slug, now, "release_started", release=number, revision=revision, total=len(endpoints),
+                  trial=count, approved=approved_scopes)
     return status(db, slug, number)
 
 
@@ -61,6 +90,10 @@ def advance(db, now, slug, number, action):
     elif (stage, action) in (("trial", "widen"), ("wide", "settle")):
         if current["blockers"]:
             raise conflict("receipts_pending", "待确认订阅端：" + "、".join(current["blockers"][:10]))
+        missing = [gap["label"] for gap in current["approvals"]["gate"]]
+        if missing:
+            prefix = "扩大前仍有区域批准缺口：" if stage == "trial" else "切稳前仍有区域批准缺口："
+            raise conflict("approvals_pending", prefix + "、".join(missing))
         target = "wide" if stage == "trial" else "stable"
     else:
         raise conflict("release_stage", "当前阶段无法执行该操作")

@@ -100,6 +100,11 @@
       "id": "agent_api",
       "path": "mantlecut/agent_api.py",
       "responsibility": "代理领取与回执入口"
+    },
+    {
+      "id": "approvals",
+      "path": "mantlecut/approvals.py",
+      "responsibility": "区域影响摘要、批准登记与发布门槛"
     }
   ],
   "workflows": [
@@ -399,10 +404,34 @@
       "success": "继续使用原领取件并更新门槛",
       "failure": "带过期或目标已变的凭据无法新记",
       "verification": "python3 -m examples.walkthrough reopen"
+    },
+    {
+      "id": "region-approval",
+      "name": "区域批准到发布",
+      "module_ids": [
+        "control_api",
+        "approvals",
+        "revisions",
+        "subscribers",
+        "cohorts",
+        "rollout",
+        "events"
+      ],
+      "entry": "封存版本",
+      "steps": [
+        "对照稳态计算受影响区域",
+        "各区域负责人登记批准",
+        "启动试发并给端群补签",
+        "扩大与切稳"
+      ],
+      "success": "只有受影响区域需要批准，端群变动后重新核对后才推进",
+      "failure": "缺批准或批准摘要过期阻止试发、扩大或切稳",
+      "verification": "python3 -m examples.walkthrough approval-walk"
     }
   ],
   "complexity": {
     "mechanisms": [
+      "approval_gating",
       "concurrency",
       "delete_removal",
       "error_propagation",

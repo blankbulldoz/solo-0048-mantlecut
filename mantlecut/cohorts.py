@@ -1,14 +1,27 @@
 from .wire import digest
 
 
+def ranked(slug, release, endpoints):
+    return sorted(endpoints, key=lambda endpoint: (digest(f"{slug}/{release}/{endpoint['node']}".encode()), endpoint["node"]))
+
+
+def count(size, fraction):
+    return (size * fraction + 99) // 100
+
+
+def selected(slug, release, fraction, endpoints):
+    ordered = ranked(slug, release, endpoints)
+    return [endpoint["node"] for endpoint in ordered[:count(len(ordered), fraction)]]
+
+
 def freeze(db, slug, release, fraction, endpoints):
-    ranked = sorted(endpoints, key=lambda endpoint: (digest(f"{slug}/{release}/{endpoint['node']}".encode()), endpoint["node"]))
-    count = (len(ranked) * fraction + 99) // 100
+    ranked_endpoints = ranked(slug, release, endpoints)
+    chosen = count(len(ranked_endpoints), fraction)
     db.executemany(
         "INSERT INTO seats(release, slug, node, rank, trial) VALUES (?, ?, ?, ?, ?)",
-        ((release, slug, endpoint["node"], rank, rank <= count) for rank, endpoint in enumerate(ranked, 1)),
+        ((release, slug, endpoint["node"], rank, rank <= chosen) for rank, endpoint in enumerate(ranked_endpoints, 1)),
     )
-    return count
+    return chosen
 
 
 def status(db, release):

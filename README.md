@@ -14,7 +14,7 @@ python3 -m mantlecut --seed
 
 ## 动手操作
 
-在「配置线」创建草稿，粘贴基础 JSON 和标签叠层数组，选择已登记订阅端预览。可从封存版复制草稿。封存后可启动指定比例的试发。「发布」显示端是否属于试发席位、是否已成功应用，以及扩大和切稳门槛。「订阅端」可以暂停或恢复取件。「审计记录」按持久事件号列出实际发生的操作。
+在「配置线」创建草稿，粘贴基础 JSON 和标签叠层数组，选择已登记订阅端预览。可从封存版复制草稿。封存后版本页按区域列出受影响的端、受影响字段和批准状态；区域负责人只签自己的站点，未受影响的区域沿用既有批准。改稿或登记新端使区域摘要变化时，该区域显示「待补签」，历史批准仍可查。试发、扩大和切稳都核对相应区域的批准。「发布」显示端是否属于试发席位、是否已成功应用，以及应用和批准门槛。「订阅端」可以暂停或恢复取件。「审计记录」按持久事件号列出实际发生的操作。
 
 ## HTTP 接口
 
@@ -23,6 +23,8 @@ python3 -m mantlecut --seed
 ```sh
 python3 -m examples.walkthrough
 ```
+
+单独复走区域批准到发布：`python3 -m examples.walkthrough approval-walk`。
 
 代理调用 `/agents/<slug>/<node>/pull` 和 `/agents/<slug>/<node>/receipts`，请求携带 `Authorization: Bearer <领取密钥>`。领取响应包含 `seq`、`revision`、`release`、`expires_ms`、`sha256` 及 Base64 制品 `body_b64`。代理核验 Base64 解码后 UTF-8 字节的摘要，应用后以 `seq`、`sha256` 和 `applied` 提交回执，也可提交 `rejected` 和原因。`idle` 表示当前无待应用领取件。
 
