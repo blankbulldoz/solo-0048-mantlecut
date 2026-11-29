@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from . import channels, control_api, forms, inspection, revisions, rollout
+from . import channels, control_api, forms, inspection, replay, revisions, rollout
 from .errors import Rejected, missing
 from .seed import DEFAULT_CONFIG
 from .view import EVENTS, badge, link, page, pretty, render, table, text
@@ -139,12 +139,111 @@ def _node(db, now, slug, node, token):
 
 def _events(db, slug, query):
     result = inspection.audit_page(db, slug, control_api.number(query["before"]) if "before" in query else control_api.MAX_NUMBER)
-    rows = table(("事件号", "时间", "操作", "事实"), (
-        (str(e["id"]), text(_at(e["at_ms"])), text(EVENTS.get(e["kind"], e["kind"])), f'<pre class="event">{pretty(e["detail"])}</pre>')
+    rows = table(("事件号", "时间", "操作", "事实", "重建"), (
+        (str(e["id"]), text(_at(e["at_ms"])), text(EVENTS.get(e["kind"], e["kind"])),
+         f'<pre class="event">{pretty(e["detail"])}</pre>',
+         link(f"/lines/{slug}/replay?boundary={e['id']}", "重建此边界", "button"))
         for e in result["events"]
     ))
     more = link(f"/lines/{slug}/events?before={result['next_before']}", "较早事件", "button") if result["next_before"] else ""
     return page("审计记录", render("events", events=rows, more=more), slug)
+
+
+def _replay(db, slug, query):
+    boundary_value = query.get("boundary", "")
+    node_value = query.get("node", "")
+    if not boundary_value:
+        raise Rejected("invalid_parameters", "历史重建必须提供 boundary 审计事件号", 400)
+    report = control_api.read(db, 0, ["channels", slug, "replay"], query)
+    boundary = report["boundary"]
+    form_action = f"/lines/{slug}/replay"
+    same_rows = table(("事件号", "操作", "事实"), (
+        (str(event["id"]), text(EVENTS.get(event["kind"], event["kind"])),
+         f'<pre class="event">{pretty(event["detail"])}</pre>')
+        for event in boundary["same_millisecond_events"]
+    ))
+    same_ms = (
+        f'<h3>同毫秒事件边界（{len(boundary["same_millisecond_events"])} 条，按持久事件号排序）</h3>'
+        + same_rows
+    )
+    summary = (
+        f'边界 {_at(boundary["at_ms"])}（{boundary["at_ms"]} ms）· '
+        f'{text(EVENTS.get(boundary["kind"], boundary["kind"]))} · 已重放 {boundary["replayed_event_count"]} 条事件'
+    )
+    node_panels = "".join(_replay_node(slug, item) for item in report["nodes"])
+    missing = _replay_missing(report["missing_facts"])
+    return page("历史重建", render(
+        "replay", slug=text(slug), event_id=boundary["event_id"],
+        back=text(f"/lines/{slug}/events"), form_action=text(form_action),
+        boundary_value=text(boundary_value), node_value=text(node_value),
+        boundary_summary=text(summary), same_ms=same_ms, nodes=node_panels, missing=missing,
+    ), slug)
+
+
+def _replay_node(slug, item):
+    node = item["node"]
+    if not item["registered_at_boundary"]:
+        state_badge = badge("unregistered")
+    elif item["paused_at_boundary"]:
+        state_badge = badge("paused")
+    else:
+        state_badge = badge("enabled")
+    target = item["target"]
+    target_html = (
+        link(f"/lines/{slug}/releases/{target['id']}",
+             f"发布 #{target['id']} / 版本 #{target['revision']} · {target['stage']}")
+        if target else '<span class="muted">边界时刻无适用目标</span>'
+    )
+    parts = [
+        '<section class="panel stack">',
+        f'<div class="section-head"><h2>{text(node)}</h2>{state_badge}</div>',
+        f'<dl><dt>边界适用目标</dt><dd>{target_html}</dd></dl>',
+    ]
+    theoretical = item["theoretical"]
+    if theoretical:
+        paused_badge = badge("deliverable_paused") if item["paused_at_boundary"] else badge("deliverable")
+        parts.append(
+            '<h3>当时理论上可分发（按冻结席位与端标签/协议复算）</h3>'
+            + f'<p class="muted">协议 v{theoretical["wire"]} · 命中叠层 {text(" → ".join(theoretical["matched"]) or "仅基底")} {paused_badge}</p>'
+            + f'<pre>{text(theoretical["payload_text"])}</pre>'
+            + f'<p class="muted hash">sha256 <code>{text(theoretical["sha256"])}</code></p>'
+        )
+    else:
+        parts.append('<h3>理论可分发字节</h3><p class="waiting">缺少必要事实，无法重放字节，见下方缺口清单。</p>')
+    claimed = item["claimed"]
+    if claimed:
+        parts.append('<h3>该端在边界时刻确实领过的领取件（按取件序号）</h3>')
+        parts.append(table(("领取件", "发布／版本", "边界状态", "摘要与字节", "回执"), (
+            (f"#{offer['seq']}", f"#{offer['release']} / #{offer['revision']}",
+             badge(offer["state"]) + (' ' + badge("expired") if offer["expired_at_boundary"] else ""),
+             f'<pre>{text(offer["payload_text"])}</pre><code class="hash">{text(offer["sha256"])}</code>',
+             (f'{badge(offer["receipt"]["result"])} {text(_at(offer["receipt"]["received_ms"]))}'
+              if offer["receipt"] else '<span class="muted">边界时刻无回执</span>'))
+            for offer in claimed
+        )))
+    else:
+        parts.append('<h3>确实领过的领取件</h3><p class="muted">截至该边界，该端没有任何领取记录。</p>')
+    node_missing = item["missing"]
+    if node_missing:
+        parts.append('<h3>事实缺口</h3>')
+        parts.append(table(("缺口事实", "代码", "说明"), (
+            (text(gap["fact"]), f'<code>{text(gap["code"])}</code>', text(gap["message"]))
+            for gap in node_missing
+        )))
+    parts.append("</section>")
+    return "".join(parts)
+
+
+def _replay_missing(missing_facts):
+    if not missing_facts:
+        return ""
+    return (
+        '<section class="panel"><h2>事实缺口汇总</h2>'
+        + table(("缺口事实", "代码", "说明"), (
+            (text(gap["fact"]), f'<code>{text(gap["code"])}</code>', text(gap["message"]))
+            for gap in missing_facts
+        )) + '</section>'
+    )
 
 
 def read(db, now, path, query, token):
@@ -161,6 +260,8 @@ def read(db, now, path, query, token):
             return _node(db, now, slug, node, token)
         case ["lines", slug, "events"]:
             return _events(db, slug, query)
+        case ["lines", slug, "replay"]:
+            return _replay(db, slug, query)
         case _:
             raise missing("页面")
 

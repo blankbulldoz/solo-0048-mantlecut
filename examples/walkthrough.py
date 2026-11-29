@@ -263,6 +263,136 @@ def audit_cursor(demo):
     require("subscriber" in entry and "offers" in entry and "target" in entry, "端视图应关联期望目标和历史证据")
 
 
+def event_index(demo):
+    """收集配置线全部事件（新到旧翻页），按事件号升序返回。"""
+    collected, before = [], None
+    while True:
+        page = demo.request(LINE + "/events" + ("" if before is None else f"?before={before}"))
+        collected.extend(page["events"])
+        if page["next_before"] is None:
+            break
+        before = page["next_before"]
+    return sorted(collected, key=lambda event: event["id"])
+
+
+def find_event(events, kind, *, node=None, release=None):
+    matches = [
+        event for event in events
+        if event["kind"] == kind
+        and (node is None or event["detail"].get("node") == node)
+        and (release is None or event["detail"].get("release") == release)
+    ]
+    if not matches:
+        raise RuntimeError(f"缺少 {kind} 事件 node={node} release={release}")
+    return matches[-1]
+
+
+def replay(demo, boundary, node=None):
+    path = f"{LINE}/replay?boundary={boundary}"
+    return demo.request(path + ("" if node is None else f"&node={node}"))
+
+
+def historical_replay(demo):
+    trial_node = demo.status()["blockers"][0]
+    other_node = next(node for node in NODES if node != trial_node)
+
+    # 先结束种子里未完成的试发，再封存一份对该端字节确实不同的候选版本
+    # （改在途上限），保证“领过的候选”与“回退稳态”能按摘要区分。
+    demo.advance(2, "withdraw")
+    distinct = demo.draft(base=dict(DEFAULT_CONFIG, inflight=96), layers=[])
+    distinct = demo.seal(distinct)
+    trial_release = demo.start(distinct["id"], 100)
+    release_id = trial_release["id"]
+
+    # 同一毫秒内：先领候选、再撤回、再有人来领（回退稳态重发）。
+    candidate = demo.pull(trial_node)
+    require(candidate["release"] == release_id, "试发席位应先领到在途候选")
+    demo.advance(release_id, "withdraw")
+    restored = demo.pull(trial_node)
+    require(restored["release"] == 1 and restored["seq"] > candidate["seq"], "撤回后应回退稳态并重新发件")
+    require(candidate["sha256"] != restored["sha256"], "候选与稳态字节应确实不同")
+    events = event_index(demo)
+    issued = find_event(events, "offer_issued", node=trial_node, release=release_id)
+    withdrawn = find_event(events, "release_withdrawn", release=release_id)
+    reissued = find_event(events, "offer_issued", node=trial_node, release=1)
+    same_ms = [event for event in events if event["at_ms"] == withdrawn["at_ms"]]
+    require([event["id"] for event in same_ms] == sorted(event["id"] for event in same_ms), "同毫秒事件须按持久事件号排序")
+    require(issued["at_ms"] == withdrawn["at_ms"] == reissued["at_ms"], "候选、撤回、重领应落在同一毫秒")
+    require(issued["id"] < withdrawn["id"] < reissued["id"], "同毫秒边界须能区分先后事件")
+
+    # 边界一：候选刚发出，撤回尚未发生——理论可领候选，且确实领过同一份字节。
+    at_issued = replay(demo, issued["id"], trial_node)
+    node = at_issued["node"]
+    require(node["target"]["id"] == release_id and node["theoretical"]["release"] == release_id, "边界一应重建出在途候选目标")
+    claim = next(item for item in node["claimed"] if item["seq"] == candidate["seq"])
+    require(claim["state"] == "open" and claim["receipt"] is None, "边界一的候选领取件应仍在开放且无回执")
+    require(claim["sha256"] == node["theoretical"]["sha256"], "理论重算字节应与实际领取字节一致")
+    require(claim["body_b64"] == candidate["body_b64"], "重建报告应给出当时实际可分发的字节")
+
+    # 边界二：撤回已落账、稳态重领尚未落账——目标已是稳态，但旧候选的“已领取”事实仍可读。
+    at_withdrawn = replay(demo, withdrawn["id"], trial_node)
+    node = at_withdrawn["node"]
+    require(node["target"]["id"] == 1 and node["theoretical"]["release"] == 1, "边界二目标应已回退稳态")
+    stale = next(item for item in node["claimed"] if item["seq"] == candidate["seq"])
+    require(stale["state"] == "open", "撤回只改目标，未结旧件在下次 pull 前仍记录为开放")
+    require(all(item["seq"] != restored["seq"] for item in node["claimed"]), "边界二不得包含边界之后才发生的领取")
+    require(stale["sha256"] != node["theoretical"]["sha256"], "确实领过的候选字节须与当时理论稳态字节可区分")
+
+    # 边界三：稳态重领落账——同一报告同时呈现“确实领过”与“当时理论可领”。
+    at_reissued = replay(demo, reissued["id"], trial_node)
+    node = at_reissued["node"]
+    seqs = {item["seq"] for item in node["claimed"]}
+    require(candidate["seq"] in seqs and restored["seq"] in seqs, "边界三应同时保留候选与稳态两笔领取事实")
+    steady_claim = next(item for item in node["claimed"] if item["seq"] == restored["seq"])
+    require(steady_claim["sha256"] == node["theoretical"]["sha256"], "稳态重领字节应等于理论可分发字节")
+
+    # 跨一次端暂停/恢复：暂停期理论目标仍可复算，但实际 pull 不可领、旧件被终结。
+    pause_events_before = len(event_index(demo))
+    held = demo.pull(other_node)
+    demo.request(f"{LINE}/subscribers/{other_node}/pause", {"paused": True})
+    paused_event = event_index(demo)[-1]
+    require(demo.pull(other_node)["reason"] == "paused", "暂停端 pull 应返回 paused")
+    while_paused = replay(demo, paused_event["id"], other_node)
+    node = while_paused["node"]
+    require(node["paused_at_boundary"] is True and node["theoretical"] is not None, "暂停期仍须复算理论目标与字节")
+    gap = next((item for item in node["missing"] if item["code"] == "paused_at_boundary"), None)
+    require(gap is not None, "暂停缺口须明确说明实际不可发新件")
+    held_claim = next(item for item in node["claimed"] if item["seq"] == held["seq"])
+    require(held_claim["state"] == "superseded", "暂停应终结该端未结领取件")
+    demo.request(f"{LINE}/subscribers/{other_node}/pause", {"paused": False})
+    resumed = demo.pull(other_node)
+    require(resumed["seq"] > held["seq"], "恢复后应发出新领取件")
+    after_resume = replay(demo, event_index(demo)[-1]["id"], other_node)
+    node = after_resume["node"]
+    require(node["paused_at_boundary"] is False, "恢复后的边界应显示端可取件")
+    require(any(item["seq"] == resumed["seq"] and item["state"] == "open" for item in node["claimed"]), "恢复后的新件应出现在重建报告")
+
+    # 未登记端与缺边界参数：明确报告缺少何种事实，而不是猜测。
+    ghost = replay(demo, reissued["id"], "ghost-node-x")
+    require(ghost["node"]["registered_at_boundary"] is False, "未登记端应标记为边界时刻尚未登记")
+    require(ghost["node"]["missing"][0]["code"] == "not_registered_at_boundary", "未登记端须给出明确事实缺口")
+    missing_boundary = demo.request(f"{LINE}/replay?node={trial_node}", status=400)
+    require(missing_boundary["error"] == "invalid_parameters", "重建必须指定审计边界")
+
+    # 全配置线重建：覆盖全部在边界时刻已登记的端，并汇总事实缺口。
+    latest_boundary = event_index(demo)[-1]["id"]
+    whole = replay(demo, latest_boundary)
+    require({item["node"] for item in whole["nodes"]} == set(NODES), "整线重建应覆盖全部已登记端")
+    require(whole["boundary"]["same_millisecond_events"], "报告应列出同毫秒事件边界")
+    require(whole["boundary"]["replayed_event_count"] >= pause_events_before, "重放事件数应随边界增长")
+
+    # 越线边界与页面入口：另建一条配置线，取它的边界事件号在本线重建。
+    other_channel = demo.request("/api/channels", {"slug": "other-ridge", "title": "邻线"})
+    other_events = demo.request("/api/channels/other-ridge/events")
+    foreign_id = other_events["events"][0]["id"]
+    foreign = demo.request(f"{LINE}/replay?boundary={foreign_id}", status=409)
+    require(foreign["error"] == "boundary_outside_channel", "不属于本线的边界事件应被拒绝")
+    html = demo.request(f"/lines/{SLUG}/replay?boundary={latest_boundary}")
+    require("历史审计边界重建" in html and trial_node in html and "理论上可分发" in html, "网页应呈现边界重建报告")
+    events_page = demo.request(f"/lines/{SLUG}/events")
+    require(f"/lines/{SLUG}/replay?boundary=" in events_page, "审计页应提供按边界重建入口")
+
+
 def html_console(demo):
     page = demo.request(f"/lines/{SLUG}")
     token = re.search(r'name="_token" value="([a-f0-9]+)"', page)[1]
@@ -290,6 +420,7 @@ SCENARIOS = {
     "trial-roster": trial_roster, "wire-pull": wire_pull, "pause-resume": pause_resume, "signed-receipt": signed_receipt,
     "widen-settle": widen_and_settle, "withdraw": withdraw, "expire-reject": expire_and_reject,
     "concurrent-receipt": concurrent_receipt, "audit-cursor": audit_cursor, "html-console": html_console, "reopen": reopen,
+    "historical-replay": historical_replay,
 }
 
 

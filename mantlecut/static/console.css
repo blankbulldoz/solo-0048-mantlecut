@@ -72,6 +72,9 @@ td { overflow-wrap: anywhere; }
 .badge.trial, .badge.wide { color: #55431a; background: var(--gold); border-color: #e5d28f; }
 .badge.stable, .badge.applied, .badge.enabled { color: #204f31; background: var(--fresh); border-color: #cedcb3; }
 .badge.rejected, .badge.withdrawn { color: #703429; background: #f8e6df; border-color: #eac8bc; }
+.badge.paused, .badge.deliverable_paused { color: #6b5230; background: #f1e7d3; border-color: #ddc9a2; }
+.badge.deliverable, .badge.theoretical { color: #2c4a63; background: #e2ecf4; border-color: #c2d5e3; }
+.badge.unregistered, .badge.no_target { color: var(--muted); background: #efeee6; border-color: var(--line); }
 .current-release { border-top: .3rem solid #60824b; background: #f3f5e7; }
 .readout { padding: .5rem 0; color: #405244; font-variant-numeric: tabular-nums; }
 .readout strong { font-size: 32px; color: var(--ink); }

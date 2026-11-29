@@ -1,0 +1,15 @@
+<header class="heading">
+  <div><p class="eyebrow">配置线 <code>$slug</code> · 历史审计边界重建</p><h1>边界事件 #$event_id</h1></div>
+  <a class="button" href="$back">返回审计记录</a>
+</header>
+<section class="panel narrow">
+  <form method="get" action="$form_action" class="inline">
+    <label class="grow">审计边界事件号<input name="boundary" inputmode="numeric" pattern="[0-9]+" required value="$boundary_value"></label>
+    <label class="grow">订阅端（可选）<input name="node" pattern="[a-z][a-z0-9\-]{0,47}" value="$node_value" placeholder="留空重建全部端"></label>
+    <button class="primary">重建</button>
+  </form>
+  <p class="waiting">$boundary_summary</p>
+  $same_ms
+</section>
+$nodes
+$missing

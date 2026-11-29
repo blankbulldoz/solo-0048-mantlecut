@@ -1,4 +1,4 @@
-from . import channels, inspection, revisions, rollout, subscribers
+from . import channels, inspection, replay, revisions, rollout, subscribers
 from .errors import missing, Rejected
 
 MAX_NUMBER = 2**63 - 1
@@ -28,6 +28,11 @@ def read(db, now, path, query):
             return rollout.status(db, slug, number(value))
         case ["channels", slug, "events"]:
             return inspection.audit_page(db, slug, number(query["before"]) if "before" in query else MAX_NUMBER)
+        case ["channels", slug, "replay"]:
+            if "boundary" not in query:
+                raise Rejected("invalid_parameters", "历史重建必须提供 boundary 审计事件号", 400)
+            node = query.get("node")
+            return replay.rebuild(db, slug, number(query["boundary"]), node or None)
         case _:
             raise missing("接口")
 

@@ -36,3 +36,11 @@
 `GET /api/channels/carbon-ridge/releases/2` 查看试发席位以及当前门槛。控制面发往同一路径的 `widen`、`settle` 或 `withdraw` 子路径，使用空对象 `{}`。创建新的发布向发布集合 POST `{"revision":1,"fraction":40}`，需先结束当前在途发布。
 
 `GET /api/channels/carbon-ridge/events` 查看新到旧的事件号。下一页带 `?before=<next_before>`。
+
+## 历史审计边界重建
+
+事故复盘需要回答“在第 N 号审计事件那一刻，某个端究竟能取到什么”，而不是当前发布页的现状。
+
+`GET /api/channels/carbon-ridge/replay?boundary=<event_id>` 以该事件为边界（含边界事件），按持久事件号顺序重放截至边界的全部事件。同一毫秒内的多个事件也按事件号区分先后，返回的 `boundary.same_millisecond_events` 列出该毫秒内的完整边界。加 `&node=<订阅端ID>` 只重建单个端，省略时返回该线在边界时刻已登记的全部端。
+
+每个端的报告区分两类事实：`claimed` 是该端在边界时刻确实领过的领取件（含当时的状态、回执和实际分发字节），`theoretical` 是按冻结席位、端标签和协议重算出的“当时理论上可领”字节。端未登记、边界时刻无适用目标、端处于暂停或协议无法表达配置时，不猜测结果，而是在 `missing` / `missing_facts` 中明确给出缺口代码和说明。网页入口在「审计记录」每行的「重建此边界」，路径为 `/lines/carbon-ridge/replay?boundary=<event_id>`。

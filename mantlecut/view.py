@@ -10,7 +10,8 @@ LABELS = {
     "trial": "试发中", "wide": "全量验证", "stable": "已切稳", "withdrawn": "已撤回",
     "draft": "草稿", "sealed": "已封存", "open": "已领取", "expired": "已过期",
     "superseded": "目标已变", "applied": "已应用", "rejected": "已拒绝", "paused": "已暂停",
-    "enabled": "可取件", "unissued": "未领取",
+    "enabled": "可取件", "unissued": "未领取", "theoretical": "理论可领", "deliverable": "可分发",
+    "deliverable_paused": "暂停不可领", "no_target": "无适用目标", "unregistered": "尚未登记",
 }
 
 EVENTS = {
