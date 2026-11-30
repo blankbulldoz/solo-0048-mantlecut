@@ -80,6 +80,16 @@ class Demo:
     def status(self, release=2):
         return self.request(f"{LINE}/releases/{release}")
 
+    def migrate(self, *, batch_size=1, title="代际 2 分批升级", status=200):
+        return self.request(LINE + "/migrations", {"title": title, "batch_size": batch_size}, status=status)
+
+    def migration(self, number):
+        return self.request(f"{LINE}/migrations/{number}")
+
+    def step(self, migration, action, *, batch=None, status=200):
+        data = {} if batch is None else {"batch": batch}
+        return self.request(f"{LINE}/migrations/{migration}/{action}", data, status=status)
+
 
 @contextmanager
 def serve(path, demo_time, *, initialize=True):
@@ -285,11 +295,157 @@ def reopen(path, demo_time):
         require(demo.status()["confirmed"] == 2, "发布门槛应从持久回执恢复")
 
 
+def _settle_seed(demo):
+    """结束示例在途发布，并确认稳态仍按代际 1 下发；返回各遗留端的基线领取件。"""
+    require(demo.advance(2, "withdraw")["stage"] == "withdrawn", "先结束示例在途发布")
+    baselines = {}
+    for node in (LEGACY, "moraine-hub"):
+        item = demo.pull(node)
+        if item["kind"] == "offer":
+            require(item["wire"] == 1 and "poll_s" in payload(item), "迁移须从代际 1 的稳态领取开始")
+            baselines[node] = item
+        else:
+            require(item["reason"] == "current", "遗留端应已确认当前稳态")
+            entry = demo.request(f"{LINE}/subscribers/{node}")
+            baselines[node] = entry["offers"][0]
+    return baselines
+
+
+def _batch_of(created, node):
+    return next(batch for batch in created["batches"] if any(item["node"] == node for item in batch["members"]))
+
+
+def migration_batches(demo):
+    baseline = _settle_seed(demo)
+    created = demo.migrate(batch_size=1)
+    require(created["base_release"] == 1 and created["progress"]["total"] == 2, "迁移应覆盖稳态上的代际 1 端并按批切分")
+    require([len(batch["members"]) for batch in created["batches"]] == [1, 1], "每批端数应决定冻结批次")
+    ordered = [batch["members"][0]["node"] for batch in created["batches"]]
+    require(set(ordered) == {LEGACY, "moraine-hub"}, "批次只应包含代际 1 端且顺序确定")
+    require(created["direct_rollback"]["allowed"], "尚未发放新协议时可整体退回")
+    require(demo.migrate(status=409)["error"] == "migration_in_progress", "同线只能有一项进行中的迁移")
+    require(demo.step(created["id"], "verify", batch=1, status=409)["error"] == "batch_not_upgraded", "未升级的批次不能核验")
+    stale = demo.pull(ordered[0])
+    demo.step(created["id"], "upgrade", batch=1)
+    require(demo.request(f"{LINE}/subscribers/{ordered[0]}")["subscriber"]["wire"] == 2, "升级批次应改写端协议")
+    if stale["kind"] == "offer":
+        require(demo.receipt(ordered[0], stale, status=409)["error"] == "offer_protocol_stale", "切换前的旧领取件不能提交新回执")
+    checked = demo.migration(created["id"])
+    require(checked["batches"][0]["members"][0]["baseline"]["seq"] == baseline[ordered[0]]["seq"], "旧代理解应作为可追溯基线保留")
+    require(demo.step(created["id"], "verify", batch=1, status=409)["error"] == "applications_pending", "须先取得代际 2 应用回执")
+    modern = demo.pull(ordered[0])
+    require(modern["kind"] == "offer" and "poll_ms" in payload(modern), "升级端应领取代际 2 制品")
+    if stale["kind"] == "offer":
+        require(modern["seq"] > stale["seq"], "升级后应换发新的领取序号")
+    demo.receipt(ordered[0], modern)
+    require(demo.step(created["id"], "upgrade", batch=2, status=409)["error"] == "batch_order", "前一批未核验不得推进")
+    demo.step(created["id"], "verify", batch=1)
+    require(demo.step(created["id"], "complete", status=409)["error"] == "batches_pending", "未核验批次阻止收尾")
+    report = demo.migration(created["id"])
+    require(report["progress"] == {"total": 2, "upgraded": 1, "verified": 1, "rolled_back": 0}, "进度应如实记录")
+
+
+def migration_rollback(demo):
+    baseline = _settle_seed(demo)
+    created = demo.migrate(batch_size=1)
+    node = created["batches"][0]["members"][0]["node"]
+    demo.step(created["id"], "upgrade", batch=1)
+    pending = demo.pull(node)
+    require(pending["kind"] == "offer" and "poll_ms" in payload(pending), "升级后领取件应为代际 2 制品")
+    require(demo.step(created["id"], "verify", batch=1, status=409)["error"] == "applications_pending", "未应用不得核验")
+    resolved = demo.step(created["id"], "rollback", batch=1)
+    require(resolved["direct_rollback"]["allowed"], "尚未留下代际 2 证据时仍可退回")
+    require(demo.request(f"{LINE}/subscribers/{node}")["subscriber"]["wire"] == 1, "退回应恢复代际 1 身份")
+    restored = demo.pull(node)
+    require(restored["kind"] == "offer" and "poll_s" in payload(restored), "退回后应重新下发整秒制品")
+    require(demo.receipt(node, pending, status=409)["error"] == "offer_protocol_stale", "退回后不得用代际 2 领取件签收")
+    if baseline[node].get("kind") == "offer":
+        require(demo.receipt(node, baseline[node], status=409)["error"] == "superseded_offer", "退回后旧的迁移前领取件也不再有效")
+    require(demo.step(created["id"], "upgrade", batch=1, status=409)["error"] == "batch_rolled_back", "已退回批次不能原位再升级")
+    require(resolved["batches"][0]["members"][0]["rolled_back_ms"] is not None, "退回时刻应落账")
+
+
+def _pull(demo, node, extra=None):
+    return demo.pull(node, token=extra["key"] if extra and node == "dune-legacy" else None)
+
+
+def _receipt(demo, node, offer, extra=None, **kwargs):
+    return demo.receipt(node, offer, token=extra["key"] if extra and node == "dune-legacy" else None, **kwargs)
+
+
+def migration_boundary(demo):
+    _settle_seed(demo)
+    extra = demo.request(LINE + "/subscribers", {"node": "dune-legacy", "wire": 1, "tags": {"site": "east"}})
+    created = demo.migrate(batch_size=1)
+    require(created["progress"]["total"] == 3, "新登记的代际 1 端也应纳入批次")
+    legacy_batch = _batch_of(created, LEGACY)["number"]
+    precision = demo.draft(base=dict(DEFAULT_CONFIG, poll_ms=1500, flush_ms=6000))
+    report = demo.request(f"{LINE}/revisions/{precision['id']}/preflight")
+    require({item["node"] for item in report["failures"]} == {LEGACY, "moraine-hub", "dune-legacy"}, "毫秒配置只挡住代际 1 端")
+    require(demo.seal(precision, 409)["error"] == "compatibility_blocked", "遗留代际 1 端阻止封存新配置")
+    for batch in created["batches"]:
+        if batch["number"] < legacy_batch and batch["upgraded_ms"] is None:
+            demo.step(created["id"], "upgrade", batch=batch["number"])
+            for member in batch["members"]:
+                _receipt(demo, member["node"], _pull(demo, member["node"], extra), extra)
+            demo.step(created["id"], "verify", batch=batch["number"])
+    demo.step(created["id"], "upgrade", batch=legacy_batch)
+    node = next(item["node"] for item in _batch_of(created, LEGACY)["members"] if item["node"] == LEGACY)
+    still_aligned = _pull(demo, node, extra)
+    require(still_aligned["kind"] == "offer" and "poll_ms" in payload(still_aligned), "升级端已改领毫秒制品")
+    _receipt(demo, node, still_aligned, extra)
+    require(demo.migration(created["id"])["direct_rollback"]["allowed"], "整秒配置下代际 2 制品仍可被代际 1 表达")
+    demo.step(created["id"], "verify", batch=legacy_batch)
+    for name in ("moraine-hub", "dune-legacy"):
+        batch = _batch_of(demo.migration(created["id"]), name)
+        if batch["upgraded_ms"] is None:
+            demo.step(created["id"], "upgrade", batch=batch["number"])
+            for member in batch["members"]:
+                _receipt(demo, member["node"], _pull(demo, member["node"], extra), extra)
+        if _batch_of(demo.migration(created["id"]), name)["verified_ms"] is None:
+            demo.step(created["id"], "verify", batch=batch["number"])
+    sealed = demo.seal(precision)
+    release = demo.start(sealed["id"], 100)
+    for seat in release["seats"]:
+        offer = _pull(demo, seat["node"], extra)
+        decoded = payload(offer)
+        require(decoded["poll_ms"] == 1500 and decoded["compression"] == "off", "代际 2 能应用毫秒制品")
+        _receipt(demo, seat["node"], offer, extra)
+    report = demo.migration(created["id"])
+    require(not report["direct_rollback"]["allowed"], "一旦应用毫秒制品，该端越过直接退回线")
+    require(
+        {item["node"] for item in report["direct_rollback"]["blockers"]} == {LEGACY, "moraine-hub", "dune-legacy"},
+        "边界阻断应指向所有已应用毫秒制品的遗留端",
+    )
+    require(all(item["code"] == "v2_only_evidence" for item in report["direct_rollback"]["blockers"]), "阻断原因应可追溯")
+    require(demo.step(created["id"], "rollback", status=409)["error"] == "rollback_blocked", "整体退回也应被边界阻断")
+    require(demo.step(created["id"], "rollback", batch=legacy_batch, status=409)["error"] == "rollback_blocked", "单批退回同受边界约束")
+    require(demo.step(created["id"], "complete")["state"] == "completed", "全部批次核验后可完成迁移")
+    require(demo.step(created["id"], "rollback", batch=legacy_batch, status=409)["error"] == "rollback_blocked", "完成迁移不改变证据边界")
+
+
+def migration_console(demo):
+    _settle_seed(demo)
+    created = demo.migrate(batch_size=1)
+    require(created["state"] == "open", "迁移应可直接从控制台启动")
+    index = demo.request(f"/lines/{SLUG}")
+    require("代际迁移" in index and f"/lines/{SLUG}/migrations/{created['id']}" in index, "配置线页应列出迁移入口")
+    token = re.search(r'name="_token" value="([a-f0-9]+)"', index)[1]
+    page = demo.request(f"/lines/{SLUG}/migrations/{created['id']}")
+    require("分批进度" in page and "升级批次 1" in page and "退回" in page, "迁移页应显示批次事实和可执行操作")
+    route = f"/lines/{SLUG}/migrations/{created['id']}/upgrade"
+    require(demo.request(route, urlencode({"batch": "1", "_token": "old"}), status=403), "错误令牌应被拒绝")
+    rendered = demo.request(route, urlencode({"batch": "1", "_token": token}))
+    require("核验批次 1" in rendered and "退回批次 1" in rendered, "网页操作后应返回迁移页并展示下一步")
+
+
 SCENARIOS = {
     "agent-enroll": agent_enroll, "draft-edit": draft_edit, "layered-preview": layered_preview, "seal-check": seal_check,
     "trial-roster": trial_roster, "wire-pull": wire_pull, "pause-resume": pause_resume, "signed-receipt": signed_receipt,
     "widen-settle": widen_and_settle, "withdraw": withdraw, "expire-reject": expire_and_reject,
     "concurrent-receipt": concurrent_receipt, "audit-cursor": audit_cursor, "html-console": html_console, "reopen": reopen,
+    "migration-batches": migration_batches, "migration-rollback": migration_rollback,
+    "migration-boundary": migration_boundary, "migration-console": migration_console,
 }
 
 

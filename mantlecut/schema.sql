@@ -53,6 +53,8 @@ CREATE TABLE IF NOT EXISTS offers (
     slug TEXT NOT NULL,
     node TEXT NOT NULL,
     release INTEGER NOT NULL REFERENCES releases(id),
+    wire INTEGER NOT NULL CHECK (wire IN (1, 2)),
+    legacy_ok INTEGER NOT NULL DEFAULT 1 CHECK (legacy_ok IN (0, 1)),
     sha256 TEXT NOT NULL,
     payload BLOB NOT NULL,
     issued_ms INTEGER NOT NULL,
@@ -80,3 +82,40 @@ CREATE TABLE IF NOT EXISTS events (
     detail TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS events_by_channel ON events(slug, id DESC);
+CREATE TABLE IF NOT EXISTS migrations (
+    id INTEGER PRIMARY KEY,
+    slug TEXT NOT NULL REFERENCES channels(slug),
+    title TEXT NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('open', 'completed', 'rolled_back')),
+    batch_size INTEGER NOT NULL CHECK (batch_size BETWEEN 1 AND 100),
+    base_release INTEGER NOT NULL,
+    created_ms INTEGER NOT NULL,
+    completed_ms INTEGER,
+    ended_ms INTEGER
+);
+CREATE UNIQUE INDEX IF NOT EXISTS one_open_migration ON migrations(slug) WHERE state = 'open';
+CREATE INDEX IF NOT EXISTS migrations_by_channel ON migrations(slug, id DESC);
+CREATE TABLE IF NOT EXISTS migration_batches (
+    id INTEGER PRIMARY KEY,
+    migration INTEGER NOT NULL REFERENCES migrations(id),
+    number INTEGER NOT NULL,
+    planned_ms INTEGER NOT NULL,
+    upgraded_ms INTEGER,
+    verified_ms INTEGER,
+    rolled_back_ms INTEGER,
+    UNIQUE (migration, number)
+);
+CREATE TABLE IF NOT EXISTS migration_members (
+    migration INTEGER NOT NULL REFERENCES migrations(id),
+    batch INTEGER NOT NULL REFERENCES migration_batches(id),
+    slug TEXT NOT NULL,
+    node TEXT NOT NULL,
+    wire_before INTEGER NOT NULL CHECK (wire_before IN (1, 2)),
+    wire_after INTEGER NOT NULL CHECK (wire_after IN (1, 2)),
+    upgraded_ms INTEGER,
+    verified_ms INTEGER,
+    rolled_back_ms INTEGER,
+    PRIMARY KEY (migration, node),
+    FOREIGN KEY (slug, node) REFERENCES subscribers(slug, node)
+);
+CREATE INDEX IF NOT EXISTS migration_members_by_batch ON migration_members(batch, node);

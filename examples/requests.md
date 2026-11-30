@@ -36,3 +36,13 @@
 `GET /api/channels/carbon-ridge/releases/2` 查看试发席位以及当前门槛。控制面发往同一路径的 `widen`、`settle` 或 `withdraw` 子路径，使用空对象 `{}`。创建新的发布向发布集合 POST `{"revision":1,"fraction":40}`，需先结束当前在途发布。
 
 `GET /api/channels/carbon-ridge/events` 查看新到旧的事件号。下一页带 `?before=<next_before>`。
+
+## 分批迁移与退回
+
+`POST /api/channels/carbon-ridge/migrations` 从当前稳态冻结代际 1 端并分批，主体为 `{"title":"代际 2 分批升级","batch_size":2}`。每批按端 ID 的确定性顺序切分，只包含启用的代际 1 端。
+
+`GET /api/channels/carbon-ridge/migrations/1` 返回批次、每端的迁移前后代际、基线领取、最近成功回执、在途领取以及 `direct_rollback` 边界判断。
+
+依次向 `.../migrations/1/upgrade` 和 `.../migrations/1/verify` POST `{"batch":1}`：前者把该批端改写为代际 2 并作废旧协议领取件，后者要求每个端已用代际 2 领取件签收。前一批未核验时不能推进下一批。全部核验后 `POST .../migrations/1/complete` 收尾。
+
+退回使用 `POST .../migrations/1/rollback`，可带 `{"batch":1}` 或空对象整体退回。只要某端已应用代际 1 无法表达的制品，或现行版本对代际 1 不可表达，或该端暂停，退回返回 409 `rollback_blocked` 并列出端与原因。可退回的端恢复整秒身份，旧领取件失效，重新领取的整秒制品需代理核对后签收。

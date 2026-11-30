@@ -1,0 +1,17 @@
+<header class="heading">
+  <div><p class="eyebrow">迁移 <code>#$migration</code></p><h1>$title</h1></div>
+  $state
+</header>
+<div class="workspace">
+  <section class="panel">
+    <div class="section-head"><h2>分批进度</h2><span class="muted">共 $total 端</span></div>
+    $roster
+  </section>
+  <aside class="panel current-release">
+    <h2>代际转换门槛</h2>
+    <div class="readout"><strong>$verified</strong><span> / $upgraded 升级端已核验</span></div>
+    <p class="muted">已退回 $rolled_back 端</p>
+    $verdict
+    <div class="actions">$actions</div>
+  </aside>
+</div>

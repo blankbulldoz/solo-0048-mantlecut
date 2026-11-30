@@ -1,9 +1,9 @@
 from datetime import datetime, timezone
 
-from . import channels, control_api, forms, inspection, revisions, rollout
+from . import channels, control_api, forms, inspection, migrations, revisions, rollout
 from .errors import Rejected, missing
 from .seed import DEFAULT_CONFIG
-from .view import EVENTS, badge, link, page, pretty, render, table, text
+from .view import EVENTS, badge, link, migration_badge, page, pretty, render, table, text
 
 
 def _at(value):
@@ -46,11 +46,17 @@ def _overview(db, slug, token):
         (link(f"{path}/releases/{r['id']}", f"#{r['id']}"), badge(r["stage"]), f"#{r['revision']}", text(_at(r["started_ms"])))
         for r in board["releases"]
     ))
+    table_migrations = table(("迁移", "状态", "批次规模", "基线发布", "起始时间"), (
+        (link(f"{path}/migrations/{m['id']}", f"#{m['id']} {m['title']}"), migration_badge(m["state"]), text(m["batch_size"]),
+         f"#{m['base_release']}", text(_at(m["created_ms"])))
+        for m in board["migrations"]
+    ))
     editor = render("revision_fields", title="", base=pretty(DEFAULT_CONFIG), layers="[]")
     return page(board["channel"]["title"], render(
         "line", title=text(board["channel"]["title"]), slug=text(slug), path=text(path), token=text(token), active=work,
         stable=link(f"{path}/releases/{steady}", f"发布 #{steady}") if steady else '尚无稳态',
-        revisions=table_revisions, nodes=table_nodes, releases=table_releases, editor=editor,
+        revisions=table_revisions, nodes=table_nodes, releases=table_releases, migrations=table_migrations,
+        editor=editor,
     ), slug)
 
 
@@ -147,6 +153,63 @@ def _events(db, slug, query):
     return page("审计记录", render("events", events=rows, more=more), slug)
 
 
+def _migrations(db, slug, raw, token):
+    number = control_api.number(raw)
+    data = migrations.status(db, slug, number)
+    path = f"/lines/{slug}/migrations/{number}"
+    progress = data["progress"]
+    rows = []
+    for batch in data["batches"]:
+        for member in batch["members"]:
+            state = "已退回" if member["rolled_back_ms"] else (
+                "已核验" if member["verified_ms"] else "已升级" if member["upgraded_ms"] else "待升级"
+            )
+            evidence = "—"
+            if member["applied"]:
+                evidence = f'#{member["applied"]["seq"]} v{member["applied"]["wire"]}'
+            elif member["baseline"]:
+                evidence = f'旧证 #{member["baseline"]["seq"]}'
+            rows.append((
+                str(batch["number"]), link(f"/lines/{slug}/subscribers/{member['node']}", member["node"]),
+                text(state), f"v{member['wire']}", text(evidence),
+            ))
+    roster = table(("批次", "订阅端", "批次状态", "现协议", "最近成功回执"), rows)
+    buttons = ""
+    if data["state"] == "open":
+        verifying = next(
+            (b["number"] for b in data["batches"] if b["upgraded_ms"] is not None and b["verified_ms"] is None), None
+        )
+        if verifying is not None:
+            buttons += forms.button(f"{path}/verify", f"核验批次 {verifying}", token, "primary", batch=verifying)
+        else:
+            pending = next((b["number"] for b in data["batches"] if b["upgraded_ms"] is None and b["rolled_back_ms"] is None), None)
+            if pending is not None:
+                buttons += forms.button(f"{path}/upgrade", f"升级批次 {pending}", token, "primary", batch=pending)
+        for batch in data["batches"]:
+            if batch["upgraded_ms"] is not None and batch["verified_ms"] is None:
+                buttons += forms.button(f"{path}/rollback", f"退回批次 {batch['number']}", token, "danger", batch=batch["number"])
+        if all(batch["verified_ms"] or batch["rolled_back_ms"] for batch in data["batches"]):
+            buttons += forms.button(f"{path}/complete", "完成迁移", token, "primary")
+        if progress["upgraded"]:
+            buttons += forms.button(f"{path}/rollback", "整体退回全部已升级端", token, "danger")
+    rollback = data["direct_rollback"]
+    if rollback["allowed"]:
+        verdict = '<p class="waiting">当前所有端仍可退回代际 1。</p>'
+    else:
+        verdict = '<p class="waiting">已有端越过直接退回边界：' + "；".join(
+            f"{text(item['node'])}（{text(item['message'])}）" for item in rollback["blockers"][:6]
+        ) + "</p>"
+    if data["remaining_legacy"]:
+        verdict += '<p class="muted">本次迁移开始后仍留在代际 1 的端：' + text(
+            "、".join(item["node"] for item in data["remaining_legacy"])
+        ) + "。</p>"
+    return page(f"迁移 #{number}", render(
+        "migration", title=text(data["title"]), migration=number, state=migration_badge(data["state"]), roster=roster,
+        total=progress["total"], upgraded=progress["upgraded"], verified=progress["verified"],
+        rolled_back=progress["rolled_back"], verdict=verdict, actions=buttons,
+    ), slug)
+
+
 def read(db, now, path, query, token):
     match path:
         case []:
@@ -157,6 +220,8 @@ def read(db, now, path, query, token):
             return _revision(db, now, slug, number, token, query)
         case ["lines", slug, "releases", number]:
             return _release(db, slug, number, token)
+        case ["lines", slug, "migrations", number]:
+            return _migrations(db, slug, number, token)
         case ["lines", slug, "subscribers", node]:
             return _node(db, now, slug, node, token)
         case ["lines", slug, "events"]:
@@ -174,6 +239,10 @@ def form_result(path, result):
             return back, page("领取密钥", render("key", key=text(result["key"]), back=text(back)), slug)
         case ["channels", slug, "subscribers", node, "pause"]:
             return f"/lines/{slug}/subscribers/{node}", None
+        case ["channels", slug, "migrations"]:
+            return f"/lines/{slug}/migrations/{result['id']}", None
+        case ["channels", slug, "migrations", migration, _]:
+            return f"/lines/{slug}/migrations/{migration}", None
         case ["channels", slug, ("revisions" | "releases") as section, *_]:
             return f"/lines/{slug}/{section}/{result['id']}", None
         case _:

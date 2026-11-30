@@ -100,6 +100,11 @@
       "id": "agent_api",
       "path": "mantlecut/agent_api.py",
       "responsibility": "代理领取与回执入口"
+    },
+    {
+      "id": "migrations",
+      "path": "mantlecut/migrations.py",
+      "responsibility": "分批代际迁移、核验证据与退回边界"
     }
   ],
   "workflows": [
@@ -399,6 +404,88 @@
       "success": "继续使用原领取件并更新门槛",
       "failure": "带过期或目标已变的凭据无法新记",
       "verification": "python3 -m examples.walkthrough reopen"
+    },
+    {
+      "id": "migration-batches",
+      "name": "分批代际升级",
+      "module_ids": [
+        "control_api",
+        "migrations",
+        "subscribers",
+        "offers",
+        "receipts",
+        "events"
+      ],
+      "entry": "从现有稳态创建迁移并分批复用",
+      "steps": [
+        "冻结代际 1 端并分批",
+        "逐批改写协议身份",
+        "取得代际 2 应用回执后核验"
+      ],
+      "success": "各批次按序核验且旧代理解保留",
+      "failure": "跳批、未取得代际 2 回执或旧领取件提交新回执",
+      "verification": "python3 -m examples.walkthrough migration-batches"
+    },
+    {
+      "id": "migration-rollback",
+      "name": "批次退回",
+      "module_ids": [
+        "control_api",
+        "migrations",
+        "subscribers",
+        "offers",
+        "receipts",
+        "events"
+      ],
+      "entry": "升级批次尚未留下代际 2 证据",
+      "steps": [
+        "尝试核验被挡",
+        "按批退回代际 1",
+        "重领并核对旧协议制品"
+      ],
+      "success": "端恢复代际 1 身份并重新下发整秒制品",
+      "failure": "退回后旧领取件被当作有效签收",
+      "verification": "python3 -m examples.walkthrough migration-rollback"
+    },
+    {
+      "id": "migration-boundary",
+      "name": "直接退回边界",
+      "module_ids": [
+        "migrations",
+        "wire",
+        "subscribers",
+        "offers",
+        "receipts",
+        "revisions"
+      ],
+      "entry": "端已应用代际 2 专有制品",
+      "steps": [
+        "发布毫秒配置",
+        "让升级端应用",
+        "读取退回边界"
+      ],
+      "success": "边界阻断指向具体端与证据序号",
+      "failure": "越过边界仍执行退回",
+      "verification": "python3 -m examples.walkthrough migration-boundary"
+    },
+    {
+      "id": "migration-console",
+      "name": "迁移网页操作",
+      "module_ids": [
+        "pages",
+        "forms",
+        "control_api",
+        "migrations"
+      ],
+      "entry": "在配置线页启动迁移",
+      "steps": [
+        "读取配置线页",
+        "打开迁移页",
+        "用表单推进批次"
+      ],
+      "success": "页面展示批次事实并可推进",
+      "failure": "错误令牌被拒",
+      "verification": "python3 -m examples.walkthrough migration-console"
     }
   ],
   "complexity": {

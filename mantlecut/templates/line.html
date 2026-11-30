@@ -16,6 +16,16 @@
       <div class="section-head"><h2>发布记录</h2></div>
       $releases
     </section>
+    <section class="panel" id="migrations">
+      <div class="section-head"><h2>代际迁移</h2></div>
+      $migrations
+      <form method="post" action="$path/migrations" class="inline">
+        <input type="hidden" name="_token" value="$token">
+        <label class="grow">迁移标题<input name="title" value="代际 2 分批升级" maxlength="80" required></label>
+        <label>每批端数<input name="batch_size" type="number" min="1" max="100" value="2" required></label>
+        <button class="primary">从稳态启动迁移</button>
+      </form>
+    </section>
   </div>
   <aside class="stack">
     <section class="panel current-release">

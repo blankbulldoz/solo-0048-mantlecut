@@ -24,7 +24,8 @@ def list_subscribers(db, slug, *, active_only=False):
     return [public(dict(row, tags=json.loads(row["tags"]), paused=bool(row["paused"]))) for row in rows]
 
 
-def _check_current_versions(db, slug, node, tags, protocol):
+def compatibility_failure(db, slug, node, tags, protocol):
+    """端按某代际取件时会遇到的首个现行版本兼容问题；无问题时返回 None。"""
     rows = db.execute(
         """SELECT v.base, v.layers, v.id FROM releases r JOIN revisions v ON v.id = r.revision
            JOIN channels c ON c.slug = r.slug WHERE r.slug = ?
@@ -35,7 +36,14 @@ def _check_current_versions(db, slug, node, tags, protocol):
         try:
             wire.compile_for(json.loads(row["base"]), json.loads(row["layers"]), tags, protocol)
         except Rejected as exc:
-            raise conflict("subscriber_incompatible", f"订阅端 {node} 无法使用现行版本 #{row['id']}：{exc}") from exc
+            return f"订阅端 {node} 无法使用现行版本 #{row['id']}：{exc}"
+    return None
+
+
+def _check_current_versions(db, slug, node, tags, protocol):
+    failure = compatibility_failure(db, slug, node, tags, protocol)
+    if failure:
+        raise conflict("subscriber_incompatible", failure)
 
 
 def register(db, now, slug, node, tags, protocol, *, demo_key=None):
@@ -80,3 +88,16 @@ def authenticate(db, slug, node, key):
     if not key or subscriber is None or not known:
         raise Rejected("invalid_key", "订阅端凭据无效", 401)
     return subscriber
+
+
+def change_wire(db, now, slug, node, protocol, *, actor):
+    """改写端的协议代际，供受控迁移与退回使用；未结领取件由调用方负责失效。"""
+    subscriber = get(db, slug, node)
+    protocol = integer(protocol, 1, 2, "协议代际")
+    if protocol == subscriber["wire"]:
+        raise conflict("wire_unchanged", f"订阅端 {node} 已是代际 {protocol}")
+    if protocol == 1:
+        _check_current_versions(db, slug, node, subscriber["tags"], 1)
+    db.execute("UPDATE subscribers SET wire = ? WHERE slug = ? AND node = ?", (protocol, slug, node))
+    events.record(db, slug, now, "subscriber_wire_changed", node=node, before=subscriber["wire"], after=protocol, actor=actor)
+    return public(get(db, slug, node))

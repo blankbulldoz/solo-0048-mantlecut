@@ -1,4 +1,4 @@
-from . import channels, inspection, revisions, rollout, subscribers
+from . import channels, inspection, migrations, revisions, rollout, subscribers
 from .errors import missing, Rejected
 
 MAX_NUMBER = 2**63 - 1
@@ -26,6 +26,10 @@ def read(db, now, path, query):
             return revisions.preflight(db, revisions.get(db, slug, number(value)))
         case ["channels", slug, "releases", value]:
             return rollout.status(db, slug, number(value))
+        case ["channels", slug, "migrations"]:
+            return {"migrations": migrations.list_migrations(db, slug)}
+        case ["channels", slug, "migrations", value]:
+            return migrations.status(db, slug, number(value))
         case ["channels", slug, "events"]:
             return inspection.audit_page(db, slug, number(query["before"]) if "before" in query else MAX_NUMBER)
         case _:
@@ -51,5 +55,15 @@ def change(db, now, path, data):
             return rollout.start(db, now, slug, value("revision"), value("fraction"))
         case ["channels", slug, "releases", release, ("widen" | "settle" | "withdraw") as action]:
             return rollout.advance(db, now, slug, number(release), action)
+        case ["channels", slug, "migrations"]:
+            return migrations.create(db, now, slug, value("title"), value("batch_size"))
+        case ["channels", slug, "migrations", migration, "upgrade"]:
+            return migrations.upgrade_batch(db, now, slug, number(migration), value("batch"))
+        case ["channels", slug, "migrations", migration, "verify"]:
+            return migrations.verify_batch(db, now, slug, number(migration), value("batch"))
+        case ["channels", slug, "migrations", migration, "complete"]:
+            return migrations.complete(db, now, slug, number(migration))
+        case ["channels", slug, "migrations", migration, "rollback"]:
+            return migrations.rollback(db, now, slug, number(migration), value("batch"))
         case _:
             raise missing("接口")

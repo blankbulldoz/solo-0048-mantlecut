@@ -36,5 +36,14 @@ def to_control(path, form):
             return path, {"revision": number(value("revision", "")), "fraction": number(value("fraction", ""))}
         case ["channels", _, "releases", _, "widen" | "settle" | "withdraw"]:
             return path, {}
+        case ["channels", _, "migrations"]:
+            return path, {"title": value("title"), "batch_size": number(value("batch_size", ""))}
+        case ["channels", _, "migrations", _, "upgrade" | "verify"]:
+            return path, {"batch": number(value("batch", ""))}
+        case ["channels", _, "migrations", _, "rollback"]:
+            raw = value("batch", "")
+            return path, {} if raw == "" else {"batch": number(raw)}
+        case ["channels", _, "migrations", _, "complete"]:
+            return path, {}
         case _:
             raise missing("表单")

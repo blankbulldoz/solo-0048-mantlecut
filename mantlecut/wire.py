@@ -1,5 +1,6 @@
 import base64
 import hashlib
+import json
 
 from .documents import canonical
 from .errors import Rejected
@@ -8,6 +9,25 @@ from .rules import resolve
 
 def digest(raw: bytes) -> str:
     return hashlib.sha256(raw).hexdigest()
+
+
+def legacy_expressible(payload: bytes) -> bool:
+    """已发放的制品字节是否仍能由代际 1 的整秒、无压缩表示。"""
+    try:
+        value = json.loads(payload.decode("utf-8"))
+    except (ValueError, UnicodeError):
+        return False
+    if not isinstance(value, dict):
+        return False
+    if value.get("compression", "off") != "off":
+        return False
+    if "poll_s" in value or "flush_s" in value:
+        seconds = (value.get("poll_s"), value.get("flush_s"))
+        return all(type(item) is int and item > 0 for item in seconds)
+    poll, flush = value.get("poll_ms"), value.get("flush_ms")
+    if type(poll) is not int or type(flush) is not int:
+        return False
+    return poll % 1000 == 0 and flush % 1000 == 0
 
 
 def encode(value, protocol):

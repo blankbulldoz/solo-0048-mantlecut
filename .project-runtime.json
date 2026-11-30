@@ -69,6 +69,22 @@
     {
       "workflow_id": "reopen",
       "command": "python3 -m examples.walkthrough reopen"
+    },
+    {
+      "workflow_id": "migration-batches",
+      "command": "python3 -m examples.walkthrough migration-batches"
+    },
+    {
+      "workflow_id": "migration-rollback",
+      "command": "python3 -m examples.walkthrough migration-rollback"
+    },
+    {
+      "workflow_id": "migration-boundary",
+      "command": "python3 -m examples.walkthrough migration-boundary"
+    },
+    {
+      "workflow_id": "migration-console",
+      "command": "python3 -m examples.walkthrough migration-console"
     }
   ]
 }
