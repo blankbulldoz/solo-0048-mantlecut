@@ -9,6 +9,11 @@ def button(path, label, token, css="", **hidden):
     return render("button", path=text(path), label=text(label), token=text(token), css=text(css), fields=fields)
 
 
+def evidence_form(path, token, current):
+    value = "" if current is None else f' value="{text(current)}"'
+    return render("evidence_form", path=text(path), token=text(token), value=value)
+
+
 def revision_fields(form):
     return {"title": form.get("title"), "base": parse(form.get("base", "")), "layers": parse(form.get("layers", ""))}
 
@@ -34,7 +39,12 @@ def to_control(path, form):
             return path, {"generation": number(value("generation", ""))}
         case ["channels", _, "releases"]:
             return path, {"revision": number(value("revision", "")), "fraction": number(value("fraction", ""))}
-        case ["channels", _, "releases", _, "widen" | "settle" | "withdraw"]:
+        case ["channels", _, "releases", _, "evidence-window"]:
+            return path, {"evidence_ttl_ms": number(value("evidence_ttl_ms", ""))}
+        case ["channels", _, "releases", _, "widen" | "withdraw"]:
             return path, {}
+        case ["channels", _, "releases", _, "settle"]:
+            window = value("evidence_ttl_ms", "").strip()
+            return path, {"evidence_ttl_ms": number(window) if window else None}
         case _:
             raise missing("表单")

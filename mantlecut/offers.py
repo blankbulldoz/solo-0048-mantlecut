@@ -41,16 +41,21 @@ def pull(db, now, subscriber, ttl_ms):
     if target is None:
         return {"kind": "idle", "reason": "no_target"}
     latest = db.execute(
-        """SELECT release, seq FROM offers WHERE slug = ? AND node = ? AND state = 'applied' ORDER BY seq DESC LIMIT 1""",
+        """SELECT o.release AS release, o.seq AS seq, a.received_ms AS received_ms
+           FROM offers o JOIN receipts a ON a.seq = o.seq
+           WHERE o.slug = ? AND o.node = ? AND o.state = 'applied' AND a.result = 'applied'
+           ORDER BY o.seq DESC LIMIT 1""",
         (slug, node),
     ).fetchone()
     if latest and latest["release"] == target["id"]:
+        window = db.execute("SELECT evidence_ttl_ms FROM releases WHERE id = ?", (target["id"],)).fetchone()["evidence_ttl_ms"]
+        stale = window is not None and now - latest["received_ms"] > window
         uncertain = db.execute(
             """SELECT 1 FROM offers WHERE slug = ? AND node = ? AND seq > ?
                AND release != ? AND state IN ('expired', 'superseded') LIMIT 1""",
             (slug, node, latest["seq"], target["id"]),
         ).fetchone()
-        if uncertain is None:
+        if not stale and uncertain is None:
             return {"kind": "idle", "reason": "current", "release": target["id"]}
     rejected = db.execute(
         "SELECT 1 FROM offers WHERE slug = ? AND node = ? AND release = ? AND state = 'rejected'",

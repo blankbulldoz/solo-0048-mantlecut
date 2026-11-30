@@ -33,7 +33,8 @@ CREATE TABLE IF NOT EXISTS releases (
     stage TEXT NOT NULL CHECK (stage IN ('trial', 'wide', 'stable', 'withdrawn')),
     started_ms INTEGER NOT NULL,
     widened_ms INTEGER,
-    ended_ms INTEGER
+    ended_ms INTEGER,
+    evidence_ttl_ms INTEGER
 );
 CREATE UNIQUE INDEX IF NOT EXISTS one_inflight_release ON releases(slug)
     WHERE stage IN ('trial', 'wide');

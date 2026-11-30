@@ -66,8 +66,15 @@ class Demo:
     def start(self, revision, fraction=100, status=200):
         return self.request(LINE + "/releases", {"revision": revision, "fraction": fraction}, status=status)
 
-    def advance(self, release, action, status=200):
-        return self.request(f"{LINE}/releases/{release}/{action}", {}, status=status)
+    def advance(self, release, action, status=200, data=None):
+        return self.request(f"{LINE}/releases/{release}/{action}", data if data is not None else {}, status=status)
+
+    def evidence_window(self, release, ttl_ms, status=200):
+        return self.request(f"{LINE}/releases/{release}/evidence-window", {"evidence_ttl_ms": ttl_ms}, status=status)
+
+    def tick(self, delta_ms):
+        self.demo_time.now += delta_ms
+        return self.demo_time.now
 
     def pull(self, node, *, token=None, status=200):
         return self.request(f"/agents/{SLUG}/{node}/pull", {}, token=token or key(node), status=status)
@@ -285,11 +292,111 @@ def reopen(path, demo_time):
         require(demo.status()["confirmed"] == 2, "发布门槛应从持久回执恢复")
 
 
+def _widen_release_2(demo):
+    trial = demo.status(2)
+    for seat in trial["seats"]:
+        if seat["trial"] and not seat["applied_seq"]:
+            demo.receipt(seat["node"], demo.pull(seat["node"]))
+    return demo.advance(2, "widen")
+
+
+def evidence_window(demo):
+    window = 60_000
+    wide = _widen_release_2(demo)
+    require(wide["stage"] == "wide" and wide["evidence_ttl_ms"] is None, "扩大后进入全量验证且默认不限制证据窗口")
+    wide_nodes = [seat["node"] for seat in wide["seats"] if not seat["applied_seq"]]
+    paused_node, *other_nodes = wide_nodes
+    pause_path = f"{LINE}/subscribers/{paused_node}/pause"
+
+    # 暂停端先持有开放领取件，暂停后旧件作废；其余端在窗口配置前完成应用。
+    pending = demo.pull(paused_node)
+    require(pending["kind"] == "offer", "暂停前应先持有开放领取件")
+    demo.request(pause_path, {"paused": True})
+    held = {}
+    for node in other_nodes:
+        offer = demo.pull(node)
+        held[node] = offer
+        demo.receipt(node, offer)
+    ready = demo.status(2)
+    require(ready["missing"] == [paused_node] and ready["confirmed"] == 4, "暂停端不重写冻结名单，仍计入门槛分母")
+
+    configured = demo.evidence_window(2, window)
+    require(configured["evidence_ttl_ms"] == window, "证据窗口应持久化到发布")
+
+    # 低峰开始前恢复：旧领取件不复活，新凭据在窗口前段确认。
+    demo.tick(1000)
+    demo.request(pause_path, {"paused": False})
+    resumed_offer = demo.pull(paused_node)
+    require(resumed_offer["kind"] == "offer" and resumed_offer["seq"] > pending["seq"],
+            "暂停后恢复应领取新凭据而非复活旧件")
+    demo.receipt(paused_node, resumed_offer)
+    demo.tick(window)
+
+    stale = demo.status(2)
+    expected_stale = {seat["node"] for seat in stale["seats"] if seat["node"] != paused_node}
+    require(set(stale["stale"]) == expected_stale and set(stale["blockers"]) == expected_stale,
+            "应指出回执超出有效窗口、需要重新确认的端")
+    resumed_seat = next(seat for seat in stale["seats"] if seat["node"] == paused_node)
+    require(resumed_seat["evidence_fresh"], "低峰开始前恢复并在窗口内重新确认的端应保持有效")
+    replay_node = other_nodes[0]
+    replay = demo.receipt(replay_node, held[replay_node])
+    require(replay["replayed"] and replay["evidence_fresh"] is False and replay["evidence_ttl_ms"] == window,
+            "旧回执重送保持幂等不改写，但应标记证据已超出窗口")
+    blocked = demo.advance(2, "settle", status=409)
+    require(blocked["error"] == "evidence_stale" and replay_node in blocked["message"], "证据超窗应阻挡切稳并列出端")
+
+    # 超窗端重新拉取应拿到同一目标的新领取件，在低峰结束后完成重新确认。
+    prior_seq = {seat["node"]: seat["applied_seq"] for seat in stale["seats"]}
+    for node in expected_stale:
+        fresh_offer = demo.pull(node)
+        require(fresh_offer["kind"] == "offer" and fresh_offer["release"] == 2
+                and fresh_offer["seq"] > prior_seq[node],
+                "证据超窗后重新拉取应补发同一目标的新领取件")
+        reconfirmed = demo.receipt(node, fresh_offer)
+        require(not reconfirmed["replayed"] and reconfirmed["evidence_fresh"], "重新确认应写入窗口内的新证据")
+    settled = demo.advance(2, "settle")
+    require(settled["stage"] == "stable" and not settled["stale"] and settled["confirmed"] == 5,
+            "窗口内的有效确认跨低峰结束后应允许切稳")
+    require(demo.request(LINE)["channel"]["stable_release"] == 2, "新稳态应指向完成发布")
+
+
+def evidence_window_reopen(path, demo_time):
+    window = 60_000
+    with serve(path, demo_time) as demo:
+        wide = _widen_release_2(demo)
+        held_node = next(seat["node"] for seat in wide["seats"] if not seat["applied_seq"])
+        held = demo.pull(held_node)
+        for seat in wide["seats"]:
+            if not seat["applied_seq"]:
+                offer = held if seat["node"] == held_node else demo.pull(seat["node"])
+                demo.receipt(seat["node"], offer)
+        demo.evidence_window(2, window)
+        demo.tick(window + 1)
+        require(demo.status(2)["stale"], "等待期间应出现超窗证据")
+    with serve(path, demo_time, initialize=False) as demo:
+        stale = demo.status(2)
+        require(stale["evidence_ttl_ms"] == window and stale["stale"], "服务重开后证据窗口与等待状态应可查")
+        require(held_node in stale["stale"], "重开后被保留的端其早期证据应仍标记超窗")
+        replay = demo.receipt(held_node, held)
+        require(replay["replayed"] and not replay["evidence_fresh"], "重开后旧回执重送仍只作幂等并标记超窗")
+        offer = demo.pull(held_node)
+        require(offer["seq"] > held["seq"], "重开后应能补发新领取件完成重新确认")
+        demo.receipt(held_node, offer)
+        for node in stale["stale"]:
+            if node == held_node:
+                continue
+            fresh = demo.pull(node)
+            demo.receipt(node, fresh)
+        settled = demo.advance(2, "settle")
+        require(settled["stage"] == "stable", "重开后完成窗口内确认应可切稳")
+
+
 SCENARIOS = {
     "agent-enroll": agent_enroll, "draft-edit": draft_edit, "layered-preview": layered_preview, "seal-check": seal_check,
     "trial-roster": trial_roster, "wire-pull": wire_pull, "pause-resume": pause_resume, "signed-receipt": signed_receipt,
     "widen-settle": widen_and_settle, "withdraw": withdraw, "expire-reject": expire_and_reject,
     "concurrent-receipt": concurrent_receipt, "audit-cursor": audit_cursor, "html-console": html_console, "reopen": reopen,
+    "evidence-window": evidence_window, "evidence-window-reopen": evidence_window_reopen,
 }
 
 
@@ -298,12 +405,13 @@ def main():
     parser.add_argument("scenario", nargs="?", choices=SCENARIOS)
     args = parser.parse_args()
     Handler.log_message = lambda *_: None
+    reopen_style = {"reopen": reopen, "evidence-window-reopen": evidence_window_reopen}
     for name in (args.scenario,) if args.scenario else SCENARIOS:
         with tempfile.TemporaryDirectory(prefix="mantlecut-") as directory:
             state = Path(directory) / "state.sqlite3"
             demo_time = DemoTime()
-            if name == "reopen":
-                reopen(state, demo_time)
+            if name in reopen_style:
+                reopen_style[name](state, demo_time)
             else:
                 with serve(state, demo_time) as demo:
                     SCENARIOS[name](demo)

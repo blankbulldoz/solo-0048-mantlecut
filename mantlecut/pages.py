@@ -20,13 +20,13 @@ def _channel_index(db, token):
     return page("配置线", render("index", tiles=tiles or '<p class="muted">建一条配置线，开始登记代理。</p>', token=text(token)))
 
 
-def _overview(db, slug, token):
+def _overview(db, now, slug, token):
     board = inspection.overview(db, slug)
     path = f"/lines/{slug}"
     active = board["active"]
     steady = board["channel"]["stable_release"]
     if active:
-        status = rollout.status(db, slug, active["id"])
+        status = rollout.status(db, now, slug, active["id"])
         work = render("active", label=badge(active["stage"]), release=link(f'{path}/releases/{active["id"]}', f'发布 #{active["id"]}'),
                       done=status["confirmed"], required=status["required"],
                       meter=status["confirmed"] * 100 // max(status["required"], 1), revision=active["revision"])
@@ -94,28 +94,46 @@ def _revision(db, now, slug, raw, token, query):
     ), slug)
 
 
-def _release(db, slug, raw, token):
+def _release(db, now, slug, raw, token):
     number = control_api.number(raw)
-    data = rollout.status(db, slug, number)
+    data = rollout.status(db, now, slug, number)
     path = f"/lines/{slug}/releases/{number}"
-    roster = table(("席位", "订阅端", "试发", "领取情况", "应用回执"), (
+
+    def evidence_cell(seat):
+        if not seat["applied_seq"]:
+            return "—"
+        label = "窗口内" if seat["evidence_fresh"] else "需重新确认"
+        return f'{text(label)}<br><span class="muted">{text(_at(seat["applied_ms"]))}</span>'
+
+    roster = table(("席位", "订阅端", "试发", "领取情况", "应用回执", "证据新鲜度"), (
         (str(seat["rank"]), link(f"/lines/{slug}/subscribers/{seat['node']}", seat["node"]),
          "是" if seat["trial"] else "—", badge("paused" if seat["paused"] else seat["latest"] or "unissued"),
-         f"#{seat['applied_seq']}" if seat["applied_seq"] else "—") for seat in data["seats"]
+         f"#{seat['applied_seq']}" if seat["applied_seq"] else "—", evidence_cell(seat)) for seat in data["seats"]
     ))
+    window = f"{data['evidence_ttl_ms']} 毫秒" if data["evidence_ttl_ms"] is not None else "未配置（回执长期有效）"
     actions = ""
     if data["stage"] in {"trial", "wide"}:
         action, label = ("widen", "扩大到冻结全量") if data["stage"] == "trial" else ("settle", "切为稳态")
         if not data["blockers"]:
             actions += forms.button(f"{path}/{action}", label, token, "primary")
         actions += forms.button(f"{path}/withdraw", "撤回发布", token, "danger")
-        waiting = "、".join(data["blockers"]) or "本阶段已满足应用门槛"
+        if data["blockers"]:
+            parts = []
+            if data["missing"]:
+                parts.append("待确认：" + "、".join(data["missing"]))
+            if data["stale"]:
+                parts.append("证据超出窗口需重新确认：" + "、".join(data["stale"]))
+            waiting = "；".join(parts)
+        else:
+            waiting = "本阶段已满足应用门槛"
+        if data["stage"] == "wide":
+            actions += forms.evidence_form(path, token, data["evidence_ttl_ms"])
     else:
         waiting = "本轮已结束，席位保留供复核。"
     return page(f"发布 #{number}", render(
         "release", revision=link(f"/lines/{slug}/revisions/{data['revision']}", f"版本 #{data['revision']}"),
         release=number, badge=badge(data["stage"]), done=data["confirmed"], needed=data["required"], fraction=data["fraction"],
-        waiting=text(waiting), seats=roster, actions=actions,
+        waiting=text(waiting), seats=roster, actions=actions, window=text(window),
     ), slug)
 
 
@@ -152,11 +170,11 @@ def read(db, now, path, query, token):
         case []:
             return _channel_index(db, token)
         case ["lines", slug]:
-            return _overview(db, slug, token)
+            return _overview(db, now, slug, token)
         case ["lines", slug, "revisions", number]:
             return _revision(db, now, slug, number, token, query)
         case ["lines", slug, "releases", number]:
-            return _release(db, slug, number, token)
+            return _release(db, now, slug, number, token)
         case ["lines", slug, "subscribers", node]:
             return _node(db, now, slug, node, token)
         case ["lines", slug, "events"]:

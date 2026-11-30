@@ -69,6 +69,14 @@
     {
       "workflow_id": "reopen",
       "command": "python3 -m examples.walkthrough reopen"
+    },
+    {
+      "workflow_id": "evidence-window",
+      "command": "python3 -m examples.walkthrough evidence-window"
+    },
+    {
+      "workflow_id": "evidence-window-reopen",
+      "command": "python3 -m examples.walkthrough evidence-window-reopen"
     }
   ]
 }

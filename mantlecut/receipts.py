@@ -8,6 +8,12 @@ from .inputs import integer, short_text
 HEX = re.compile(r"[0-9a-f]{64}\Z")
 
 
+def _freshness(db, now, offer, received_ms):
+    window = db.execute("SELECT evidence_ttl_ms FROM releases WHERE id = ?", (offer["release"],)).fetchone()["evidence_ttl_ms"]
+    fresh = window is None or now - received_ms <= window
+    return {"evidence_ttl_ms": window, "evidence_fresh": fresh}
+
+
 def accept(db, now, subscriber, seq, fingerprint, result, reason):
     slug, node = subscriber["slug"], subscriber["node"]
     seq = integer(seq, 1, 2**63 - 1, "领取序号")
@@ -24,7 +30,7 @@ def accept(db, now, subscriber, seq, fingerprint, result, reason):
     if existing:
         if (existing["result"], existing["reason"]) != (result, reason):
             raise conflict("receipt_conflict", "领取件已有不同终态回执")
-        return dict(existing, replayed=True)
+        return dict(existing, replayed=True, **_freshness(db, now, offer, existing["received_ms"]))
     if subscriber["paused"]:
         raise conflict("paused_subscriber", "订阅端处于暂停状态")
     if offer["state"] == "expired" or (offer["state"] == "open" and offer["expires_ms"] <= now):
@@ -35,4 +41,5 @@ def accept(db, now, subscriber, seq, fingerprint, result, reason):
     db.execute("INSERT INTO receipts(seq, sha256, result, reason, received_ms) VALUES (?, ?, ?, ?, ?)", (seq, fingerprint, result, reason, now))
     db.execute("UPDATE offers SET state = ? WHERE seq = ?", (result, seq))
     events.record(db, slug, now, "receipt_recorded", node=node, seq=seq, release=offer["release"], result=result)
-    return {"seq": seq, "sha256": fingerprint, "result": result, "reason": reason, "received_ms": now, "replayed": False}
+    return {"seq": seq, "sha256": fingerprint, "result": result, "reason": reason,
+            "received_ms": now, "replayed": False, **_freshness(db, now, offer, now)}

@@ -35,4 +35,6 @@
 
 `GET /api/channels/carbon-ridge/releases/2` 查看试发席位以及当前门槛。控制面发往同一路径的 `widen`、`settle` 或 `withdraw` 子路径，使用空对象 `{}`。创建新的发布向发布集合 POST `{"revision":1,"fraction":40}`，需先结束当前在途发布。
 
+扩大后的在途发布可配置证据有效窗口：`POST /api/channels/carbon-ridge/releases/2/evidence-window`，主体 `{"evidence_ttl_ms":3600000}`。窗口为毫秒正整数，未配置时回执长期有效。发布状态中的每个席位带 `applied_ms` 和 `evidence_fresh`，并在顶层给出 `stale`（证据超窗需重新确认的端）与 `missing`（尚无成功回执的端）。切稳也可直接携带 `{"evidence_ttl_ms":3600000}`，门槛不满足时窗口仍会保存并返回 409。旧回执原样重送保持幂等，响应中的 `evidence_fresh` 指示该证据是否仍在窗口内；超窗端重新 `pull` 会得到同一目标的新领取件，重新确认后即可切稳。
+
 `GET /api/channels/carbon-ridge/events` 查看新到旧的事件号。下一页带 `?before=<next_before>`。
