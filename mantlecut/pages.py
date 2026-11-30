@@ -103,19 +103,32 @@ def _release(db, slug, raw, token):
          "是" if seat["trial"] else "—", badge("paused" if seat["paused"] else seat["latest"] or "unissued"),
          f"#{seat['applied_seq']}" if seat["applied_seq"] else "—") for seat in data["seats"]
     ))
+    observation = ""
+    if data["await_first"]:
+        if data["observed"]:
+            observation = '<p class="waiting" role="status">首端观察已通过：本轮已有订阅端成功应用该发布配置。</p>'
+        elif data["stage"] in {"trial", "wide"}:
+            observation = ('<p class="waiting" role="status">首端观察待通过：尚无任何订阅端成功应用该发布配置，'
+                           "扩大与切稳都会暂停。暂停端恢复后须重新领取并成功回执，才会越过观察边界。</p>")
+        else:
+            observation = '<p class="waiting">本轮结束前未取得首端应用证据，观察要求未满足。</p>'
     actions = ""
     if data["stage"] in {"trial", "wide"}:
         action, label = ("widen", "扩大到冻结全量") if data["stage"] == "trial" else ("settle", "切为稳态")
-        if not data["blockers"]:
+        if not data["blockers"] and not data["observation_blocked"]:
             actions += forms.button(f"{path}/{action}", label, token, "primary")
         actions += forms.button(f"{path}/withdraw", "撤回发布", token, "danger")
-        waiting = "、".join(data["blockers"]) or "本阶段已满足应用门槛"
+        if data["observation_blocked"]:
+            waiting = "首端观察待通过：等待首个订阅端领取并成功应用"
+        else:
+            waiting = "、".join(data["blockers"]) or "本阶段已满足应用门槛"
     else:
         waiting = "本轮已结束，席位保留供复核。"
     return page(f"发布 #{number}", render(
         "release", revision=link(f"/lines/{slug}/revisions/{data['revision']}", f"版本 #{data['revision']}"),
         release=number, badge=badge(data["stage"]), done=data["confirmed"], needed=data["required"], fraction=data["fraction"],
-        waiting=text(waiting), seats=roster, actions=actions,
+        waiting=text(waiting), seats=roster, actions=actions, observation=observation,
+        await_first="是" if data["await_first"] else "否",
     ), slug)
 
 

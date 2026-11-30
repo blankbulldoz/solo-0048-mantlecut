@@ -20,6 +20,12 @@ class Storage:
                 db.executescript(f"BEGIN IMMEDIATE;\n{script}\nPRAGMA user_version = {SCHEMA_VERSION};\nCOMMIT;")
             elif current != SCHEMA_VERSION:
                 raise RuntimeError(f"状态库版本 {current} 不受当前服务支持")
+            else:
+                columns = {row[1] for row in db.execute("PRAGMA table_info(releases)")}
+                if "await_first" not in columns:
+                    db.execute(
+                        "ALTER TABLE releases ADD COLUMN await_first INTEGER NOT NULL DEFAULT 0 CHECK (await_first IN (0, 1))"
+                    )
             db.execute("PRAGMA journal_mode = WAL")
 
     @contextmanager

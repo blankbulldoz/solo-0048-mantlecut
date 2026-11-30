@@ -85,6 +85,8 @@ progress::-webkit-progress-value { background: #648b44; border-radius: .2rem; }
 .meta, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
 .inline { display: flex; flex-wrap: wrap; align-items: end; gap: .65rem; }
 .grow { flex: 1; min-width: 120px; }
+label.check { flex-basis: 100%; grid-auto-flow: column; grid-template-columns: auto 1fr; justify-content: start; align-items: center; gap: .45rem; font-weight: 640; }
+label.check input { width: auto; min-height: 0; accent-color: var(--pine); }
 label { display: grid; gap: .35rem; min-width: 0; color: #35463b; font-weight: 640; }
 input, textarea, select { border: 1px solid #babfaf; border-radius: .3rem; padding: .54rem .65rem; min-width: 0; width: 100%; font: inherit; color: var(--ink); background: white; }
 input, select { min-height: 36px; }

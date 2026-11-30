@@ -35,4 +35,6 @@
 
 `GET /api/channels/carbon-ridge/releases/2` 查看试发席位以及当前门槛。控制面发往同一路径的 `widen`、`settle` 或 `withdraw` 子路径，使用空对象 `{}`。创建新的发布向发布集合 POST `{"revision":1,"fraction":40}`，需先结束当前在途发布。
 
+新建发布可带 `"await_first": true` 启用首端观察：本轮在任何订阅端成功应用该发布配置之前，`widen` 与 `settle` 都返回 409 `observation_pending`，空名单因此无法一路切稳。不传该字段或传 `false` 时沿用原门槛。发布状态中的 `await_first`、`observed` 和 `observation_blocked` 分别表示是否启用观察、是否已有成功应用证据，以及当前推进是否被观察门槛拦下。拒绝回执不计入观察；暂停端恢复后须重新领取并成功应用，才会越过观察边界。
+
 `GET /api/channels/carbon-ridge/events` 查看新到旧的事件号。下一页带 `?before=<next_before>`。

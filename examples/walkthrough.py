@@ -60,11 +60,14 @@ class Demo:
         }
         return self.request(LINE + "/revisions", data)
 
-    def seal(self, revision, status=200):
-        return self.request(f"{LINE}/revisions/{revision['id']}/seal", {"generation": revision["generation"]}, status=status)
+    def seal(self, revision, status=200, *, line=LINE):
+        return self.request(f"{line}/revisions/{revision['id']}/seal", {"generation": revision["generation"]}, status=status)
 
-    def start(self, revision, fraction=100, status=200):
-        return self.request(LINE + "/releases", {"revision": revision, "fraction": fraction}, status=status)
+    def start(self, revision, fraction=100, status=200, *, await_first=None):
+        data = {"revision": revision, "fraction": fraction}
+        if await_first is not None:
+            data["await_first"] = await_first
+        return self.request(LINE + "/releases", data, status=status)
 
     def advance(self, release, action, status=200):
         return self.request(f"{LINE}/releases/{release}/{action}", {}, status=status)
@@ -263,6 +266,110 @@ def audit_cursor(demo):
     require("subscriber" in entry and "offers" in entry and "target" in entry, "端视图应关联期望目标和历史证据")
 
 
+def first_observation(demo):
+    """新线等待首端观察：空名单、拒绝、长期缺席、暂停恢复。"""
+    slug = "fresh-ridge"
+    line = "/api/channels/" + slug
+    page = f"/lines/{slug}"
+    demo.request("/api/channels", {"slug": slug, "title": "新线首端观察"})
+    sealed = demo.seal(demo.request(line + "/revisions", {
+        "title": "首发配置", "base": DEFAULT_CONFIG, "layers": [],
+    }), line=line)
+
+    # 空名单可以一路切稳，但先等首端观察时，扩大被观察门槛拦下。
+    empty = demo.request(line + "/releases", {"revision": sealed["id"], "fraction": 100, "await_first": True})
+    empty_path = f"{line}/releases/{empty['id']}"
+    require(empty["await_first"] and empty["required"] == 0 and not empty["observed"], "无启用端时试发名单应为空")
+    blocked = demo.request(empty_path + "/widen", {}, status=409)
+    require(blocked["error"] == "observation_pending", "空名单不得在缺少首端应用证据时扩大")
+    require(demo.request(empty_path + "/withdraw", {})["stage"] == "withdrawn", "观察等待期间仍可撤回")
+    # 不启用观察时，空名单维持原有一路切稳路径。
+    plain = demo.request(line + "/releases", {"revision": sealed["id"], "fraction": 100})
+    plain_path = f"{line}/releases/{plain['id']}"
+    require(not plain["await_first"], "未显式启用时沿用旧路径")
+    demo.request(plain_path + "/widen", {})
+    require(demo.request(plain_path + "/settle", {})["stage"] == "stable", "旧路径允许空名单直接切稳")
+
+    registered = demo.request(line + "/subscribers", {"node": "modern-one", "wire": 2, "tags": {}})
+    token = registered["key"]
+
+    # 首端长期不出现：只有创建发布而无任何代理上线，观察门槛持续拦截。
+    waiting = demo.request(line + "/releases", {"revision": sealed["id"], "fraction": 100, "await_first": True})
+    release_id = waiting["id"]
+    release_path = f"{line}/releases/{release_id}"
+    again = demo.request(release_path)
+    require(again["observation_blocked"] and again["confirmed"] == 0, "首端长期缺席时观察边界保持关闭")
+    require(demo.request(release_path + "/widen", {}, status=409)["error"] == "observation_pending", "缺席端不会自动满足观察")
+
+    # 已暂停端恢复：恢复本身不跨过观察边界，必须重新领取并成功应用。
+    first_offer = demo.request(f"/agents/{slug}/modern-one/pull", {}, token=token)
+    demo.request(line + "/subscribers/modern-one/pause", {"paused": True})
+    require(demo.request(f"/agents/{slug}/modern-one/pull", {}, token=token)["reason"] == "paused", "暂停端无法领取")
+    require(demo.request(release_path)["observation_blocked"], "暂停期间观察边界保持关闭")
+    demo.request(line + "/subscribers/modern-one/pause", {"paused": False})
+    require(demo.request(release_path)["observation_blocked"], "恢复取件不会自动越过观察边界")
+    renewed = demo.request(f"/agents/{slug}/modern-one/pull", {}, token=token)
+    require(renewed["seq"] > first_offer["seq"], "恢复后应领取新凭据而非复活旧领取件")
+    demo.request(f"/agents/{slug}/modern-one/receipts", {
+        "seq": renewed["seq"], "sha256": renewed["sha256"], "result": "applied", "reason": None,
+    }, token=token)
+    passed = demo.request(release_path)
+    require(passed["observed"] and not passed["observation_blocked"] and passed["confirmed"] == 1, "首端成功应用才越过观察边界")
+
+    # 首端通过：观察满足后，发布页与门槛允许扩大并切稳。
+    wide = demo.request(release_path + "/widen", {})
+    require(wide["stage"] == "wide", "观察通过后可扩大")
+    stable = demo.request(release_path + "/settle", {})
+    require(stable["stage"] == "stable", "全员确认后切为稳态")
+    html = demo.request(page + f"/releases/{release_id}")
+    require("首端观察已通过" in html and "先等首端观察：是" in html, "发布页应展示观察状态与开关")
+
+    # 首端不兼容（代理侧）：代理拒绝该制品，拒绝是终局且不计观察证据。
+    reject_line = "reject-ridge"
+    reject_api = "/api/channels/" + reject_line
+    demo.request("/api/channels", {"slug": reject_line, "title": "拒绝首端"})
+    reject_sealed = demo.seal(demo.request(reject_api + "/revisions", {
+        "title": "待拒绝配置", "base": DEFAULT_CONFIG, "layers": [],
+    }), line=reject_api)
+    reject_node = demo.request(reject_api + "/subscribers", {"node": "edge-one", "wire": 2, "tags": {}})
+    reject_release = demo.request(reject_api + "/releases", {
+        "revision": reject_sealed["id"], "fraction": 100, "await_first": True,
+    })
+    reject_path = f"{reject_api}/releases/{reject_release['id']}"
+    reject_offer = demo.request(f"/agents/{reject_line}/edge-one/pull", {}, token=reject_node["key"])
+    demo.request(f"/agents/{reject_line}/edge-one/receipts", {
+        "seq": reject_offer["seq"], "sha256": reject_offer["sha256"],
+        "result": "rejected", "reason": "本地协议栈不兼容",
+    }, token=reject_node["key"])
+    rejected_view = demo.request(reject_path)
+    require(not rejected_view["observed"] and rejected_view["observation_blocked"], "首端拒绝不应通过观察")
+    require(demo.request(reject_path + "/widen", {}, status=409)["error"] == "observation_pending", "拒绝后仍须停在观察边界")
+    require(demo.request(f"/agents/{reject_line}/edge-one/pull", {}, token=reject_node["key"])["reason"] == "rejected",
+            "当前目标的拒绝是终局，不会再发新件")
+
+    # 首端不兼容（登记侧）：在途压缩发布使代际 1 端登记被拒，无法成为观察首端。
+    other = "incompat-ridge"
+    other_line = "/api/channels/" + other
+    demo.request("/api/channels", {"slug": other, "title": "不兼容首端"})
+    modern = demo.request(other_line + "/subscribers", {"node": "modern-two", "wire": 2, "tags": {}})
+    gz_sealed = demo.seal(demo.request(other_line + "/revisions", {
+        "title": "压缩配置", "base": dict(DEFAULT_CONFIG, compression="gzip"), "layers": [],
+    }), line=other_line)
+    demo.request(other_line + "/releases", {"revision": gz_sealed["id"], "fraction": 100, "await_first": True})
+    legacy = demo.request(other_line + "/subscribers", {"node": "legacy-one", "wire": 1, "tags": {}}, status=409)
+    require(legacy["error"] == "subscriber_incompatible", "不兼容端登记应被拒绝，不能充当首端")
+    other_release = demo.request(other_line)["active"]["id"]
+    other_offer = demo.request(f"/agents/{other}/modern-two/pull", {}, token=modern["key"])
+    demo.request(f"/agents/{other}/modern-two/receipts", {
+        "seq": other_offer["seq"], "sha256": other_offer["sha256"], "result": "applied", "reason": None,
+    }, token=modern["key"])
+    other_view = demo.request(f"{other_line}/releases/{other_release}")
+    require(other_view["observed"] and not other_view["observation_blocked"], "兼容端应用后才越过观察边界")
+
+
+
+
+
 def html_console(demo):
     page = demo.request(f"/lines/{SLUG}")
     token = re.search(r'name="_token" value="([a-f0-9]+)"', page)[1]
@@ -290,6 +397,7 @@ SCENARIOS = {
     "trial-roster": trial_roster, "wire-pull": wire_pull, "pause-resume": pause_resume, "signed-receipt": signed_receipt,
     "widen-settle": widen_and_settle, "withdraw": withdraw, "expire-reject": expire_and_reject,
     "concurrent-receipt": concurrent_receipt, "audit-cursor": audit_cursor, "html-console": html_console, "reopen": reopen,
+    "first-observation": first_observation,
 }
 
 

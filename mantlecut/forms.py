@@ -33,7 +33,11 @@ def to_control(path, form):
         case ["channels", _, "revisions", _, "seal"]:
             return path, {"generation": number(value("generation", ""))}
         case ["channels", _, "releases"]:
-            return path, {"revision": number(value("revision", "")), "fraction": number(value("fraction", ""))}
+            await_first = form.get("await_first")
+            if await_first not in {None, "on", "true"}:
+                raise Rejected("invalid_await_first", "首端观察开关无效")
+            return path, {"revision": number(value("revision", "")), "fraction": number(value("fraction", "")),
+                          "await_first": await_first is not None}
         case ["channels", _, "releases", _, "widen" | "settle" | "withdraw"]:
             return path, {}
         case _:

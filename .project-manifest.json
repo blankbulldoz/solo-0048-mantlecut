@@ -399,6 +399,30 @@
       "success": "继续使用原领取件并更新门槛",
       "failure": "带过期或目标已变的凭据无法新记",
       "verification": "python3 -m examples.walkthrough reopen"
+    },
+    {
+      "id": "first-observation",
+      "name": "首端观察门槛",
+      "module_ids": [
+        "rollout",
+        "cohorts",
+        "offers",
+        "receipts",
+        "targets",
+        "subscribers",
+        "pages",
+        "forms"
+      ],
+      "entry": "选择封存版",
+      "steps": [
+        "启用先等首端观察并启动试发",
+        "在无应用证据时尝试扩大",
+        "由首端成功应用越过观察边界",
+        "暂停恢复后重新领取并应用"
+      ],
+      "success": "首端成功应用后才允许扩大与切稳",
+      "failure": "空名单、拒绝回执或长期缺席均被观察门槛拦截",
+      "verification": "python3 -m examples.walkthrough first-observation"
     }
   ],
   "complexity": {

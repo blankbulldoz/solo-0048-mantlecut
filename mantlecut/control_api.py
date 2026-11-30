@@ -48,7 +48,10 @@ def change(db, now, path, data):
         case ["channels", slug, "revisions", revision, "seal"]:
             return revisions.seal(db, now, slug, number(revision), value("generation"))
         case ["channels", slug, "releases"]:
-            return rollout.start(db, now, slug, value("revision"), value("fraction"))
+            await_first = value("await_first", False)
+            if not isinstance(await_first, bool):
+                raise Rejected("invalid_await_first", "首端观察开关使用布尔值")
+            return rollout.start(db, now, slug, value("revision"), value("fraction"), await_first)
         case ["channels", slug, "releases", release, ("widen" | "settle" | "withdraw") as action]:
             return rollout.advance(db, now, slug, number(release), action)
         case _:
