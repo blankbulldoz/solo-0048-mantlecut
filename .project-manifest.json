@@ -42,6 +42,11 @@
       "responsibility": "灰度状态切换与门槛"
     },
     {
+      "id": "rosters",
+      "path": "mantlecut/rosters.py",
+      "responsibility": "人工试发名单、预看复核及启动前校验"
+    },
+    {
       "id": "cohorts",
       "path": "mantlecut/cohorts.py",
       "responsibility": "冻结席位和应用进度"
@@ -201,6 +206,47 @@
       "success": "名单稳定且新端留在稳态",
       "failure": "不满足兼容条件或并行发布时拒绝",
       "verification": "python3 -m examples.walkthrough trial-roster"
+    },
+    {
+      "id": "reviewed-roster",
+      "name": "人工试发名单",
+      "module_ids": [
+        "control_api",
+        "rosters",
+        "revisions",
+        "wire",
+        "subscribers",
+        "events"
+      ],
+      "entry": "预看后挑选代表端",
+      "steps": [
+        "预看版本和端",
+        "保存带摘要的人工名单",
+        "按名单启动试发"
+      ],
+      "success": "冻结试发席位正好是复核过的名单",
+      "failure": "未封存、名单为空或端不可表达时拒绝",
+      "verification": "python3 -m examples.walkthrough reviewed-roster"
+    },
+    {
+      "id": "roster-recheck",
+      "name": "名单复查与补选",
+      "module_ids": [
+        "rosters",
+        "revisions",
+        "subscribers",
+        "rollout",
+        "events"
+      ],
+      "entry": "预看后草稿变化、端暂停或补选旧端",
+      "steps": [
+        "复查名单差异",
+        "重新复核或补选",
+        "重新启动试发"
+      ],
+      "success": "只有复核一致才能启动，变化项逐端标出",
+      "failure": "稿变、暂停或补选不兼容端被拒绝并要求重看",
+      "verification": "python3 -m examples.walkthrough recheck-roster"
     },
     {
       "id": "wire-pull",

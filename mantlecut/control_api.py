@@ -1,4 +1,4 @@
-from . import channels, inspection, revisions, rollout, subscribers
+from . import channels, inspection, revisions, rollout, rosters, subscribers
 from .errors import missing, Rejected
 
 MAX_NUMBER = 2**63 - 1
@@ -24,6 +24,10 @@ def read(db, now, path, query):
             return revisions.preview(db, slug, number(value), query.get("node", ""))
         case ["channels", slug, "revisions", value, "preflight"]:
             return revisions.preflight(db, revisions.get(db, slug, number(value)))
+        case ["channels", slug, "rosters"]:
+            return {"rosters": rosters.list_rosters(db, slug)}
+        case ["channels", slug, "rosters", value]:
+            return rosters.inspect(db, slug, number(value))
         case ["channels", slug, "releases", value]:
             return rollout.status(db, slug, number(value))
         case ["channels", slug, "events"]:
@@ -47,8 +51,12 @@ def change(db, now, path, data):
             return revisions.update(db, now, slug, number(revision), value("generation"), value("title"), value("base"), value("layers"))
         case ["channels", slug, "revisions", revision, "seal"]:
             return revisions.seal(db, now, slug, number(revision), value("generation"))
+        case ["channels", slug, "rosters"]:
+            return rosters.create(db, now, slug, value("revision"), value("title"), value("nodes"))
+        case ["channels", slug, "rosters", roster, "revise"]:
+            return rosters.revise(db, now, slug, number(roster), value("generation"), value("title"), value("nodes"))
         case ["channels", slug, "releases"]:
-            return rollout.start(db, now, slug, value("revision"), value("fraction"))
+            return rollout.start(db, now, slug, value("revision"), value("fraction"), value("roster"))
         case ["channels", slug, "releases", release, ("widen" | "settle" | "withdraw") as action]:
             return rollout.advance(db, now, slug, number(release), action)
         case _:

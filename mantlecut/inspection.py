@@ -1,11 +1,11 @@
-from . import channels, events, offers, revisions, rollout, subscribers, targets
+from . import channels, events, offers, revisions, rollout, rosters, subscribers, targets
 
 
 def overview(db, slug):
     return {
         "channel": channels.get(db, slug), "active": targets.active(db, slug),
         "revisions": revisions.list_revisions(db, slug), "releases": rollout.listing(db, slug),
-        "subscribers": subscribers.list_subscribers(db, slug),
+        "subscribers": subscribers.list_subscribers(db, slug), "rosters": rosters.list_rosters(db, slug),
     }
 
 

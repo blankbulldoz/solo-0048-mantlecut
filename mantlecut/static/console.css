@@ -95,6 +95,15 @@ button.primary { background: var(--pine); color: white; border-color: var(--pine
 button.primary:hover { background: #10492e; }
 button.danger { color: var(--red); }
 .preview { border-top: 1px solid var(--line); padding-top: 1rem; }
+.members { display: grid; gap: .4rem; border: 1px solid var(--line); border-radius: .35rem; padding: .7rem .8rem; }
+.members legend { padding: 0 .3rem; color: var(--muted); font-size: 12px; }
+.member { display: flex; grid-template-columns: none; align-items: center; gap: .5rem; font-weight: 500; }
+.member input { width: auto; min-height: 0; }
+.member small { color: var(--muted); }
+.badge.ok, .badge.stable, .badge.applied, .badge.enabled { color: #204f31; background: var(--fresh); }
+.badge.changed, .badge.stale, .badge.incompatible, .badge.missing, .badge.rejected, .badge.withdrawn {
+  color: #703429; background: #f8e6df; border-color: #eac8bc;
+}
 .preview h3 { margin-top: .65rem; }
 pre { margin: 0; padding: .7rem; background: #f1f1e8; border: 1px solid var(--line); border-radius: .28rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 pre.event { background: none; border: 0; padding: 0; }

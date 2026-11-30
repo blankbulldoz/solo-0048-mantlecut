@@ -1,9 +1,10 @@
 <div class="sealed-actions stack">
+  <p class="muted">推荐先在「人工试发名单」挑选并复核试发端，再从名单页启动，名单无需重复核对。也仍可按比例自动冻结。</p>
   <form method="post" action="$line/releases" class="inline">
     <input type="hidden" name="_token" value="$token">
     <input type="hidden" name="revision" value="$revision">
-    <label>试发比例（%）<input name="fraction" type="number" min="1" max="100" value="25" required></label>
-    <button class="primary">启动试发</button>
+    <label>按比例启动（不使用名单，%）<input name="fraction" type="number" min="1" max="100" value="100" required></label>
+    <button>按比例启动试发</button>
   </form>
   <form method="post" action="$line/revisions" class="inline">
     <input type="hidden" name="_token" value="$token">

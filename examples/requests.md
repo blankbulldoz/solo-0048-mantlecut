@@ -31,8 +31,21 @@
 
 代理单路处理领取件。应用前应校验摘要，验证尚在到期窗口内并防止旧领取件覆盖本地较高序号的应用结果。收到目标变化或过期的拒绝后，重新查询下发目标。
 
+## 人工试发名单
+
+预看之后不必反复口头核对名单：把挑选的端保存成一份可复查的名单，再从名单页启动试发。名单会绑定该版本，并按顺序记录每个端此刻的协议制品摘要。
+
+```json
+POST /api/channels/carbon-ridge/rosters
+{"revision": 1, "title": "代表端 · 站点与协议", "nodes": ["agate-west", "fir-remote", "ember-fan"]}
+```
+
+名单端须可取件且能表达该稿，否则返回 409。`GET /api/channels/carbon-ridge/rosters/1` 返回每个端的复核状态：`ok`、`paused`、`changed`、`incompatible`、`missing` 或整份 `stale`。带 `generation` 与新的 `nodes` POST 到 `/rosters/1/revise` 可重新复核或补选旧端；补选端若不兼容会被拒绝。只有稿件与名单都一致时 `ready` 才为真。
+
 ## 发布决策
 
-`GET /api/channels/carbon-ridge/releases/2` 查看试发席位以及当前门槛。控制面发往同一路径的 `widen`、`settle` 或 `withdraw` 子路径，使用空对象 `{}`。创建新的发布向发布集合 POST `{"revision":1,"fraction":40}`，需先结束当前在途发布。
+`POST /api/channels/carbon-ridge/releases` 带 `{"revision":1,"roster":1}` 时按人工名单冻结试发席位，`fraction` 固定为 100%；不带 `roster` 时按 `{"revision":1,"fraction":40}` 的确定性比例冻结。启动会再次核对稿件未变、名单端可取件且制品与预看一致，任一不符都要求重新预看并复核：稿变返回 `roster_outdated`，端暂停返回 `roster_member_paused`，端不兼容返回 `roster_member_incompatible`。
+
+`GET /api/channels/carbon-ridge/releases/2` 查看试发席位、来源名单以及当前门槛。控制面发往同一路径的 `widen`、`settle` 或 `withdraw` 子路径，使用空对象 `{}`。需先结束当前在途发布才能创建新的发布。
 
 `GET /api/channels/carbon-ridge/events` 查看新到旧的事件号。下一页带 `?before=<next_before>`。

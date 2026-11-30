@@ -63,8 +63,19 @@ class Demo:
     def seal(self, revision, status=200):
         return self.request(f"{LINE}/revisions/{revision['id']}/seal", {"generation": revision["generation"]}, status=status)
 
-    def start(self, revision, fraction=100, status=200):
-        return self.request(LINE + "/releases", {"revision": revision, "fraction": fraction}, status=status)
+    def start(self, revision, fraction=100, *, roster=None, status=200):
+        data = {"revision": revision, "fraction": fraction}
+        if roster is not None:
+            data["roster"] = roster
+        return self.request(LINE + "/releases", data, status=status)
+
+    def roster(self, revision, nodes, *, title="走查名单", status=200):
+        return self.request(LINE + "/rosters", {"revision": revision, "title": title, "nodes": nodes}, status=status)
+
+    def revise_roster(self, roster, nodes, *, generation=1, title="走查名单", status=200):
+        return self.request(f"{LINE}/rosters/{roster['id']}/revise", {
+            "generation": generation, "title": title, "nodes": nodes,
+        }, status=status)
 
     def advance(self, release, action, status=200):
         return self.request(f"{LINE}/releases/{release}/{action}", {}, status=status)
@@ -251,6 +262,69 @@ def concurrent_receipt(demo):
     require(sorted(statuses) == [False, True], "并发回执只应有一笔真正写入")
 
 
+def reviewed_roster(demo):
+    demo.advance(2, "withdraw")
+    incompatible = demo.draft(base=dict(DEFAULT_CONFIG, poll_ms=1500, flush_ms=6000))
+    rejected = demo.roster(incompatible["id"], ["agate-west", MODERN], status=409)
+    require(rejected["error"] == "roster_member_incompatible" and "agate-west" in rejected["message"], "旧端不可表达时不得入选")
+    draft = demo.draft()
+    chosen = [LEGACY, MODERN, "ember-fan"]
+    roster = demo.roster(draft["id"], chosen)
+    require([m["node"] for m in roster["members"]] == chosen and not roster["ready"], "未封存稿的名单需先封存")
+    sealed = demo.seal(draft)
+    roster = demo.request(f"{LINE}/rosters/{roster['id']}")
+    require(roster["ready"] and roster["fingerprint"] == sealed["signature"], "封存后名单复核通过")
+    trial = demo.start(sealed["id"], 10, roster=roster["id"])
+    require([seat["node"] for seat in trial["seats"] if seat["trial"]] == chosen, "冻结试发席位应正好是人工名单")
+    require(trial["required"] == 3, "人工名单决定试发门槛")
+    require(trial["roster"] == roster["id"], "发布应可追溯来源名单")
+
+
+def recheck_roster(demo):
+    demo.advance(2, "withdraw")
+    chosen = [LEGACY, MODERN, "ember-fan"]
+
+    # 1) 预看后草稿又变更，封存后名单指向的内容已不是预看时的稿
+    draft = demo.draft()
+    original = demo.roster(draft["id"], chosen)
+    edited = demo.request(f"{LINE}/revisions/{draft['id']}/edit", {
+        "title": draft["title"], "base": dict(draft["base"], sampling=90), "layers": draft["layers"],
+        "generation": draft["generation"],
+    })
+    sealed = demo.seal(edited)
+    outdated = demo.start(sealed["id"], 10, roster=original["id"], status=409)
+    require(outdated["error"] == "roster_outdated", "预看后稿变化时启动试发须要求重看")
+    report = demo.request(f"{LINE}/rosters/{original['id']}")
+    require(report["drifted"] and all(m["status"] == "stale" for m in report["members"]), "复查应标出整份稿已变")
+    relisted = demo.roster(sealed["id"], chosen)
+    require(relisted["ready"] and demo.start(sealed["id"], 10, roster=relisted["id"])["required"] == 3, "重新预看并复核后的名单可直接启动")
+    demo.advance(demo.request(LINE)["active"]["id"], "withdraw")
+
+    # 2) 入选端在启动前被暂停
+    roster = demo.roster(1, [LEGACY, MODERN])
+    demo.request(f"{LINE}/subscribers/{MODERN}/pause", {"paused": True})
+    paused = demo.start(1, 10, roster=roster["id"], status=409)
+    require(paused["error"] == "roster_member_paused" and MODERN in paused["message"], "入选端暂停后启动应提示具体端")
+    report = demo.request(f"{LINE}/rosters/{roster['id']}")
+    states = {m["node"]: m["status"] for m in report["members"]}
+    require(states[MODERN] == "paused" and states[LEGACY] == "ok", "名单复查应只标出暂停端")
+    demo.request(f"{LINE}/subscribers/{MODERN}/pause", {"paused": False})
+    resumed = demo.start(1, 10, roster=roster["id"])
+    require([seat["node"] for seat in resumed["seats"] if seat["trial"]] == [LEGACY, MODERN], "恢复后名单可直接启动")
+    demo.advance(resumed["id"], "withdraw")
+
+    # 3) 补选的旧端与当前草稿不兼容
+    draft = demo.draft(base=dict(DEFAULT_CONFIG, poll_ms=1500, flush_ms=6000))
+    fresh = demo.roster(draft["id"], ["ember-fan"])
+    supplement = demo.revise_roster(fresh, ["ember-fan", LEGACY], status=409)
+    require(supplement["error"] == "roster_member_incompatible" and LEGACY in supplement["message"], "补选旧端不可表达时应拒绝")
+    kept = demo.revise_roster(fresh, ["ember-fan", MODERN])
+    require([m["node"] for m in kept["members"]] == ["ember-fan", MODERN] and kept["generation"] == 2, "合法补选应更新复核代数")
+    stale_generation = demo.revise_roster(fresh, ["ember-fan"], generation=1, status=409)
+    require(stale_generation["error"] == "stale_roster", "旧代数复核应被拒绝")
+    require(demo.seal(draft, status=409)["error"] == "compatibility_blocked", "含旧端不可表达值的稿仍不能封存")
+
+
 def audit_cursor(demo):
     for _ in range(10):
         demo.draft(source=1)
@@ -287,7 +361,8 @@ def reopen(path, demo_time):
 
 SCENARIOS = {
     "agent-enroll": agent_enroll, "draft-edit": draft_edit, "layered-preview": layered_preview, "seal-check": seal_check,
-    "trial-roster": trial_roster, "wire-pull": wire_pull, "pause-resume": pause_resume, "signed-receipt": signed_receipt,
+    "trial-roster": trial_roster, "reviewed-roster": reviewed_roster, "recheck-roster": recheck_roster,
+    "wire-pull": wire_pull, "pause-resume": pause_resume, "signed-receipt": signed_receipt,
     "widen-settle": widen_and_settle, "withdraw": withdraw, "expire-reject": expire_and_reject,
     "concurrent-receipt": concurrent_receipt, "audit-cursor": audit_cursor, "html-console": html_console, "reopen": reopen,
 }

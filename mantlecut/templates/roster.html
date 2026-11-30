@@ -1,0 +1,23 @@
+<header class="heading">
+  <div><p class="eyebrow">人工试发名单 <code>#$roster</code></p><h1>$title</h1></div>
+  <div class="meta">$state <span class="muted">第 $generation 次复核 · $reviewed</span></div>
+</header>
+<div class="workspace">
+  <section class="panel stack">
+    <div class="section-head"><h2>入选端与复核状态</h2><span class="muted">$revision</span></div>
+    $members
+    <section><h3>需要重看</h3>$issues</section>
+  </section>
+  <aside class="stack">
+    <section class="panel stack">
+      <h2>启动试发</h2>
+      <p class="muted">稿件指纹 <code class="hash">$fingerprint</code></p>
+      <p class="muted">启动时会重新核对稿件、名单成员和当前制品；任何一项变化都需要重新预看复核。</p>
+      $start
+    </section>
+    <details class="panel">
+      <summary>重新复核名单</summary>
+      $revise
+    </details>
+  </aside>
+</div>

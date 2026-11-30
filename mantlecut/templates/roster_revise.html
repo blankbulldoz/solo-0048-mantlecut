@@ -1,0 +1,8 @@
+<form method="post" action="$path" class="stack">
+  <input type="hidden" name="_token" value="$token">
+  <input type="hidden" name="generation" value="$generation">
+  <label>名单标题<input name="title" value="$title" maxlength="80" required></label>
+  <fieldset class="members"><legend>重新挑选试发端（可补选）</legend>$members</fieldset>
+  <p class="muted">重新复核会按当前稿件重新记录每个端的制品摘要；补选的旧端若不可表达该稿会被拒绝。</p>
+  <button class="primary">保存复核</button>
+</form>

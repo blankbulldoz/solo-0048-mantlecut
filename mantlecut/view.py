@@ -10,7 +10,8 @@ LABELS = {
     "trial": "试发中", "wide": "全量验证", "stable": "已切稳", "withdrawn": "已撤回",
     "draft": "草稿", "sealed": "已封存", "open": "已领取", "expired": "已过期",
     "superseded": "目标已变", "applied": "已应用", "rejected": "已拒绝", "paused": "已暂停",
-    "enabled": "可取件", "unissued": "未领取",
+    "enabled": "可取件", "unissued": "未领取", "ok": "已复核", "changed": "制品已变",
+    "incompatible": "不可表达", "missing": "端已不在", "stale": "稿已变化",
 }
 
 EVENTS = {
@@ -19,6 +20,7 @@ EVENTS = {
     "revision_sealed": "封存版本", "release_started": "启动试发", "release_wide": "扩大受众",
     "release_stable": "切为稳态", "release_withdrawn": "撤回发布", "offer_issued": "代理领取制品",
     "offer_expired": "领取超时", "offer_superseded": "领取目标变更", "receipt_recorded": "记录应用回执",
+    "roster_created": "保存人工试发名单", "roster_revised": "重新复核试发名单",
 }
 
 

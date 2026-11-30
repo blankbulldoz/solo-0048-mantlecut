@@ -1,0 +1,10 @@
+<form method="post" action="$path" class="stack">
+  <input type="hidden" name="_token" value="$token">
+  <input type="hidden" name="revision" value="$revision">
+  <label>名单标题<input name="title" value="$title" maxlength="80" required></label>
+  <fieldset class="members"><legend>入选试发端</legend>
+    <p class="muted">列表按订阅端 ID 排序；若想指定跨站点的复核顺序，可用接口传 nodes 数组。</p>
+    $members</fieldset>
+  <p class="muted">保存后按此顺序复核。名单会记录每个端此刻的协议制品摘要，启动试发前再核对。</p>
+  <button class="primary">保存并复核名单</button>
+</form>

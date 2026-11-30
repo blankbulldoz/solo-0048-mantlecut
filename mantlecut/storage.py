@@ -5,7 +5,36 @@ from pathlib import Path
 
 from .errors import Rejected
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+MIGRATIONS = {
+    1: [
+        """CREATE TABLE IF NOT EXISTS rosters (
+            id INTEGER PRIMARY KEY,
+            slug TEXT NOT NULL REFERENCES channels(slug),
+            revision INTEGER NOT NULL REFERENCES revisions(id),
+            title TEXT NOT NULL,
+            generation INTEGER NOT NULL DEFAULT 1,
+            fingerprint TEXT NOT NULL,
+            reviewed_ms INTEGER NOT NULL
+        )""",
+        "CREATE INDEX IF NOT EXISTS rosters_by_channel ON rosters(slug, id DESC)",
+        """CREATE TABLE IF NOT EXISTS roster_members (
+            roster INTEGER NOT NULL REFERENCES rosters(id),
+            slug TEXT NOT NULL,
+            node TEXT NOT NULL,
+            position INTEGER NOT NULL,
+            wire INTEGER NOT NULL CHECK (wire IN (1, 2)),
+            sha256 TEXT NOT NULL,
+            PRIMARY KEY (roster, node),
+            UNIQUE (roster, position),
+            FOREIGN KEY (slug, node) REFERENCES subscribers(slug, node)
+        )""",
+        """CREATE TABLE IF NOT EXISTS release_rosters (
+            release INTEGER PRIMARY KEY REFERENCES releases(id),
+            roster INTEGER NOT NULL REFERENCES rosters(id)
+        )""",
+    ],
+}
 
 
 class Storage:
@@ -18,6 +47,10 @@ class Storage:
             if current == 0:
                 script = Path(__file__).with_name("schema.sql").read_text(encoding="utf-8")
                 db.executescript(f"BEGIN IMMEDIATE;\n{script}\nPRAGMA user_version = {SCHEMA_VERSION};\nCOMMIT;")
+            elif current < SCHEMA_VERSION:
+                for version in range(current, SCHEMA_VERSION):
+                    statements = ";\n".join(MIGRATIONS[version])
+                    db.executescript(f"BEGIN IMMEDIATE;\n{statements};\nPRAGMA user_version = {version + 1};\nCOMMIT;")
             elif current != SCHEMA_VERSION:
                 raise RuntimeError(f"状态库版本 {current} 不受当前服务支持")
             db.execute("PRAGMA journal_mode = WAL")

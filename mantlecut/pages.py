@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from . import channels, control_api, forms, inspection, revisions, rollout
+from . import channels, control_api, forms, inspection, revisions, rollout, rosters
 from .errors import Rejected, missing
 from .seed import DEFAULT_CONFIG
 from .view import EVENTS, badge, link, page, pretty, render, table, text
@@ -46,11 +46,16 @@ def _overview(db, slug, token):
         (link(f"{path}/releases/{r['id']}", f"#{r['id']}"), badge(r["stage"]), f"#{r['revision']}", text(_at(r["started_ms"])))
         for r in board["releases"]
     ))
+    table_rosters = table(("名单", "版本", "标题", "端数", "复核时间"), (
+        (link(f"{path}/rosters/{r['id']}", f"#{r['id']}"), f"#{r['revision']}", text(r["title"]),
+         str(r["members"]), text(_at(r["reviewed_ms"])))
+        for r in board["rosters"]
+    ))
     editor = render("revision_fields", title="", base=pretty(DEFAULT_CONFIG), layers="[]")
     return page(board["channel"]["title"], render(
         "line", title=text(board["channel"]["title"]), slug=text(slug), path=text(path), token=text(token), active=work,
         stable=link(f"{path}/releases/{steady}", f"发布 #{steady}") if steady else '尚无稳态',
-        revisions=table_revisions, nodes=table_nodes, releases=table_releases, editor=editor,
+        revisions=table_revisions, nodes=table_nodes, releases=table_releases, rosters=table_rosters, editor=editor,
     ), slug)
 
 
@@ -86,11 +91,71 @@ def _revision(db, now, slug, raw, token, query):
         fields = render("revision_fields", title=text(data["title"]), base=pretty(data["base"]), layers=pretty(data["layers"]))
         editor = render("edit", path=path, fields=fields, generation=generation, token=text(token))
         actions = forms.button(f"{path}/seal", "封存版本", token, "primary", generation=generation)
+    saved = rosters.list_for_revision(db, slug, number)
+    checkboxes = "".join(
+        f'<label class="member"><input type="checkbox" name="pick:{text(s["node"])}" value="1">'
+        f'<span>{text(s["node"])} <small>v{s["wire"]} · {"暂停" if s["paused"] else "可取件"}</small></span></label>'
+        for s in board["subscribers"]
+    )
+    roster_rows = table(("名单", "标题", "端数", "复核时间", ""), (
+        (link(f"{line}/rosters/{row['id']}", f"#{row['id']}"), text(row["title"]), str(row["members"]),
+         text(_at(row["reviewed_ms"])), link(f"{line}/rosters/{row['id']}", "复查"))
+        for row in saved
+    ), "尚未保存人工试发名单")
+    roster_builder = ""
+    if board["subscribers"]:
+        roster_builder = render("roster_form", path=f"{line}/rosters", token=text(token), revision=number,
+                                title=text(f"{data['title'][:70]} · 试发名单"), members=checkboxes)
+    else:
+        roster_builder = '<p class="muted">登记订阅端后可挑选试发端。</p>'
     return page(data["title"], render(
         "revision", title=text(data["title"]), revision=number, state=badge("sealed" if data["signature"] else "draft"),
         generation=generation, editor=editor, actions=actions, options=options,
         preview_form=render("preview_form", path=path, options=options) if options else '<p class="muted">登记订阅端后可试算。</p>',
         preview=preview_box, compatibility=compatibility, checked=report["checked"],
+        rosters=roster_rows, roster_builder=roster_builder,
+    ), slug)
+
+
+def _roster(db, slug, raw, token):
+    number = control_api.number(raw)
+    data = rosters.inspect(db, slug, number)
+    revision_path = f"/lines/{slug}/revisions/{data['revision']}"
+    path = f"/lines/{slug}/rosters/{number}"
+    members = table(("顺位", "订阅端", "协议", "复核状态", "预看摘要", "当前摘要"), (
+        (str(m["position"]), link(f"/lines/{slug}/subscribers/{m['node']}", m["node"]), f"v{m['wire']}",
+         badge(m["status"]),
+         f'<code title="{text(m["sha256"])}">{text(m["sha256"][:12])}</code>',
+         f'<code title="{text(m["current_sha256"] or "")}">{text((m["current_sha256"] or "—")[:12])}</code>')
+        for m in data["members"]
+    ))
+    if data["issues"]:
+        issues = table(("需要重看", "说明"), ((text(i["node"] or "整份稿"), text(i["message"])) for i in data["issues"]))
+    elif not data["sealed"]:
+        issues = '<p class="waiting">该稿尚未封存，封存并复核后才能启动试发。</p>'
+    else:
+        issues = '<p class="waiting">名单与预看时一致，可直接启动试发。</p>'
+    board = inspection.overview(db, slug)
+    start = ""
+    if data["ready"] and board["active"] is None:
+        start = render("roster_start", path=f"/lines/{slug}/releases", token=text(token),
+                       revision=data["revision"], roster=number)
+    elif board["active"] is not None:
+        start = '<p class="muted">该配置线已有在途发布，结束后可从此名单启动试发。</p>'
+    picked = {m["node"] for m in data["members"]}
+    checkboxes = "".join(
+        f'<label class="member"><input type="checkbox" name="pick:{text(s["node"])}" value="1"'
+        f'{" checked" if s["node"] in picked else ""}><span>{text(s["node"])} '
+        f'<small>v{s["wire"]} · {"暂停" if s["paused"] else "可取件"}</small></span></label>'
+        for s in board["subscribers"]
+    )
+    revise = render("roster_revise", path=f"{path}/revise", token=text(token), generation=data["generation"],
+                    title=text(data["title"]), members=checkboxes)
+    return page(f"试发名单 #{number}", render(
+        "roster", roster=number, title=text(data["title"]), revision=link(revision_path, f"版本 #{data['revision']}"),
+        state=badge("sealed" if data["sealed"] else "draft"), reviewed=text(_at(data["reviewed_ms"])),
+        generation=data["generation"], fingerprint=text(data["fingerprint"]), members=members, issues=issues,
+        start=start, revise=revise,
     ), slug)
 
 
@@ -112,10 +177,15 @@ def _release(db, slug, raw, token):
         waiting = "、".join(data["blockers"]) or "本阶段已满足应用门槛"
     else:
         waiting = "本轮已结束，席位保留供复核。"
+    if data["roster"]:
+        target = f"/lines/{slug}/rosters/{data['roster']}"
+        origin = "人工名单 " + link(target, f"#{data['roster']}") + " 冻结"
+    else:
+        origin = f"按比例自动冻结 · {data['fraction']}%"
     return page(f"发布 #{number}", render(
         "release", revision=link(f"/lines/{slug}/revisions/{data['revision']}", f"版本 #{data['revision']}"),
         release=number, badge=badge(data["stage"]), done=data["confirmed"], needed=data["required"], fraction=data["fraction"],
-        waiting=text(waiting), seats=roster, actions=actions,
+        waiting=text(waiting), seats=roster, actions=actions, origin=origin,
     ), slug)
 
 
@@ -155,6 +225,8 @@ def read(db, now, path, query, token):
             return _overview(db, slug, token)
         case ["lines", slug, "revisions", number]:
             return _revision(db, now, slug, number, token, query)
+        case ["lines", slug, "rosters", number]:
+            return _roster(db, slug, number, token)
         case ["lines", slug, "releases", number]:
             return _release(db, slug, number, token)
         case ["lines", slug, "subscribers", node]:
@@ -174,7 +246,7 @@ def form_result(path, result):
             return back, page("领取密钥", render("key", key=text(result["key"]), back=text(back)), slug)
         case ["channels", slug, "subscribers", node, "pause"]:
             return f"/lines/{slug}/subscribers/{node}", None
-        case ["channels", slug, ("revisions" | "releases") as section, *_]:
+        case ["channels", slug, ("revisions" | "releases" | "rosters") as section, *_]:
             return f"/lines/{slug}/{section}/{result['id']}", None
         case _:
             raise missing("页面")

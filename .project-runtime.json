@@ -31,6 +31,14 @@
       "command": "python3 -m examples.walkthrough trial-roster"
     },
     {
+      "workflow_id": "reviewed-roster",
+      "command": "python3 -m examples.walkthrough reviewed-roster"
+    },
+    {
+      "workflow_id": "roster-recheck",
+      "command": "python3 -m examples.walkthrough recheck-roster"
+    },
+    {
       "workflow_id": "wire-pull",
       "command": "python3 -m examples.walkthrough wire-pull"
     },
