@@ -190,15 +190,28 @@ def wire_pull(demo):
 
 
 def pause_resume(demo):
-    node = demo.status()["blockers"][0]
-    offer = demo.pull(node)
-    path = f"{LINE}/subscribers/{node}/pause"
-    demo.request(path, {"paused": True})
-    require(demo.pull(node)["reason"] == "paused", "暂停端不可取件")
-    require(demo.receipt(node, offer, status=409)["error"] == "paused_subscriber", "暂停端不可提交新回执")
-    require(node in demo.status()["blockers"], "暂停不重写试发冻结名单")
-    demo.request(path, {"paused": False})
-    require(demo.pull(node)["seq"] > offer["seq"], "恢复后旧领取件不得复活")
+    seats = demo.status()["seats"]
+    recorded = next(seat for seat in seats if seat["trial"] and seat["applied_seq"])
+    pending = demo.status()["blockers"][0]
+    proof = next(
+        offer for offer in demo.request(f"{LINE}/subscribers/{recorded['node']}")["offers"]
+        if offer["seq"] == recorded["applied_seq"]
+    )
+    in_flight = demo.pull(pending)
+    recorded_path = f"{LINE}/subscribers/{recorded['node']}/pause"
+    pending_path = f"{LINE}/subscribers/{pending}/pause"
+    demo.request(recorded_path, {"paused": True})
+    replay = demo.receipt(recorded["node"], proof)
+    require(replay["replayed"] and replay["received_ms"] == proof["received_ms"], "暂停前已落账的回执在暂停期间仍应原样重送")
+    demo.request(pending_path, {"paused": True})
+    require(demo.pull(pending)["reason"] == "paused", "暂停端不可取件")
+    require(demo.receipt(pending, in_flight, status=409)["error"] == "paused_subscriber", "暂停端不可提交新回执")
+    require(pending in demo.status()["blockers"], "暂停不重写试发冻结名单")
+    frozen = {seat["node"]: seat for seat in demo.status()["seats"]}
+    require(frozen[recorded["node"]]["trial"] and frozen[recorded["node"]]["applied_seq"] == proof["seq"], "已确认席位仍留在冻结名单")
+    demo.request(recorded_path, {"paused": False})
+    demo.request(pending_path, {"paused": False})
+    require(demo.pull(pending)["seq"] > in_flight["seq"], "恢复后旧领取件不得复活")
 
 
 def signed_receipt(demo):
@@ -210,6 +223,10 @@ def signed_receipt(demo):
     replay = demo.receipt(node, offer)
     require(not first["replayed"] and replay["replayed"] and replay["received_ms"] == first["received_ms"], "重送不应改写回执")
     require(demo.receipt(node, offer, "rejected", reason="执行拒绝", status=409)["error"] == "receipt_conflict", "重送不得改写终态")
+    demo.demo_time.now = offer["expires_ms"]
+    expired_replay = demo.receipt(node, offer)
+    require(expired_replay["replayed"] and expired_replay["received_ms"] == first["received_ms"], "到期后已落账的回执仍应原样重送")
+    require(demo.pull(node)["reason"] == "current", "已应用且未变的端不应因跨期重新发件")
 
 
 def widen_and_settle(demo):
@@ -220,10 +237,21 @@ def widen_and_settle(demo):
 
 
 def withdraw(demo):
+    seats = demo.status()["seats"]
     node = demo.status()["blockers"][0]
+    recorded = next(seat for seat in seats if seat["trial"] and seat["applied_seq"])
+    proof = next(
+        offer for offer in demo.request(f"{LINE}/subscribers/{recorded['node']}")["offers"]
+        if offer["seq"] == recorded["applied_seq"]
+    )
     in_flight = demo.pull(node)
     require(demo.advance(2, "withdraw")["stage"] == "withdrawn", "发布应结束")
     require(demo.receipt(node, in_flight, status=409)["error"] == "superseded_offer", "撤回后不可确认旧目的")
+    replay = demo.receipt(recorded["node"], proof)
+    require(replay["replayed"] and replay["seq"] == proof["seq"], "撤回前已落账的回执在目标改变后仍应原样重送")
+    demo.demo_time.now = proof["expires_ms"]
+    require(demo.receipt(recorded["node"], proof)["replayed"], "撤回并跨期后已落账的回执仍应原样重送")
+    require(demo.receipt(recorded["node"], proof, "rejected", reason="端侧排空", status=409)["error"] == "receipt_conflict", "已落账回执仍不得改写终态")
     restored = demo.pull(node)
     require(restored["release"] == 1 and restored["seq"] > in_flight["seq"], "曾领取过候选的端须重领稳态")
     demo.receipt(node, restored)
@@ -277,11 +305,19 @@ def html_console(demo):
 
 def reopen(path, demo_time):
     with serve(path, demo_time) as demo:
-        node = demo.status()["blockers"][0]
-        offer = demo.pull(node)
+        recorded_seat = next(s for s in demo.status()["seats"] if s["trial"] and s["applied_seq"])
+        pending = demo.status()["blockers"][0]
+        recorded = next(
+            offer for offer in demo.request(f"{LINE}/subscribers/{recorded_seat['node']}")["offers"]
+            if offer["seq"] == recorded_seat["applied_seq"]
+        )
+        offer = demo.pull(pending)
     with serve(path, demo_time, initialize=False) as demo:
-        require(demo.pull(node) == offer, "重开后仍应取到原领取件")
-        require(demo.receipt(node, offer)["replayed"] is False, "重开后应可完成在途回执")
+        require(demo.pull(pending) == offer, "重开后仍应取到原领取件")
+        require(demo.receipt(pending, offer)["replayed"] is False, "重开后应可完成在途回执")
+        demo_time.now = recorded["expires_ms"]
+        replay = demo.receipt(recorded_seat["node"], recorded)
+        require(replay["replayed"] and replay["seq"] == recorded["seq"], "重开并跨期后已落账的回执仍应原样重送")
         require(demo.status()["confirmed"] == 2, "发布门槛应从持久回执恢复")
 
 

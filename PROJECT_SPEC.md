@@ -23,6 +23,6 @@
 
 适用于受信单机操作环境。运维界面与演示 API 只接受本机地址，代理侧 HTTP 接口采用每个订阅端的领取密钥。配置只存可分发的运行参数。HTTP 服务启动入口、SQLite 状态位置和运行复走见 README。发布、汇总读和代理交换都使用同一个 SQLite 状态路径。服务关闭后可使用 SQLite 一致性备份手段迁移状态。
 
-`storage` 管理事务和持久关系，`channels`、`subscribers` 和 `revisions` 分别持有配置线、订阅端和版本，`rules` 合成配置，`wire` 维护编码及摘要，`rollout` 计算席位与适用目标，`offers` 和 `receipts` 管理领取与签收，`events` 和 `inspection` 管理审计序列与聚合，`server` 对外提供 HTML 与 JSON 入口。
+`storage` 管理事务和持久关系，`channels`、`subscribers` 和 `revisions` 分别持有配置线、订阅端和版本，`rules` 合成配置，`wire` 维护编码及摘要，`rollout` 计算席位与适用目标，`offers` 和 `receipts` 管理领取与签收，`events` 和 `inspection` 管理审计序列与聚合，`server` 对外提供 HTML 与 JSON 入口。领取件能否继续作用于当前目标的判定只由 `offers` 给出：取件据此复用或作废旧件，回执据此拒绝新结果；回执的幂等重送在这一判定之前按已落账记录原样返回。
 
 自动化测试延后。仓库提供可在临时实际服务实例重走的使用场景，覆盖成功和业务拒绝路径。

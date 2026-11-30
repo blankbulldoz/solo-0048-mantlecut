@@ -1,12 +1,34 @@
 from . import events, revisions, targets, wire
 from .errors import missing
 
+# 领取件相对当前目标的状态。取件据此复用或作废旧件，回执据此拒绝新结果。
+CURRENT = "current"
+EXPIRED = "expired"
+SUPERSEDED = "superseded"
+
 
 def get_owned(db, slug, node, seq):
     row = db.execute("SELECT * FROM offers WHERE slug = ? AND node = ? AND seq = ?", (slug, node, seq)).fetchone()
     if row is None:
         raise missing("领取件")
     return row
+
+
+def is_expired(offer, now):
+    return offer["state"] == "expired" or (offer["state"] == "open" and offer["expires_ms"] <= now)
+
+
+def standing(offer, now, target):
+    """判断领取件能否继续作用于当前目标；只有 current 可以。
+
+    仍开放的领取件先按有效期归类，再看目标是否改变；已落终态的领取件
+    不因时间推移改判为过期。
+    """
+    if is_expired(offer, now):
+        return EXPIRED
+    if offer["state"] != "open" or target is None or offer["release"] != target["id"]:
+        return SUPERSEDED
+    return CURRENT
 
 
 def list_offers(db, slug, node, now):
@@ -16,7 +38,7 @@ def list_offers(db, slug, node, now):
            FROM offers o JOIN releases r ON r.id = o.release LEFT JOIN receipts a ON o.seq = a.seq
            WHERE o.slug = ? AND o.node = ? ORDER BY o.seq DESC LIMIT 40""", (slug, node),
     )
-    return [dict(row, state="expired" if row["state"] == "open" and row["expires_ms"] <= now else row["state"]) for row in rows]
+    return [dict(row, state=EXPIRED if is_expired(row, now) else row["state"]) for row in rows]
 
 
 def _envelope(row, revision):
@@ -33,9 +55,9 @@ def pull(db, now, subscriber, ttl_ms):
     target = targets.for_node(db, slug, node)
     pending = db.execute("SELECT * FROM offers WHERE slug = ? AND node = ? AND state = 'open'", (slug, node)).fetchone()
     if pending:
-        if target and pending["release"] == target["id"] and pending["expires_ms"] > now:
+        state = standing(pending, now, target)
+        if state == CURRENT:
             return _envelope(pending, target["revision"])
-        state = "expired" if pending["expires_ms"] <= now else "superseded"
         db.execute("UPDATE offers SET state = ? WHERE seq = ?", (state, pending["seq"]))
         events.record(db, slug, now, f"offer_{state}", node=node, seq=pending["seq"])
     if target is None:

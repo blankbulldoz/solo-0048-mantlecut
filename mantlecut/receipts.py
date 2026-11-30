@@ -20,6 +20,8 @@ def accept(db, now, subscriber, seq, fingerprint, result, reason):
     offer = offers.get_owned(db, slug, node, seq)
     if not hmac.compare_digest(offer["sha256"], fingerprint):
         raise conflict("digest_mismatch", "回执摘要与领取字节不一致")
+    # 幂等重送先于资格判断：已落账的同值回执原样返回，
+    # 即使此后的暂停、过期或目标改变已让这件领取不再可用于新结果。
     existing = db.execute("SELECT * FROM receipts WHERE seq = ?", (seq,)).fetchone()
     if existing:
         if (existing["result"], existing["reason"]) != (result, reason):
@@ -27,10 +29,10 @@ def accept(db, now, subscriber, seq, fingerprint, result, reason):
         return dict(existing, replayed=True)
     if subscriber["paused"]:
         raise conflict("paused_subscriber", "订阅端处于暂停状态")
-    if offer["state"] == "expired" or (offer["state"] == "open" and offer["expires_ms"] <= now):
+    state = offers.standing(offer, now, targets.for_node(db, slug, node))
+    if state == offers.EXPIRED:
         raise conflict("offer_expired", "领取件已过期，请重新领取")
-    desired = targets.for_node(db, slug, node)
-    if offer["state"] != "open" or desired is None or desired["id"] != offer["release"]:
+    if state != offers.CURRENT:
         raise conflict("superseded_offer", "领取件的发布目标已改变")
     db.execute("INSERT INTO receipts(seq, sha256, result, reason, received_ms) VALUES (?, ?, ?, ?, ?)", (seq, fingerprint, result, reason, now))
     db.execute("UPDATE offers SET state = ? WHERE seq = ?", (result, seq))
