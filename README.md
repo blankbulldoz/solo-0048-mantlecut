@@ -27,3 +27,15 @@ python3 -m examples.walkthrough
 代理调用 `/agents/<slug>/<node>/pull` 和 `/agents/<slug>/<node>/receipts`，请求携带 `Authorization: Bearer <领取密钥>`。领取响应包含 `seq`、`revision`、`release`、`expires_ms`、`sha256` 及 Base64 制品 `body_b64`。代理核验 Base64 解码后 UTF-8 字节的摘要，应用后以 `seq`、`sha256` 和 `applied` 提交回执，也可提交 `rejected` 和原因。`idle` 表示当前无待应用领取件。
 
 自动化测试延后。`python3 -m compileall -q mantlecut examples` 执行离线构建检查，场景复走启动真实 HTTP 服务并使用临时 SQLite 状态。
+
+## 灰度资格回归
+
+`python3 -m examples.rollout_regression` 在临时端口启动真实 HTTP 实例，覆盖取件过期、撤回、原回执重送和放量在不同顺序下的组合。驱动动作全部走代理与控制面 HTTP 入口；判定由脚本内独立 Oracle 基于只读 SQLite 持久事实重算，不引用被测业务模块。
+
+其中三条配对序列的最终发布页与终态持久事实一致，但同一位置的请求在两条序列里是否改写持久事实不同，失败时报告会指出第一处语义偏差及逐步落库账本：
+
+- `pair-expire-ordering`：过期先于重取还是先于回执；
+- `pair-widen-ordering`：先放量再取件还是先取到 idle 再放量；
+- `pair-withdraw-ordering`：撤回先于回执还是过期先于回执（同为 409，错误码不同）。
+
+其余场景独立判定拒绝、暂停席位、旧目标回执是否计入门槛，并验证服务重启后门槛完全由持久回执恢复。可传场景名单独运行，例如 `python3 -m examples.rollout_regression replay`。
