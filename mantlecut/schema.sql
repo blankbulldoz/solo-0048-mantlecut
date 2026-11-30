@@ -80,3 +80,26 @@ CREATE TABLE IF NOT EXISTS events (
     detail TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS events_by_channel ON events(slug, id DESC);
+CREATE TABLE IF NOT EXISTS triage_cases (
+    id INTEGER PRIMARY KEY,
+    slug TEXT NOT NULL REFERENCES channels(slug),
+    node TEXT NOT NULL,
+    stage TEXT NOT NULL CHECK (stage IN ('open', 'closed')),
+    opened_ms INTEGER NOT NULL,
+    closed_ms INTEGER,
+    CHECK ((stage = 'closed') = (closed_ms IS NOT NULL)),
+    FOREIGN KEY (slug, node) REFERENCES subscribers(slug, node)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS one_open_case ON triage_cases(slug, node) WHERE stage = 'open';
+CREATE INDEX IF NOT EXISTS triage_cases_by_channel ON triage_cases(slug, stage, id DESC);
+CREATE TABLE IF NOT EXISTS triage_assignments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    case_id INTEGER NOT NULL REFERENCES triage_cases(id),
+    seq INTEGER NOT NULL,
+    actor TEXT NOT NULL,
+    assignee TEXT NOT NULL CHECK (assignee IN ('site', 'config')),
+    evidence TEXT NOT NULL,
+    at_ms INTEGER NOT NULL,
+    UNIQUE (case_id, seq)
+);
+CREATE INDEX IF NOT EXISTS triage_assignments_by_case ON triage_assignments(case_id, seq);

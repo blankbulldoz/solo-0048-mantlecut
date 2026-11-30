@@ -67,6 +67,11 @@
       "responsibility": "配置线和端状态聚合"
     },
     {
+      "id": "triage",
+      "path": "mantlecut/triage.py",
+      "responsibility": "现场排查单、复核分派历史与接手席位"
+    },
+    {
       "id": "events",
       "path": "mantlecut/events.py",
       "responsibility": "持久事件及游标"
@@ -379,6 +384,28 @@
       "success": "跳转结果且展示当前阶段",
       "failure": "错误令牌被拒",
       "verification": "python3 -m examples.walkthrough html-console"
+    },
+    {
+      "id": "triage-handoff",
+      "name": "排查复核分派",
+      "module_ids": [
+        "triage",
+        "control_api",
+        "pages",
+        "forms",
+        "rollout",
+        "events",
+        "storage"
+      ],
+      "entry": "对报障订阅端初判建单",
+      "steps": [
+        "初判把两台报障端分派给站点值班员",
+        "接班人凭新证据复核，一台留站点、一台改派配置负责人",
+        "撤回后同版重发，按应用回执验证发布阻挡"
+      ],
+      "success": "复核改派持久留痕，实际应用的一台移出门槛",
+      "failure": "重复建单、关闭单继续分派和错误表单令牌被拒",
+      "verification": "python3 -m examples.walkthrough triage-handoff"
     },
     {
       "id": "reopen",

@@ -80,6 +80,19 @@ class Demo:
     def status(self, release=2):
         return self.request(f"{LINE}/releases/{release}")
 
+    def open_case(self, node, actor, evidence, status=200):
+        return self.request(LINE + "/triage", {"node": node, "actor": actor, "evidence": evidence}, status=status)
+
+    def review_case(self, case_id, actor, assignee, evidence, status=200):
+        return self.request(f"{LINE}/triage/{case_id}/review",
+                            {"actor": actor, "assignee": assignee, "evidence": evidence}, status=status)
+
+    def close_case(self, case_id, evidence):
+        return self.request(f"{LINE}/triage/{case_id}/close", {"evidence": evidence})
+
+    def triage(self):
+        return self.request(LINE + "/triage")
+
 
 @contextmanager
 def serve(path, demo_time, *, initialize=True):
@@ -285,11 +298,92 @@ def reopen(path, demo_time):
         require(demo.status()["confirmed"] == 2, "发布门槛应从持久回执恢复")
 
 
+def triage_handoff(demo):
+    # 重新发起一轮干净的试发：两台灰度代理都以“批次太大”拒绝原包。
+    demo.advance(2, "withdraw")
+    revision = demo.seal(demo.draft())["id"]
+    release = demo.start(revision, 40)
+    require(release["required"] == 2, "复走需要两个试发席位")
+    trial_nodes = [seat["node"] for seat in release["seats"] if seat["trial"]]
+    for node in trial_nodes:
+        offer = demo.pull(node)
+        demo.receipt(node, offer, "rejected", reason="批次太大")
+    blocked = demo.status(release["id"])
+    require(blocked["blockers"] == trial_nodes, "两台代理的拒绝都应留下应用阻挡")
+
+    # 一次初判先把两台都交给站点值班员。
+    opened = {node: demo.open_case(node, "值班-周", "灰度回执报“批次太大”，先按现场资源问题排查") for node in trial_nodes}
+    for node in trial_nodes:
+        case = opened[node]
+        require(case["stage"] == "open" and case["current"]["assignee"] == "site", "初判统一分派站点值班员")
+        require(len(case["assignments"]) == 1, "初判只产生一条分派记录")
+    duplicate = demo.open_case(trial_nodes[0], "值班-周", "重复建单", status=409)
+    require(duplicate["error"] == "case_open", "同一订阅端同时只能有一张打开排查单")
+
+    # 接班人复核：一台腾出内存后离线试用原包已可应用，留在站点继续处理；
+    # 另一台资源充足仍失败，改派配置负责人核对参数。
+    site_node, config_node = trial_nodes
+    kept = demo.review_case(opened[site_node]["id"], "接班-吴", "site",
+                            "已腾出内存，离线试用原包可以应用，站点继续跟进重新应用")
+    moved = demo.review_case(opened[config_node]["id"], "接班-吴", "config",
+                             "资源充足仍报批次太大，需配置负责人核对 burst/inflight 参数")
+    require(kept["current"]["assignee"] == "site" and len(kept["assignments"]) == 2, "证据未变方向时原接手人继续处理")
+    require(kept["assignments"][-1]["actor"] == "接班-吴", "复核要记录接班人和新证据")
+    require(moved["current"]["assignee"] == "config", "新证据应把另一台改派给配置负责人")
+    require(moved["assignments"][0]["assignee"] == "site", "改派不得抹掉初判分派历史")
+
+    # 排查单与发布门槛解耦：分派再怎么变，发布页仍按应用回执判断阻挡。
+    again = demo.status(release["id"])
+    require(again["blockers"] == trial_nodes and again["confirmed"] == 0, "复核分派不替代应用回执，阻挡保持原样")
+    require(demo.advance(release["id"], "widen", 409)["error"] == "receipts_pending", "未应用前仍不能扩大")
+
+    # 现场处置走正规发件路径：撤回后以同一封存版全量重发，两台都重新进入席位。
+    demo.advance(release["id"], "withdraw")
+    rerun = demo.start(revision, 100)
+    require(all(seat["trial"] for seat in rerun["seats"]), "全量重发后冻结席位全部可领新版本")
+
+    # 站点一台腾出内存后重新应用成功；另一台仍拒绝，继续等配置负责人。
+    demo.receipt(site_node, demo.pull(site_node))
+    demo.receipt(config_node, demo.pull(config_node), "rejected", reason="批次太大（资源已空闲）")
+    remaining = demo.status(rerun["id"])
+    require(config_node in remaining["blockers"] and site_node not in remaining["blockers"],
+            "只有实际应用成功的一台移出阻挡，改派本身不改变门槛")
+
+    closed = demo.close_case(kept["id"], "原包已重新应用成功，现场问题关闭")
+    require(closed["stage"] == "closed" and closed["closed_ms"], "关闭后排查单留档不可再分派")
+    require(demo.review_case(closed["id"], "接班-吴", "config", "已关闭单复核", status=409)["error"] == "case_closed",
+            "关闭的排查单拒绝继续分派")
+
+    board = demo.triage()
+    cases = {item["node"]: item for item in board["cases"]}
+    require(cases[config_node]["stage"] == "open" and cases[config_node]["current"]["assignee"] == "config",
+            "排查页应呈现每台当前实际接手席位")
+    require(cases[site_node]["stage"] == "closed", "站点处理完的排查单应留档关闭")
+
+    # 复核链路进入持久审计序列。
+    kinds = [event["kind"] for event in demo.request(LINE + "/events")["events"]]
+    require(kinds.count("triage_opened") == 2 and kinds.count("triage_reviewed") == 2 and "triage_closed" in kinds,
+            "初判、复核和关闭都应沿事件序号留痕")
+
+    # HTML 排查页把复核接到实际分派表单，且表单受页面令牌保护。
+    page = demo.request(f"/lines/{SLUG}/triage")
+    token = re.search(r'name="_token" value="([a-f0-9]+)"', page)[1]
+    require("配置负责人" in page and "站点值班员" in page and "提交复核并分派" in page, "排查页应展示两类席位和复核入口")
+    demo.request(f"/lines/{SLUG}/triage/{moved['id']}/review",
+                 urlencode({"_token": "old", "actor": "x", "assignee": "config", "evidence": "y"}), status=403)
+    demo.request(f"/lines/{SLUG}/triage/{moved['id']}/review",
+                 urlencode({"_token": token, "actor": "接班-吴", "assignee": "config", "evidence": "网页复核改派"}))
+    release_page = demo.request(f"/lines/{SLUG}/releases/{rerun['id']}")
+    require("排查分派" in release_page and "配置负责人" in release_page, "发布页应能看到各席位的排查接手人")
+    require(config_node in release_page and "应用门槛" in release_page, "发布页仍按原来的应用条件显示阻挡")
+
+
 SCENARIOS = {
     "agent-enroll": agent_enroll, "draft-edit": draft_edit, "layered-preview": layered_preview, "seal-check": seal_check,
     "trial-roster": trial_roster, "wire-pull": wire_pull, "pause-resume": pause_resume, "signed-receipt": signed_receipt,
     "widen-settle": widen_and_settle, "withdraw": withdraw, "expire-reject": expire_and_reject,
-    "concurrent-receipt": concurrent_receipt, "audit-cursor": audit_cursor, "html-console": html_console, "reopen": reopen,
+    "concurrent-receipt": concurrent_receipt, "audit-cursor": audit_cursor, "html-console": html_console,
+    "triage-handoff": triage_handoff, "reopen": reopen,
 }
 
 

@@ -1,0 +1,11 @@
+<article class="panel triage-case $stage" id="case-$case_id">
+  <div class="section-head">
+    <h2>排查单 #$case_id · <a href="$node_path">$node</a></h2>
+    <span class="badge $stage_badge">$stage_label</span>
+  </div>
+  <p class="muted">建单 $opened · 当前接手 <strong>$current_assignee</strong></p>
+  <ol class="triage-history">
+    $history
+  </ol>
+  $forms
+</article>

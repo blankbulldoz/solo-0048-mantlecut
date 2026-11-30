@@ -36,3 +36,13 @@
 `GET /api/channels/carbon-ridge/releases/2` 查看试发席位以及当前门槛。控制面发往同一路径的 `widen`、`settle` 或 `withdraw` 子路径，使用空对象 `{}`。创建新的发布向发布集合 POST `{"revision":1,"fraction":40}`，需先结束当前在途发布。
 
 `GET /api/channels/carbon-ridge/events` 查看新到旧的事件号。下一页带 `?before=<next_before>`。
+
+## 排查分派
+
+`POST /api/channels/carbon-ridge/triage` 按订阅端建排查单，初判固定分派给站点值班员（`assignee: "site"`）。
+
+```json
+{"node": "fir-remote", "actor": "值班-周", "evidence": "灰度回执报“批次太大”，先按现场资源问题排查"}
+```
+
+`GET /api/channels/carbon-ridge/triage` 列出全部排查单（打开的在前）及每次分派历史。接班人复核向 `POST /api/channels/carbon-ridge/triage/<id>/review` 提交 `{"actor":"接班-吴","assignee":"config","evidence":"资源充足仍失败，需核对 burst/inflight"}`；`assignee` 取 `site` 表示原站点接手人继续处理，取 `config` 改派配置负责人。关闭单走 `.../close`，已关闭单的复核返回 409。分派不改动发布门槛，发布页仍以应用回执为阻挡依据。

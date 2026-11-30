@@ -36,5 +36,14 @@ def to_control(path, form):
             return path, {"revision": number(value("revision", "")), "fraction": number(value("fraction", ""))}
         case ["channels", _, "releases", _, "widen" | "settle" | "withdraw"]:
             return path, {}
+        case ["channels", _, "triage"]:
+            return path, {"node": value("node"), "actor": value("actor"), "evidence": value("evidence")}
+        case ["channels", _, "triage", _, "review"]:
+            assignee = value("assignee")
+            if assignee not in {"site", "config"}:
+                raise Rejected("invalid_assignee", "接手席位无效")
+            return path, {"actor": value("actor"), "assignee": assignee, "evidence": value("evidence")}
+        case ["channels", _, "triage", _, "close"]:
+            return path, {"evidence": value("evidence")}
         case _:
             raise missing("表单")

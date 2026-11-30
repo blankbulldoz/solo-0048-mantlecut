@@ -1,0 +1,23 @@
+<header class="heading">
+  <div><p class="eyebrow">配置线 <code>$slug</code></p><h1>排查分派</h1></div>
+  <a class="button" href="$path">返回配置线</a>
+</header>
+<div class="workspace">
+  <div class="stack">
+    <section class="panel">
+      <div class="section-head"><h2>排查单</h2><span class="muted">复核结论直接接到实际接手席位</span></div>
+      $cases
+    </section>
+  </div>
+  <aside class="panel stack">
+    <h2>初判建单</h2>
+    <p class="muted">一次初判先把现场交给站点值班员，复核时再凭新证据改派。</p>
+    <form method="post" action="$path/triage" class="stack">
+      <input type="hidden" name="_token" value="$token">
+      <label>订阅端 ID<input name="node" pattern="[a-z][a-z0-9\-]{0,47}" required></label>
+      <label>初判人<input name="actor" maxlength="80" required placeholder="如：值班-周"></label>
+      <label>初判依据<textarea name="evidence" rows="3" maxlength="280" required placeholder="如：两台代理回执均报“批次太大”"></textarea></label>
+      <button class="primary">建单并分派站点</button>
+    </form>
+  </aside>
+</div>

@@ -67,6 +67,10 @@
       "command": "python3 -m examples.walkthrough html-console"
     },
     {
+      "workflow_id": "triage-handoff",
+      "command": "python3 -m examples.walkthrough triage-handoff"
+    },
+    {
       "workflow_id": "reopen",
       "command": "python3 -m examples.walkthrough reopen"
     }

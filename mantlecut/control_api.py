@@ -1,4 +1,4 @@
-from . import channels, inspection, revisions, rollout, subscribers
+from . import channels, inspection, revisions, rollout, subscribers, triage
 from .errors import missing, Rejected
 
 MAX_NUMBER = 2**63 - 1
@@ -26,6 +26,10 @@ def read(db, now, path, query):
             return revisions.preflight(db, revisions.get(db, slug, number(value)))
         case ["channels", slug, "releases", value]:
             return rollout.status(db, slug, number(value))
+        case ["channels", slug, "triage"]:
+            return {"cases": triage.list_cases(db, slug)}
+        case ["channels", slug, "triage", value]:
+            return triage.get(db, slug, number(value))
         case ["channels", slug, "events"]:
             return inspection.audit_page(db, slug, number(query["before"]) if "before" in query else MAX_NUMBER)
         case _:
@@ -51,5 +55,11 @@ def change(db, now, path, data):
             return rollout.start(db, now, slug, value("revision"), value("fraction"))
         case ["channels", slug, "releases", release, ("widen" | "settle" | "withdraw") as action]:
             return rollout.advance(db, now, slug, number(release), action)
+        case ["channels", slug, "triage"]:
+            return triage.open_case(db, now, slug, value("node"), value("actor"), value("evidence"))
+        case ["channels", slug, "triage", case_id, "review"]:
+            return triage.review(db, now, slug, number(case_id), value("actor"), value("assignee"), value("evidence"))
+        case ["channels", slug, "triage", case_id, "close"]:
+            return triage.close(db, now, slug, number(case_id), value("evidence"))
         case _:
             raise missing("接口")

@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from . import channels, control_api, forms, inspection, revisions, rollout
+from . import channels, control_api, forms, inspection, revisions, rollout, triage
 from .errors import Rejected, missing
 from .seed import DEFAULT_CONFIG
 from .view import EVENTS, badge, link, page, pretty, render, table, text
@@ -98,10 +98,20 @@ def _release(db, slug, raw, token):
     number = control_api.number(raw)
     data = rollout.status(db, slug, number)
     path = f"/lines/{slug}/releases/{number}"
-    roster = table(("席位", "订阅端", "试发", "领取情况", "应用回执"), (
+    open_cases = triage.current_by_node(db, slug)
+
+    def triage_cell(node):
+        case = open_cases.get(node)
+        if case is None:
+            return "—"
+        current = case["current"]
+        label = current["assignee_label"] if current else "—"
+        return link(f"/lines/{slug}/triage#case-{case['id']}", f"#{case['id']} {label}")
+
+    roster = table(("席位", "订阅端", "试发", "领取情况", "应用回执", "排查分派"), (
         (str(seat["rank"]), link(f"/lines/{slug}/subscribers/{seat['node']}", seat["node"]),
          "是" if seat["trial"] else "—", badge("paused" if seat["paused"] else seat["latest"] or "unissued"),
-         f"#{seat['applied_seq']}" if seat["applied_seq"] else "—") for seat in data["seats"]
+         f"#{seat['applied_seq']}" if seat["applied_seq"] else "—", triage_cell(seat["node"])) for seat in data["seats"]
     ))
     actions = ""
     if data["stage"] in {"trial", "wide"}:
@@ -131,10 +141,23 @@ def _node(db, now, slug, node, token):
     paused = subscriber["paused"]
     action = forms.button(f"/lines/{slug}/subscribers/{node}/pause", "恢复取件" if paused else "暂停取件", token,
                           paused="false" if paused else "true")
+    open_case = triage.open_case_for(db, slug, node)
+    if open_case:
+        case = triage.get(db, slug, open_case["id"])
+        current = case["current"]
+        triage_box = (
+            '<div class="section-head"><h2>排查分派</h2>'
+            + link(f"/lines/{slug}/triage#case-{case['id']}", "打开排查单") + "</div>"
+            + f'<p>排查单 #{case["id"]} 当前由 <strong>{text(current["assignee_label"])}</strong> 接手（{text(current["actor"])}）</p>'
+            + f'<p class="muted">最新证据：{text(current["evidence"])}</p>'
+        )
+    else:
+        triage_box = ('<div class="section-head"><h2>排查分派</h2></div>'
+                      f'<p class="muted">无打开排查单，可到{link(f"/lines/{slug}/triage", "排查分派页")}按本端建单。</p>')
     return page(node, render("subscriber", node=text(node), state=badge("paused" if paused else "enabled"),
                 wire=subscriber["wire"], tags=pretty(subscriber["tags"]),
                 target=link(f"/lines/{slug}/releases/{target['id']}", f"发布 #{target['id']}") if target else "暂无适用发布",
-                offers=entries, action=action), slug)
+                offers=entries, action=action, triage=triage_box), slug)
 
 
 def _events(db, slug, query):
@@ -147,12 +170,76 @@ def _events(db, slug, query):
     return page("审计记录", render("events", events=rows, more=more), slug)
 
 
+def _triage_history(case):
+    rows = []
+    for index, item in enumerate(case["assignments"]):
+        changed = ""
+        if index:
+            previous = case["assignments"][index - 1]["assignee"]
+            if previous != item["assignee"]:
+                changed = f'<p class="muted reassign">由{triage.ASSIGNEE_LABELS[previous]}改派至此</p>'
+        rows.append(render(
+            "triage_history", seq=item["seq"], css=text(item["assignee"]), at=text(_at(item["at_ms"])),
+            actor=text(item["actor"]), assignee=text(item["assignee"]), assignee_label=text(item["assignee_label"]),
+            evidence=text(item["evidence"]), changed=changed,
+        ))
+    return "".join(rows)
+
+
+def _triage_forms(path, token, case):
+    if case["stage"] != triage.OPEN:
+        return ""
+    options = "".join(
+        f'<option value="{key}"{" selected" if key == case["current"]["assignee"] else ""}>{text(label)}</option>'
+        for key, label in triage.ASSIGNEE_LABELS.items()
+    )
+    review = f'''
+    <form method="post" action="{text(path)}/triage/{case["id"]}/review" class="stack triage-form">
+      <input type="hidden" name="_token" value="{token}">
+      <div class="inline">
+        <label class="grow">接手席位<select name="assignee">{options}</select></label>
+        <label class="grow">复核人<input name="actor" maxlength="80" required placeholder="接班人姓名"></label>
+      </div>
+      <label>复核证据<textarea name="evidence" rows="2" maxlength="280" required
+        placeholder="新证据：如离线试用原包已可应用，或参数仍需负责人核对"></textarea></label>
+      <button class="primary">提交复核并分派</button>
+    </form>
+    <form method="post" action="{text(path)}/triage/{case["id"]}/close" class="action triage-form">
+      <input type="hidden" name="_token" value="{token}">
+      <label>关闭说明<input name="evidence" maxlength="280" required placeholder="现场处理完成的说明"></label>
+      <button class="danger">关闭排查单</button>
+    </form>'''
+    return review
+
+
+def _triage(db, slug, token):
+    path = f"/lines/{slug}"
+    cases = triage.list_cases(db, slug)
+    cards = []
+    for case in cases:
+        stage = f"case_{case['stage']}"
+        cards.append(render(
+            "triage_case", case_id=case["id"], node=text(case["node"]), node_path=text(f"{path}/subscribers/{case['node']}"),
+            stage=text(stage), stage_badge=text(stage), stage_label=text("排查中" if case["stage"] == triage.OPEN else "已关闭"),
+            opened=text(_at(case["opened_ms"])),
+            current_assignee=text(case["current"]["assignee_label"] if case["current"] else "—"),
+            history=_triage_history(case), forms=_triage_forms(path, token, case),
+        ))
+    content = render(
+        "triage", slug=text(slug), path=text(path), token=text(token),
+        cases="".join(cards) or '<p class="muted">还没有排查单。先在右侧按订阅端建单。</p>',
+    )
+    return page("排查分派", content, slug)
+
+
 def read(db, now, path, query, token):
     match path:
         case []:
             return _channel_index(db, token)
         case ["lines", slug]:
             return _overview(db, slug, token)
+        case ["lines", slug, "triage"]:
+            return _triage(db, slug, token)
         case ["lines", slug, "revisions", number]:
             return _revision(db, now, slug, number, token, query)
         case ["lines", slug, "releases", number]:
@@ -176,5 +263,7 @@ def form_result(path, result):
             return f"/lines/{slug}/subscribers/{node}", None
         case ["channels", slug, ("revisions" | "releases") as section, *_]:
             return f"/lines/{slug}/{section}/{result['id']}", None
+        case ["channels", slug, "triage", *_]:
+            return f"/lines/{slug}/triage", None
         case _:
             raise missing("页面")
