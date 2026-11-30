@@ -3,7 +3,6 @@ import hashlib
 
 from .documents import canonical
 from .errors import Rejected
-from .rules import resolve
 
 
 def digest(raw: bytes) -> str:
@@ -23,12 +22,6 @@ def encode(value, protocol):
     else:
         raise Rejected("unknown_protocol", "代际使用 1 或 2")
     return canonical(data).encode("utf-8")
-
-
-def compile_for(base, layers, tags, protocol):
-    value, matched = resolve(base, layers, tags)
-    payload = encode(value, protocol)
-    return value, matched, payload
 
 
 def pack(payload):

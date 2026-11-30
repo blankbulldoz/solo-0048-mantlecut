@@ -1,6 +1,6 @@
 import json
 
-from . import channels, events, rules, subscribers, wire
+from . import channels, compatibility, events, rules, subscribers, wire
 from .documents import canonical
 from .errors import Rejected, conflict, missing
 from .inputs import integer, short_text
@@ -63,15 +63,20 @@ def update(db, now, slug, number, generation, title, base, layers):
 
 
 def preflight(db, revision):
+    """封存前兼容检查：先核对基底规范值，再逐个核对注册端。
+
+    兼容判断统一走 ``compatibility``；本函数只决定检查顺序和失败清单的形状，
+    因此新增协议或取值限制时无需修改这里。
+    """
     failures = []
     try:
-        rules.resolve(revision["base"], revision["layers"], {})
+        compatibility.effective_value(revision["base"], revision["layers"], {})
     except Rejected as exc:
         failures.append({"node": None, "error": exc.code, "message": str(exc)})
     endpoints = subscribers.list_subscribers(db, revision["slug"])
     for endpoint in endpoints:
         try:
-            wire.compile_for(revision["base"], revision["layers"], endpoint["tags"], endpoint["wire"])
+            compatibility.compile(revision["base"], revision["layers"], endpoint["tags"], endpoint["wire"])
         except Rejected as exc:
             failures.append({"node": endpoint["node"], "error": exc.code, "message": str(exc)})
     return {"checked": len(endpoints), "failures": failures}
@@ -92,10 +97,12 @@ def seal(db, now, slug, number, generation):
 def preview(db, slug, number, node):
     revision = get(db, slug, number)
     subscriber = subscribers.get(db, slug, node)
-    value, matches = rules.resolve(revision["base"], revision["layers"], subscriber["tags"])
+    value, matches = compatibility.effective_value(revision["base"], revision["layers"], subscriber["tags"])
     result = {"revision": number, "node": node, "wire": subscriber["wire"], "effective": value, "matched": matches}
+    # 预览即使协议无法编码也仍返回合成出的有效配置与命中叠层，便于运维看清
+    # 部分结果；可编码性是独立的第二步检查，失败只标记 compatible=False。
     try:
-        payload = wire.encode(value, subscriber["wire"])
+        payload = compatibility.expressible(value, subscriber["wire"])
     except Rejected as exc:
         return dict(result, compatible=False, error=exc.code, message=str(exc))
     return dict(result, compatible=True, payload=payload.decode("utf-8"), **wire.pack(payload))

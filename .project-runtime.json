@@ -15,6 +15,10 @@
       "command": "python3 -m examples.walkthrough agent-enroll"
     },
     {
+      "workflow_id": "compatibility-contract",
+      "command": "python3 -m examples.walkthrough compatibility-contract"
+    },
+    {
       "workflow_id": "draft-edit",
       "command": "python3 -m examples.walkthrough draft-edit"
     },

@@ -1,4 +1,4 @@
-from . import events, revisions, targets, wire
+from . import compatibility, events, revisions, targets, wire
 from .errors import missing
 
 
@@ -59,7 +59,7 @@ def pull(db, now, subscriber, ttl_ms):
     if rejected:
         return {"kind": "idle", "reason": "rejected", "release": target["id"]}
     revision = revisions.get(db, slug, target["revision"])
-    _, _, payload = wire.compile_for(revision["base"], revision["layers"], subscriber["tags"], subscriber["wire"])
+    _, _, payload = compatibility.compile(revision["base"], revision["layers"], subscriber["tags"], subscriber["wire"])
     seq = db.execute(
         """INSERT INTO offers(slug, node, release, sha256, payload, issued_ms, expires_ms, state)
            VALUES (?, ?, ?, ?, ?, ?, ?, 'open')""",

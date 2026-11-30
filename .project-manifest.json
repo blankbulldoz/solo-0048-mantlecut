@@ -9,17 +9,22 @@
     {
       "id": "revisions",
       "path": "mantlecut/revisions.py",
-      "responsibility": "草稿代数、快照封存及协议预检"
+      "responsibility": "草稿代数、快照封存及基于兼容契约的协议预检"
     },
     {
       "id": "subscribers",
       "path": "mantlecut/subscribers.py",
-      "responsibility": "登记身份、协议兼容及暂停取件"
+      "responsibility": "登记身份、基于兼容契约的现行版本核对及暂停取件"
     },
     {
       "id": "contract",
       "path": "mantlecut/contract.py",
       "responsibility": "配置字段、单位和跨字段约束"
+    },
+    {
+      "id": "compatibility",
+      "path": "mantlecut/compatibility.py",
+      "responsibility": "配置对端是否可用的统一契约：有效值、协议可表达性与制品编译"
     },
     {
       "id": "rules",
@@ -34,7 +39,7 @@
     {
       "id": "wire",
       "path": "mantlecut/wire.py",
-      "responsibility": "协议字节、摘要及制品封装"
+      "responsibility": "协议代际编码、摘要及制品封装（兼容判断的可表达性底层）"
     },
     {
       "id": "rollout",
@@ -109,6 +114,7 @@
       "module_ids": [
         "control_api",
         "subscribers",
+        "compatibility",
         "revisions",
         "wire",
         "targets"
@@ -122,6 +128,28 @@
       "success": "端及协议登记成功",
       "failure": "不能表达的有效值阻止登记",
       "verification": "python3 -m examples.walkthrough agent-enroll"
+    },
+    {
+      "id": "compatibility-contract",
+      "name": "统一兼容契约",
+      "module_ids": [
+        "compatibility",
+        "contract",
+        "rules",
+        "wire",
+        "revisions",
+        "subscribers"
+      ],
+      "entry": "对草稿与现行版本提出兼容问题",
+      "steps": [
+        "合成有效配置并校验规范值",
+        "按协议代际判断可表达性",
+        "对照预览、封存预检与登记首败",
+        "核对真实发件字节"
+      ],
+      "success": "四条线共用同一判断且成功结果、错误顺序与封存字节不变",
+      "failure": "规范值冲突或旧端无法编码时在第一处失败被拒，预览仍保留部分结果",
+      "verification": "python3 -m examples.walkthrough compatibility-contract"
     },
     {
       "id": "draft-edit",
@@ -147,6 +175,7 @@
       "name": "合成预览",
       "module_ids": [
         "revisions",
+        "compatibility",
         "rules",
         "selectors",
         "contract",
@@ -167,6 +196,7 @@
       "name": "封存前预检",
       "module_ids": [
         "revisions",
+        "compatibility",
         "contract",
         "wire",
         "subscribers",
@@ -208,6 +238,7 @@
       "module_ids": [
         "agent_api",
         "offers",
+        "compatibility",
         "targets",
         "wire",
         "revisions"

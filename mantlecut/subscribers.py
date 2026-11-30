@@ -2,7 +2,7 @@ import hmac
 import json
 import secrets
 
-from . import channels, events, wire
+from . import channels, compatibility, events, wire
 from .documents import canonical
 from .errors import Rejected, conflict, missing
 from .inputs import identifier, integer, labels
@@ -25,15 +25,23 @@ def list_subscribers(db, slug, *, active_only=False):
 
 
 def _check_current_versions(db, slug, node, tags, protocol):
+    """登记时核对该端能否使用现行的稳态与在途版本。
+
+    调用方在此决定要核对哪些发布（稳态与在途），每个版本的兼容判断统一委托
+    ``compatibility``，按发布 ID 升序报告第一处失败。
+    """
+    # 只在同一配置线内核对稳态与在途版本：发布与版本的连接必须同时限定 slug，
+    # 因为版本号是全库自增的，跨线可能出现相同数字但内容不同的版本。
     rows = db.execute(
-        """SELECT v.base, v.layers, v.id FROM releases r JOIN revisions v ON v.id = r.revision
-           JOIN channels c ON c.slug = r.slug WHERE r.slug = ?
+        """SELECT v.base, v.layers, v.id FROM releases r
+           JOIN revisions v ON v.id = r.revision AND v.slug = r.slug
+           JOIN channels c ON c.slug = r.slug WHERE c.slug = ?
            AND (r.id = c.stable_release OR r.stage IN ('trial', 'wide')) ORDER BY r.id""",
         (slug,),
     )
     for row in rows:
         try:
-            wire.compile_for(json.loads(row["base"]), json.loads(row["layers"]), tags, protocol)
+            compatibility.compile(json.loads(row["base"]), json.loads(row["layers"]), tags, protocol)
         except Rejected as exc:
             raise conflict("subscriber_incompatible", f"订阅端 {node} 无法使用现行版本 #{row['id']}：{exc}") from exc
 
