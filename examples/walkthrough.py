@@ -14,9 +14,10 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+from mantlecut.migrate import fingerprint
 from mantlecut.seed import DEFAULT_CONFIG, NODES, SLUG, key, seed
 from mantlecut.server import Handler, Server
-from mantlecut.storage import Storage
+from mantlecut.storage import LEGACY_VERSION, SCHEMA_VERSION, Storage
 
 LINE = "/api/channels/" + SLUG
 LEGACY = "agate-west"
@@ -285,11 +286,60 @@ def reopen(path, demo_time):
         require(demo.status()["confirmed"] == 2, "发布门槛应从持久回执恢复")
 
 
+def schema_upgrade(path, demo_time):
+    """v1 库由冻结的 schema-v1.sql 造出，经服务启动迁移后用同一 HTTP 脚本复走。"""
+    import sqlite3
+
+    state = Path(path)
+    legacy = state.with_name("legacy.sqlite3")
+    with serve(state, demo_time) as demo:
+        node = demo.status()["blockers"][0]
+        offer = demo.pull(node)
+        before = demo.request(LINE)
+    script = Path(__file__).resolve().parents[1] / "mantlecut" / "schema-v1.sql"
+    db = sqlite3.connect(legacy)
+    try:
+        db.executescript(script.read_text(encoding="utf-8"))
+        db.execute(f"PRAGMA user_version = {LEGACY_VERSION}")
+        source = sqlite3.connect(state)
+        try:
+            source.backup(db)
+        finally:
+            source.close()
+    finally:
+        db.close()
+    storage = Storage(legacy)
+    require(storage.path.exists(), "v1 库应可在启动时迁移")
+    for sidecar in state.with_name(state.name + "-wal"), state.with_name(state.name + "-shm"):
+        sidecar.unlink(missing_ok=True)
+    report = fingerprint(legacy)
+    require(report["user_version"] == SCHEMA_VERSION and all(report["strict"].values()), "迁移后全部表应为 STRICT")
+    require(not report["foreign_key_violations"], "迁移不得破坏外键")
+    with serve(legacy, demo_time, initialize=False) as demo:
+        require(demo.pull(node) == offer, "迁移后未过期领取件应原样重送")
+        require(demo.receipt(node, offer)["replayed"] is False, "迁移后应可完成在途回执")
+        require(demo.status()["confirmed"] == 2, "发布门槛应从迁移后的回执恢复")
+        after = demo.request(LINE)
+    require(after["channel"]["stable_release"] == before["channel"]["stable_release"], "迁移不得改动稳态引用")
+    require(after["releases"] == before["releases"] and after["revisions"] == before["revisions"], "迁移不得改写历史")
+    broken = sqlite3.connect(legacy)
+    try:
+        try:
+            broken.execute("UPDATE revisions SET base = '[]' WHERE id = 1")
+        except sqlite3.IntegrityError:
+            pass
+        else:
+            raise RuntimeError("库内约束应拒绝不是对象的基底")
+    finally:
+        broken.close()
+
+
 SCENARIOS = {
     "agent-enroll": agent_enroll, "draft-edit": draft_edit, "layered-preview": layered_preview, "seal-check": seal_check,
     "trial-roster": trial_roster, "wire-pull": wire_pull, "pause-resume": pause_resume, "signed-receipt": signed_receipt,
     "widen-settle": widen_and_settle, "withdraw": withdraw, "expire-reject": expire_and_reject,
     "concurrent-receipt": concurrent_receipt, "audit-cursor": audit_cursor, "html-console": html_console, "reopen": reopen,
+    "schema-upgrade": schema_upgrade,
 }
 
 
@@ -304,6 +354,8 @@ def main():
             demo_time = DemoTime()
             if name == "reopen":
                 reopen(state, demo_time)
+            elif name == "schema-upgrade":
+                schema_upgrade(state, demo_time)
             else:
                 with serve(state, demo_time) as demo:
                     SCENARIOS[name](demo)

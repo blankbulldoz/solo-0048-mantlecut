@@ -26,4 +26,21 @@ python3 -m examples.walkthrough
 
 代理调用 `/agents/<slug>/<node>/pull` 和 `/agents/<slug>/<node>/receipts`，请求携带 `Authorization: Bearer <领取密钥>`。领取响应包含 `seq`、`revision`、`release`、`expires_ms`、`sha256` 及 Base64 制品 `body_b64`。代理核验 Base64 解码后 UTF-8 字节的摘要，应用后以 `seq`、`sha256` 和 `applied` 提交回执，也可提交 `rejected` 和原因。`idle` 表示当前无待应用领取件。
 
+## 状态库升级
+
+状态库版本从 1 升到 2：全部表改为 `STRICT`，并在库内校验保存 JSON 的列——`revisions.base` 与 `subscribers.tags` 为对象，`revisions.layers` 为数组，`events.detail` 为对象。服务照常以同一路径启动。
+
+```sh
+# 只检查，不迁移：版本、完整性、外键、每张表的 STRICT 标记和行摘要
+python3 -m mantlecut.migrate --state .mantlecut/state.sqlite3 --check
+
+# 原地迁移；先写出回退切点，失败时目标保持原样
+python3 -m mantlecut.migrate --state .mantlecut/state.sqlite3
+
+# 或迁移到新文件，源库不动
+python3 -m mantlecut.migrate --state live.sqlite3 --out rebuilt.sqlite3
+```
+
+迁移用 SQLite 一致性备份复制状态库、在副本上重建表、逐表比对行摘要后原子替换。带版本 1 的状态库直接启动服务也会走同一次迁移。回退切点为迁移前的 `<state>.v1-snapshot`，并另存一份 `<state>.v1-backup`；两份都已存在时迁移拒绝继续，从不覆盖既有切点。回退时停服务，把任一份复制回状态路径，用 `--check` 核对版本。迁移、回退、再迁移都可重复执行；先停服务再操作仍是最稳妥的做法。
+
 自动化测试延后。`python3 -m compileall -q mantlecut examples` 执行离线构建检查，场景复走启动真实 HTTP 服务并使用临时 SQLite 状态。

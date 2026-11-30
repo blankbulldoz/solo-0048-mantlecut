@@ -74,7 +74,12 @@
     {
       "id": "storage",
       "path": "mantlecut/storage.py",
-      "responsibility": "SQLite 事务和状态生命周期"
+      "responsibility": "SQLite 事务、STRICT 状态生命周期及版本 1 到 2 重建"
+    },
+    {
+      "id": "migrate",
+      "path": "mantlecut/migrate.py",
+      "responsibility": "状态库检查、原地或旁路迁移及回退切点"
     },
     {
       "id": "server",
@@ -399,6 +404,27 @@
       "success": "继续使用原领取件并更新门槛",
       "failure": "带过期或目标已变的凭据无法新记",
       "verification": "python3 -m examples.walkthrough reopen"
+    },
+    {
+      "id": "schema-upgrade",
+      "name": "状态库升级与回退",
+      "module_ids": [
+        "storage",
+        "migrate",
+        "offers",
+        "receipts",
+        "inspection",
+        "events"
+      ],
+      "entry": "以版本 1 库启动服务",
+      "steps": [
+        "启动时重建为 STRICT 表",
+        "复走领取、回执与审计",
+        "核对回退切点与库内约束"
+      ],
+      "success": "迁移后同一请求得到相同领取件、回执与审计页",
+      "failure": "库内约束或外键校验失败时保留原库",
+      "verification": "python3 -m examples.walkthrough schema-upgrade"
     }
   ],
   "complexity": {

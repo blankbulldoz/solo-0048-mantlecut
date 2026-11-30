@@ -23,6 +23,8 @@
 
 适用于受信单机操作环境。运维界面与演示 API 只接受本机地址，代理侧 HTTP 接口采用每个订阅端的领取密钥。配置只存可分发的运行参数。HTTP 服务启动入口、SQLite 状态位置和运行复走见 README。发布、汇总读和代理交换都使用同一个 SQLite 状态路径。服务关闭后可使用 SQLite 一致性备份手段迁移状态。
 
-`storage` 管理事务和持久关系，`channels`、`subscribers` 和 `revisions` 分别持有配置线、订阅端和版本，`rules` 合成配置，`wire` 维护编码及摘要，`rollout` 计算席位与适用目标，`offers` 和 `receipts` 管理领取与签收，`events` 和 `inspection` 管理审计序列与聚合，`server` 对外提供 HTML 与 JSON 入口。
+`storage` 管理事务和持久关系，`channels`、`subscribers` 和 `revisions` 分别持有配置线、订阅端和版本，`rules` 合成配置，`wire` 维护编码及摘要，`rollout` 计算席位与适用目标，`offers` 和 `receipts` 管理领取与签收，`events` 和 `inspection` 管理审计序列与聚合，`server` 对外提供 HTML 与 JSON 入口。`migrate` 负责状态库版本升级和回退切点。
+
+状态库以 `STRICT` 表布局保存，JSON 列由库内约束校验形状：版本的基底和订阅端标签为对象，叠层为数组，事件明细为对象。版本 1 的库在服务启动或执行 `migrate` 时重建为版本 2；迁移只读复制、逐表比对行摘要并在失败时保留原库，回退切点在迁移前写出并从不被覆盖。细节见 README。
 
 自动化测试延后。仓库提供可在临时实际服务实例重走的使用场景，覆盖成功和业务拒绝路径。
