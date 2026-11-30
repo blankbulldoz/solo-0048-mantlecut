@@ -29,6 +29,26 @@
 
 `POST /agents/carbon-ridge/agate-west/receipts` 使用同一凭据。主体中 `seq` 和 `sha256` 从自己的取件响应取值。提交 `result: "applied"` 表示已应用。提交 `result: "rejected"` 时附带 `reason`。
 
+### 批量签收
+
+`POST /agents/carbon-ridge/agate-west/receipts/batch` 供站点边车在断网恢复后一次重送多条回执，主体为 `{"items": [...]}`，每个元素与单条回执同形，单批最多 64 条。整批在一个事务内逐件处理，单件失败不影响其余条目，HTTP 始终返回 200 并逐件给出 `status`：
+
+- `recorded`：首次成功落账，附带 `received_ms` 且 `replayed=false`；
+- `replayed`：旧回执安全重送，原样返回既有终态和原始签收时间，`replayed=true`，不重复落账也不重复审计；
+- `refused`：请求形状或业务字段有误，`action` 为 `revise`，修正后可按原 `seq` 重提；
+- `repull`：领取件过期、目标已变、端暂停或本地序号/摘要与服务端不一致，`action` 为 `repull`，需要先重新 `pull` 再签收。
+
+响应还包含 `received` 和 `summary`（四种状态的计数）。整批原样重发是幂等的：已落账条目只会从 `recorded` 变为 `replayed`，并发重发同一批也只有一笔真正写入，放量门槛只统计首次确认。
+
+```json
+{
+  "items": [
+    {"seq": 7, "sha256": "…", "result": "applied", "reason": null},
+    {"seq": 8, "sha256": "…", "result": "applied", "reason": null}
+  ]
+}
+```
+
 代理单路处理领取件。应用前应校验摘要，验证尚在到期窗口内并防止旧领取件覆盖本地较高序号的应用结果。收到目标变化或过期的拒绝后，重新查询下发目标。
 
 ## 发布决策

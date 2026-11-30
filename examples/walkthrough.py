@@ -77,6 +77,10 @@ class Demo:
             "seq": offer["seq"], "sha256": offer["sha256"], "result": result, "reason": reason,
         }, token=token or key(node), status=status)
 
+    def batch(self, node, items, *, token=None, status=200):
+        return self.request(f"/agents/{SLUG}/{node}/receipts/batch", {"items": items},
+                            token=token or key(node), status=status)
+
     def status(self, release=2):
         return self.request(f"{LINE}/releases/{release}")
 
@@ -285,11 +289,149 @@ def reopen(path, demo_time):
         require(demo.status()["confirmed"] == 2, "发布门槛应从持久回执恢复")
 
 
+def _audit_events(demo):
+    events = []
+    before = None
+    while True:
+        page = demo.request(LINE + "/events" + (f"?before={before}" if before else ""))
+        events.extend(page["events"])
+        if page["next_before"] is None:
+            return events
+        before = page["next_before"]
+
+
+def _receipt_events(events, seq):
+    return [event for event in events
+            if event["kind"] == "receipt_recorded" and event["detail"].get("seq") == seq]
+
+
+def batch_receipts(demo):
+    node = demo.status()["blockers"][0]
+    # 先制造一笔跨期的旧领取件，再取当前有效的新件
+    stale = demo.pull(node)
+    demo.demo_time.now = stale["expires_ms"]
+    fresh = demo.pull(node)
+    require(fresh["seq"] > stale["seq"], "过期后应换发新领取件")
+    demo.demo_time.now = fresh["expires_ms"] - 1
+
+    mixed = [
+        dict(seq=stale["seq"], sha256=stale["sha256"], result="applied", reason=None),  # 过期：必须重取
+        dict(seq=fresh["seq"], sha256=fresh["sha256"], result="applied", reason=None),  # 首次成功
+        dict(seq=fresh["seq"], sha256=fresh["sha256"], result="applied", reason=None),  # 批内重送
+        dict(seq=9_000_001, sha256="0" * 64, result="applied", reason=None),            # 不存在的序号：重取
+        dict(seq=9_000_002, sha256="0" * 64, result="applied", reason=None),            # 不暴露他端领取件
+    ]
+    reply = demo.batch(node, mixed)
+    statuses = {item["index"]: (item["status"], item.get("error"), item.get("action")) for item in reply["results"]}
+    require(reply["summary"] == {"recorded": 1, "replayed": 1, "refused": 0, "repull": 3}, "混合批次应逐件给出可解释分类")
+    require(statuses[0][:2] == ("repull", "offer_expired") and statuses[0][2] == "repull", "过期件应指引重新领取")
+    require(statuses[1] == ("recorded", None, None) and reply["results"][1]["replayed"] is False, "有效件应首次成功")
+    require(statuses[2] == ("replayed", None, None) and reply["results"][2]["replayed"] is True, "批内重复件只重送不入账")
+    require(all(mark[:2] == ("repull", "not_found") and mark[2] == "repull" for mark in (statuses[3], statuses[4])),
+            "非本人的领取件不应暴露，统一按需重新同步处理")
+
+    # 摘要/形状问题属于修正后可按原序号重提的拒绝
+    malformed = [
+        dict(seq=fresh["seq"], sha256="not-a-digest", result="applied", reason=None),
+        dict(seq=fresh["seq"], sha256=fresh["sha256"], result="applied", reason="不应带原因"),
+        dict(seq=1.5, sha256=fresh["sha256"], result="applied", reason=None),
+    ]
+    reply = demo.batch(node, malformed)
+    require(reply["summary"] == {"recorded": 0, "replayed": 0, "refused": 3, "repull": 0}, "形状错误不得影响已落账结果")
+    require(all(item["action"] == "revise" for item in reply["results"]), "形状错误应给出 revise 指引")
+
+    # 不同终态的重送不能覆盖既有结果
+    conflict_reply = demo.batch(node, [dict(seq=fresh["seq"], sha256=fresh["sha256"], result="rejected", reason="改主意")])
+    require(conflict_reply["results"][0]["status"] == "repull"
+            and conflict_reply["results"][0]["error"] == "receipt_conflict", "终态冲突应要求重新同步而非覆盖")
+
+    # 断网恢复：整批原样重发，看到的全部是重送，确认边界不漂移
+    replayed_reply = demo.batch(node, mixed)
+    require(replayed_reply["summary"] == {"recorded": 0, "replayed": 2, "refused": 0, "repull": 3},
+            "断线重发不应再多记任何一笔")
+    recorded_before = {event["id"] for event in _receipt_events(_audit_events(demo), fresh["seq"])}
+    require(len(recorded_before) == 1, "首次成功只应留下一条审计事件")
+
+    # 撤回在途发布后领取新目标，再并发重发同一批次，只有一个请求能真正写入
+    demo.advance(2, "withdraw")
+    next_offer = demo.pull(node)
+    require(next_offer["release"] == 1 and next_offer["seq"] > fresh["seq"], "撤回后应重新领取稳态件")
+    payload = dict(seq=next_offer["seq"], sha256=next_offer["sha256"], result="applied", reason=None)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        raced = list(pool.map(lambda _: demo.batch(node, [payload]), range(2)))
+    totals = sorted((answer["summary"]["recorded"], answer["summary"]["replayed"]) for answer in raced)
+    require(totals == [(0, 1), (1, 0)], "并发批量重试只能有一笔真正写入")
+    again = demo.batch(node, [payload])
+    require(again["summary"] == {"recorded": 0, "replayed": 1, "refused": 0, "repull": 0}, "再次重送应全部命中幂等")
+    require(len(_receipt_events(_audit_events(demo), next_offer["seq"])) == 1, "同一业务结果在审计序列中只应有一条记录")
+
+    # 暂停期间：已落账回执仍可幂等重送，未提交的新件只能拿到重取指引
+    demo.request(f"{LINE}/subscribers/{node}/pause", {"paused": True})
+    paused_reply = demo.batch(node, [
+        dict(seq=fresh["seq"], sha256=fresh["sha256"], result="applied", reason=None),
+        payload,
+    ])
+    require(paused_reply["summary"] == {"recorded": 0, "replayed": 2, "refused": 0, "repull": 0},
+            "暂停端的历史回执应可安全重送")
+    demo.request(f"{LINE}/subscribers/{node}/pause", {"paused": False})
+
+    # 暂停会把在途领取件置为目标已变，恢复后旧件仍须重取，新件才能首次成功
+    late = demo.request(LINE + "/subscribers", {"node": "late-edge", "wire": 2, "tags": {"site": "north"}})
+    waiting = demo.pull("late-edge", token=late["key"])
+    demo.request(f"{LINE}/subscribers/late-edge/pause", {"paused": True})
+    blocked = demo.batch("late-edge", [dict(seq=waiting["seq"], sha256=waiting["sha256"], result="applied", reason=None)],
+                         token=late["key"])
+    require(blocked["results"][0]["status"] == "repull" and blocked["results"][0]["error"] == "paused_subscriber",
+            "暂停端不能借批量入口提交新回执")
+    demo.request(f"{LINE}/subscribers/late-edge/pause", {"paused": False})
+    stale_edge = demo.batch("late-edge", [dict(seq=waiting["seq"], sha256=waiting["sha256"], result="applied", reason=None)],
+                            token=late["key"])
+    require(stale_edge["results"][0]["error"] == "superseded_offer", "暂停失效的旧件恢复后仍须重新领取")
+    renewed = demo.pull("late-edge", token=late["key"])
+    require(renewed["seq"] > waiting["seq"], "恢复后应换发新领取件")
+    renewed_reply = demo.batch("late-edge", [dict(seq=renewed["seq"], sha256=renewed["sha256"], result="applied", reason=None)],
+                               token=late["key"])
+    require(renewed_reply["summary"]["recorded"] == 1, "新领取件应在批次中首次成功")
+
+    # 批次形状在入口整体拒绝
+    require(demo.batch(node, [], status=400)["error"] == "invalid_batch", "空批次应被拒绝")
+    require(demo.batch(node, "not-a-list", status=400)["error"] == "invalid_batch", "非数组批次应被拒绝")
+    require(demo.batch(node, [{} for _ in range(65)], status=400)["error"] == "batch_too_large", "超量批次应被拒绝")
+    require(demo.batch(node, [1, "x"], status=400)["error"] == "invalid_batch_entry", "非对象条目应被拒绝")
+    require(demo.batch(node, mixed, token="wrong", status=401)["error"] == "invalid_key", "批量入口沿用端凭据")
+
+    # 放量：门槛只由首次入账的回执推动，重送不重复计数
+    draft = demo.draft()
+    release = demo.start(demo.seal(draft)["id"], 100)
+    extra_keys = {"late-edge": late["key"]}
+    for seat in release["seats"]:
+        seat_node = seat["node"]
+        token = extra_keys.get(seat_node)
+        if not seat["applied_seq"]:
+            offer = demo.pull(seat_node, token=token)
+            item = dict(seq=offer["seq"], sha256=offer["sha256"], result="applied", reason=None)
+            first = demo.batch(seat_node, [item], token=token)
+            duplicate = demo.batch(seat_node, [item], token=token)
+            require(first["summary"]["recorded"] == 1 and duplicate["summary"]["replayed"] == 1, "席位确认只计一次")
+    widened = demo.advance(release["id"], "widen")
+    require(widened["confirmed"] == widened["required"], "放量门槛应与逐件确认边界一致")
+    for seat in widened["seats"]:
+        seat_node = seat["node"]
+        token = extra_keys.get(seat_node)
+        if not seat["applied_seq"]:
+            offer = demo.pull(seat_node, token=token)
+            demo.batch(seat_node, [dict(seq=offer["seq"], sha256=offer["sha256"], result="applied", reason=None)], token=token)
+    settled = demo.advance(release["id"], "settle")
+    require(settled["stage"] == "stable" and settled["confirmed"] == len(settled["seats"]), "全量确认后才能切稳")
+    require(len(_receipt_events(_audit_events(demo), fresh["seq"])) == 1, "整段重送没有多记任何审计事件")
+
+
 SCENARIOS = {
     "agent-enroll": agent_enroll, "draft-edit": draft_edit, "layered-preview": layered_preview, "seal-check": seal_check,
     "trial-roster": trial_roster, "wire-pull": wire_pull, "pause-resume": pause_resume, "signed-receipt": signed_receipt,
     "widen-settle": widen_and_settle, "withdraw": withdraw, "expire-reject": expire_and_reject,
     "concurrent-receipt": concurrent_receipt, "audit-cursor": audit_cursor, "html-console": html_console, "reopen": reopen,
+    "batch-receipts": batch_receipts,
 }
 
 

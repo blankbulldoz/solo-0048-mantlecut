@@ -69,6 +69,10 @@
     {
       "workflow_id": "reopen",
       "command": "python3 -m examples.walkthrough reopen"
+    },
+    {
+      "workflow_id": "batch-receipts",
+      "command": "python3 -m examples.walkthrough batch-receipts"
     }
   ]
 }

@@ -399,6 +399,30 @@
       "success": "继续使用原领取件并更新门槛",
       "failure": "带过期或目标已变的凭据无法新记",
       "verification": "python3 -m examples.walkthrough reopen"
+    },
+    {
+      "id": "batch-receipts",
+      "name": "批量签收与重送",
+      "module_ids": [
+        "agent_api",
+        "receipts",
+        "offers",
+        "targets",
+        "subscribers",
+        "cohorts",
+        "rollout",
+        "events",
+        "storage"
+      ],
+      "entry": "断网恢复后整批重送回执",
+      "steps": [
+        "混合批次逐件校验领取件与摘要",
+        "区分首次入账、安全重送、请求拒绝和重新领取",
+        "整批重发与并发重发下核对确认边界"
+      ],
+      "success": "逐件结果与汇总计数可解释，重送不多记且放量门槛只计首次确认",
+      "failure": "失效或冲突条目被要求重新领取，形状错误被要求修正",
+      "verification": "python3 -m examples.walkthrough batch-receipts"
     }
   ],
   "complexity": {
