@@ -61,9 +61,13 @@ def change_pause(db, now, slug, node, paused):
         raise Rejected("invalid_pause", "paused 使用布尔值")
     if subscriber["paused"] != paused:
         db.execute("UPDATE subscribers SET paused = ? WHERE slug = ? AND node = ?", (paused, slug, node))
-        if paused:
-            db.execute("UPDATE offers SET state = 'superseded' WHERE slug = ? AND node = ? AND state = 'open'", (slug, node))
         events.record(db, slug, now, "subscriber_paused" if paused else "subscriber_resumed", node=node)
+        if paused:
+            for offer in db.execute(
+                "SELECT seq FROM offers WHERE slug = ? AND node = ? AND state = 'open'", (slug, node)
+            ).fetchall():
+                db.execute("UPDATE offers SET state = 'superseded' WHERE seq = ?", (offer["seq"],))
+                events.record(db, slug, now, "offer_superseded", node=node, seq=offer["seq"])
     return public(get(db, slug, node))
 
 

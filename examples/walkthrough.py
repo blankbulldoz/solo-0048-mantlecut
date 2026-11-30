@@ -263,6 +263,73 @@ def audit_cursor(demo):
     require("subscriber" in entry and "offers" in entry and "target" in entry, "端视图应关联期望目标和历史证据")
 
 
+def audit_trail(demo):
+    node = demo.status()["blockers"][0]
+    offer = demo.pull(node)
+    require(demo.pull(node) == offer, "未过期重领应重送同一件")
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        outcomes = list(pool.map(lambda _: demo.receipt(node, offer), range(2)))
+    require(sorted(item["replayed"] for item in outcomes) == [False, True], "并发相同回执只应落账一笔")
+    chain = demo.request(f"{LINE}/offers/{offer['seq']}")
+    kinds = [event["kind"] for event in chain["activity"]]
+    require(kinds == ["offer_issued", "offer_resent", "receipt_recorded", "receipt_replayed"], "链条应分清重送与落账")
+    require(chain["offer"]["state"] == "applied" and chain["offer"]["receipt"]["result"] == "applied", "回执落账后应连出终态")
+    require(chain["decisions"] == [], "决定发生前补领尚无影响")
+    wide = demo.advance(2, "widen")
+    for seat in wide["seats"]:
+        if not seat["applied_seq"]:
+            demo.receipt(seat["node"], demo.pull(seat["node"]))
+    require(demo.advance(2, "settle")["stage"] == "stable", "全体确认后应切稳")
+    chain = demo.request(f"{LINE}/offers/{offer['seq']}")
+    require([d["kind"] for d in chain["decisions"]] == ["release_wide", "release_stable"], "补领回执应连到它放行的决定")
+    require(all(d["detail"]["release"] == 2 for d in chain["decisions"]), "决定应属于同一轮发布")
+    trial = demo.start(demo.seal(demo.draft())["id"], 40)
+    node = next(seat["node"] for seat in trial["seats"] if seat["trial"])
+    first = demo.pull(node)
+    require(demo.pull(node)["seq"] == first["seq"], "未过期重领应重送同一件")
+    demo.demo_time.now = first["expires_ms"]
+    second = demo.pull(node)
+    require(second["seq"] > first["seq"], "过期重领应换发新件")
+    expired = demo.request(f"{LINE}/offers/{first['seq']}")
+    require([e["kind"] for e in expired["activity"]] == ["offer_issued", "offer_resent", "offer_expired"], "过期重领应留下完整链条")
+    require(expired["offer"]["state"] == "expired" and expired["offer"]["receipt"] is None, "过期件应无回执")
+    require(demo.advance(trial["id"], "withdraw")["stage"] == "withdrawn", "发布应可撤回")
+    require(demo.receipt(node, second, status=409)["error"] == "superseded_offer", "撤回后旧件不可再记回执")
+    restored = demo.pull(node)
+    require(restored["release"] == 2 and restored["seq"] > second["seq"], "撤回后应重领稳态")
+    stale = demo.request(f"{LINE}/offers/{second['seq']}")
+    require([e["kind"] for e in stale["activity"]] == ["offer_issued", "offer_superseded"], "撤回应让在途件留下目标变更记录")
+    demo.receipt(node, restored)
+    require(demo.pull(node)["reason"] == "current", "稳态确认后不再重复发件")
+    trial = demo.start(demo.seal(demo.draft())["id"], 40)
+    node = next(seat["node"] for seat in trial["seats"] if seat["trial"])
+    pending = demo.pull(node)
+    first_page = demo.request(LINE + "/events")
+    as_of = first_page["as_of"]
+    top = first_page["events"][0]
+    require(top["kind"] == "offer_issued" and top["offer"]["seq"] == pending["seq"], "审计应连出领取件")
+    require(top["offer"]["state"] == "open" and top["offer"]["receipt"] is None, "连查应反映视界内状态")
+    demo.receipt(node, pending)
+    reread = demo.request(f"{LINE}/events?as_of={as_of}")
+    require([e["id"] for e in reread["events"]] == [e["id"] for e in first_page["events"]], "携带视界重读不应混入新事件")
+    require(reread["events"][0]["offer"]["state"] == "open" and reread["events"][0]["offer"]["receipt"] is None,
+            "已读页的连查不应被视界后的回执改写")
+    fresh = demo.request(LINE + "/events")
+    require(fresh["events"][0]["kind"] == "receipt_recorded" and fresh["events"][0]["offer"]["state"] == "applied",
+            "不带视界的新读应看到最新落账")
+    frozen = demo.request(f"{LINE}/offers/{pending['seq']}?as_of={as_of}")
+    require([e["kind"] for e in frozen["activity"]] == ["offer_issued"] and frozen["offer"]["receipt"] is None,
+            "链条在旧视界内不应看到新回执")
+    live = demo.request(f"{LINE}/offers/{pending['seq']}")
+    require([e["kind"] for e in live["activity"]] == ["offer_issued", "receipt_recorded"] and live["offer"]["state"] == "applied",
+            "链条默认应读到最新")
+    older = demo.request(f"{LINE}/events?before={first_page['next_before']}&as_of={as_of}")
+    require(older["as_of"] == as_of and all(e["id"] < first_page["next_before"] for e in older["events"]),
+            "翻页应携带视界且不回看新事件")
+    require(all(e["offer"] is None or e["offer"]["seq"] != pending["seq"] for e in older["events"]),
+            "旧页不应错连视界后的领取件状态")
+
+
 def html_console(demo):
     page = demo.request(f"/lines/{SLUG}")
     token = re.search(r'name="_token" value="([a-f0-9]+)"', page)[1]
@@ -289,7 +356,8 @@ SCENARIOS = {
     "agent-enroll": agent_enroll, "draft-edit": draft_edit, "layered-preview": layered_preview, "seal-check": seal_check,
     "trial-roster": trial_roster, "wire-pull": wire_pull, "pause-resume": pause_resume, "signed-receipt": signed_receipt,
     "widen-settle": widen_and_settle, "withdraw": withdraw, "expire-reject": expire_and_reject,
-    "concurrent-receipt": concurrent_receipt, "audit-cursor": audit_cursor, "html-console": html_console, "reopen": reopen,
+    "concurrent-receipt": concurrent_receipt, "audit-cursor": audit_cursor, "audit-trail": audit_trail,
+    "html-console": html_console, "reopen": reopen,
 }
 
 

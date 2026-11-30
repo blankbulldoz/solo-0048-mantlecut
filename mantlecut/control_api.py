@@ -27,7 +27,12 @@ def read(db, now, path, query):
         case ["channels", slug, "releases", value]:
             return rollout.status(db, slug, number(value))
         case ["channels", slug, "events"]:
-            return inspection.audit_page(db, slug, number(query["before"]) if "before" in query else MAX_NUMBER)
+            before = number(query["before"]) if "before" in query else MAX_NUMBER
+            as_of = number(query["as_of"]) if "as_of" in query else None
+            return inspection.audit_page(db, slug, before, as_of)
+        case ["channels", slug, "offers", value]:
+            as_of = number(query["as_of"]) if "as_of" in query else None
+            return inspection.offer_chain(db, slug, number(value), as_of)
         case _:
             raise missing("接口")
 

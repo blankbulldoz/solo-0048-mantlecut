@@ -9,6 +9,28 @@ def get_owned(db, slug, node, seq):
     return row
 
 
+def get(db, slug, seq):
+    row = db.execute(
+        """SELECT o.seq, o.node, o.release, o.sha256, o.issued_ms, o.expires_ms, r.revision
+           FROM offers o JOIN releases r ON r.id = o.release WHERE o.slug = ? AND o.seq = ?""",
+        (slug, seq),
+    ).fetchone()
+    if row is None:
+        raise missing("领取件")
+    return dict(row)
+
+
+def for_seqs(db, slug, seqs):
+    marks = ", ".join("?" for _ in seqs)
+    rows = db.execute(
+        f"""SELECT o.seq, o.node, o.release, o.sha256, o.issued_ms, o.expires_ms, r.revision
+            FROM offers o JOIN releases r ON r.id = o.release
+            WHERE o.slug = ? AND o.seq IN ({marks})""",
+        (slug, *seqs),
+    ).fetchall()
+    return {row["seq"]: dict(row) for row in rows}
+
+
 def list_offers(db, slug, node, now):
     rows = db.execute(
         """SELECT o.seq, o.release, o.sha256, o.state, o.issued_ms, o.expires_ms, r.revision,
@@ -34,6 +56,7 @@ def pull(db, now, subscriber, ttl_ms):
     pending = db.execute("SELECT * FROM offers WHERE slug = ? AND node = ? AND state = 'open'", (slug, node)).fetchone()
     if pending:
         if target and pending["release"] == target["id"] and pending["expires_ms"] > now:
+            events.record(db, slug, now, "offer_resent", node=node, seq=pending["seq"], release=pending["release"])
             return _envelope(pending, target["revision"])
         state = "expired" if pending["expires_ms"] <= now else "superseded"
         db.execute("UPDATE offers SET state = ? WHERE seq = ?", (state, pending["seq"]))

@@ -24,6 +24,7 @@ def accept(db, now, subscriber, seq, fingerprint, result, reason):
     if existing:
         if (existing["result"], existing["reason"]) != (result, reason):
             raise conflict("receipt_conflict", "领取件已有不同终态回执")
+        events.record(db, slug, now, "receipt_replayed", node=node, seq=seq, release=offer["release"], result=result)
         return dict(existing, replayed=True)
     if subscriber["paused"]:
         raise conflict("paused_subscriber", "订阅端处于暂停状态")

@@ -124,7 +124,7 @@ def _node(db, now, slug, node, token):
     subscriber = status["subscriber"]
     target = status["target"]
     entries = table(("领取件", "发布／版本", "状态", "摘要", "签收时间", "原因"), (
-        (f"#{offer['seq']}", f"#{offer['release']} / #{offer['revision']}", badge(offer["state"]),
+        (link(f"/lines/{slug}/offers/{offer['seq']}", f"#{offer['seq']}"), f"#{offer['release']} / #{offer['revision']}", badge(offer["state"]),
          f'<code title="{text(offer["sha256"])}">{text(offer["sha256"][:12])}</code>', text(_at(offer["received_ms"])),
          text(offer["reason"] or "—")) for offer in status["offers"]
     ))
@@ -137,14 +137,60 @@ def _node(db, now, slug, node, token):
                 offers=entries, action=action), slug)
 
 
+def _offer_ref(slug, as_of, event):
+    offer = event["offer"]
+    if not offer:
+        return "—"
+    state = badge(offer["state"]) if offer["state"] else "—"
+    return link(f"/lines/{slug}/offers/{offer['seq']}?as_of={as_of}", f"#{offer['seq']}") + " " + state
+
+
 def _events(db, slug, query):
-    result = inspection.audit_page(db, slug, control_api.number(query["before"]) if "before" in query else control_api.MAX_NUMBER)
-    rows = table(("事件号", "时间", "操作", "事实"), (
-        (str(e["id"]), text(_at(e["at_ms"])), text(EVENTS.get(e["kind"], e["kind"])), f'<pre class="event">{pretty(e["detail"])}</pre>')
+    before = control_api.number(query["before"]) if "before" in query else control_api.MAX_NUMBER
+    as_of = control_api.number(query["as_of"]) if "as_of" in query else None
+    result = inspection.audit_page(db, slug, before, as_of)
+    rows = table(("事件号", "时间", "操作", "连查", "事实"), (
+        (str(e["id"]), text(_at(e["at_ms"])), text(EVENTS.get(e["kind"], e["kind"])),
+         _offer_ref(slug, result["as_of"], e), f'<pre class="event">{pretty(e["detail"])}</pre>')
         for e in result["events"]
     ))
-    more = link(f"/lines/{slug}/events?before={result['next_before']}", "较早事件", "button") if result["next_before"] else ""
+    more = (link(f"/lines/{slug}/events?before={result['next_before']}&as_of={result['as_of']}", "较早事件", "button")
+            if result["next_before"] else "")
     return page("审计记录", render("events", events=rows, more=more), slug)
+
+
+def _offer(db, slug, raw, query):
+    seq = control_api.number(raw)
+    as_of = control_api.number(query["as_of"]) if "as_of" in query else None
+    chain = inspection.offer_chain(db, slug, seq, as_of)
+    offer = chain["offer"]
+    receipt = offer["receipt"]
+    node_link = link(f"/lines/{slug}/subscribers/{offer['node']}", offer["node"])
+    release_link = link(f"/lines/{slug}/releases/{offer['release']}", f"发布 #{offer['release']}")
+    facts = (
+        f"<dl><dt>订阅端</dt><dd>{node_link}</dd>"
+        f"<dt>发布／版本</dt><dd>{release_link} / #{offer['revision']}</dd>"
+        f"<dt>摘要</dt><dd><code>{text(offer['sha256'])}</code></dd>"
+        f"<dt>签发时间</dt><dd>{text(_at(offer['issued_ms']))}</dd>"
+        f"<dt>到期时间</dt><dd>{text(_at(offer['expires_ms']))}</dd></dl>"
+    )
+    if receipt:
+        outcome = (f'{badge(receipt["result"])}<dl><dt>签收时间</dt><dd>{text(_at(receipt["received_ms"]))}</dd>'
+                   f'<dt>原因</dt><dd>{text(receipt["reason"] or "—")}</dd></dl>')
+    else:
+        outcome = '<p class="muted">该视界内尚无落账回执。</p>'
+    activity = table(("事件号", "时间", "操作", "事实"), (
+        (str(e["id"]), text(_at(e["at_ms"])), text(EVENTS.get(e["kind"], e["kind"])),
+         f'<pre class="event">{pretty(e["detail"])}</pre>') for e in chain["activity"]
+    ))
+    decisions = table(("事件号", "时间", "决定", "事实"), (
+        (str(e["id"]), text(_at(e["at_ms"])), text(EVENTS.get(e["kind"], e["kind"])),
+         f'<pre class="event">{pretty(e["detail"])}</pre>') for e in chain["decisions"]
+    ), "该领取件的回执尚未影响发布决定")
+    return page(f"领取件 #{seq}", render(
+        "offer", seq=seq, state=badge(offer["state"]) if offer["state"] else "—", as_of=chain["as_of"],
+        facts=facts, outcome=outcome, activity=activity, decisions=decisions,
+    ), slug)
 
 
 def read(db, now, path, query, token):
@@ -159,6 +205,8 @@ def read(db, now, path, query, token):
             return _release(db, slug, number, token)
         case ["lines", slug, "subscribers", node]:
             return _node(db, now, slug, node, token)
+        case ["lines", slug, "offers", seq]:
+            return _offer(db, slug, seq, query)
         case ["lines", slug, "events"]:
             return _events(db, slug, query)
         case _:

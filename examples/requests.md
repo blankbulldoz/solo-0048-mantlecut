@@ -35,4 +35,6 @@
 
 `GET /api/channels/carbon-ridge/releases/2` 查看试发席位以及当前门槛。控制面发往同一路径的 `widen`、`settle` 或 `withdraw` 子路径，使用空对象 `{}`。创建新的发布向发布集合 POST `{"revision":1,"fraction":40}`，需先结束当前在途发布。
 
-`GET /api/channels/carbon-ridge/events` 查看新到旧的事件号。下一页带 `?before=<next_before>`。
+`GET /api/channels/carbon-ridge/events` 查看新到旧的事件号。下一页带 `?before=<next_before>`。响应中的 `as_of` 是本页连查使用的视界事件号，翻页时一并带上 `&as_of=<as_of>`，阅读期间新追加的事件就不会混入已读页。客户端重送（`offer_resent`、`receipt_replayed`）与实际发件、落账（`offer_issued`、`receipt_recorded`）分列；带领取序号的事件在 `offer` 字段连出该领取件在视界内的状态与回执。
+
+`GET /api/channels/carbon-ridge/offers/<seq>` 从一次补领连查其影响：`offer` 为领取件事实与按事件折出的状态，`activity` 是该件的全部审计事件，`decisions` 是其回执落账之后、同一轮发布的扩大／切稳／撤回决定。带 `?as_of=<事件号>` 可读取该链条在指定视界内的样子。

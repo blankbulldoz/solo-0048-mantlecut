@@ -22,11 +22,12 @@ def status(db, slug, number):
     return dict(release, seats=seats, required=len(required), confirmed=len(required) - len(blockers), blockers=blockers)
 
 
-def _invalidate_wrong_offers(db, slug):
+def _invalidate_wrong_offers(db, slug, now):
     for row in db.execute("SELECT seq, node, release FROM offers WHERE slug = ? AND state = 'open'", (slug,)).fetchall():
         desired = targets.for_node(db, slug, row["node"])
         if desired is None or row["release"] != desired["id"]:
             db.execute("UPDATE offers SET state = 'superseded' WHERE seq = ?", (row["seq"],))
+            events.record(db, slug, now, "offer_superseded", node=row["node"], seq=row["seq"])
 
 
 def start(db, now, slug, revision, fraction):
@@ -48,8 +49,8 @@ def start(db, now, slug, revision, fraction):
     ).lastrowid
     endpoints = subscribers.list_subscribers(db, slug, active_only=True)
     count = cohorts.freeze(db, slug, number, fraction, endpoints)
-    _invalidate_wrong_offers(db, slug)
     events.record(db, slug, now, "release_started", release=number, revision=revision, total=len(endpoints), trial=count)
+    _invalidate_wrong_offers(db, slug, now)
     return status(db, slug, number)
 
 
@@ -72,6 +73,6 @@ def advance(db, now, slug, number, action):
     )
     if target == "stable":
         db.execute("UPDATE channels SET stable_release = ? WHERE slug = ?", (number, slug))
-    _invalidate_wrong_offers(db, slug)
     events.record(db, slug, now, f"release_{target}", release=number, confirmed=current["confirmed"], required=current["required"])
+    _invalidate_wrong_offers(db, slug, now)
     return status(db, slug, number)
