@@ -1,0 +1,91 @@
+{
+  "id": "optional-delete-reset",
+  "title": "可选字段删除后重设与缺失关闭语义",
+  "base": {
+    "poll_ms": 2000,
+    "flush_ms": 8000,
+    "inflight": 64,
+    "burst": 24,
+    "upstream": "collector-main",
+    "sampling": 100,
+    "compression": "gzip"
+  },
+  "layers": [
+    {"id": "edge-restore", "priority": 30, "when": {"tier": "edge"}, "patch": {"compression": "gzip"}},
+    {"id": "west-clear", "priority": 10, "when": {"site": "west"}, "patch": {"compression": null}}
+  ],
+  "endpoints": [
+    {
+      "node": "case-opt-west-edge",
+      "tags": {"site": "west", "tier": "edge"},
+      "wire": 2,
+      "expect": {
+        "matched": ["west-clear", "edge-restore"],
+        "effective": {
+          "poll_ms": 2000,
+          "flush_ms": 8000,
+          "inflight": 64,
+          "burst": 24,
+          "upstream": "collector-main",
+          "sampling": 100,
+          "compression": "gzip"
+        },
+        "payload": "{\"burst\":24,\"compression\":\"gzip\",\"flush_ms\":8000,\"inflight\":64,\"poll_ms\":2000,\"sampling\":100,\"upstream\":\"collector-main\"}"
+      }
+    },
+    {
+      "node": "case-opt-west-core",
+      "tags": {"site": "west", "tier": "core"},
+      "wire": 2,
+      "expect": {
+        "matched": ["west-clear"],
+        "effective": {
+          "poll_ms": 2000,
+          "flush_ms": 8000,
+          "inflight": 64,
+          "burst": 24,
+          "upstream": "collector-main",
+          "sampling": 100,
+          "compression": "off"
+        },
+        "payload": "{\"burst\":24,\"compression\":\"off\",\"flush_ms\":8000,\"inflight\":64,\"poll_ms\":2000,\"sampling\":100,\"upstream\":\"collector-main\"}"
+      }
+    },
+    {
+      "node": "case-opt-east-edge",
+      "tags": {"site": "east", "tier": "edge"},
+      "wire": 2,
+      "expect": {
+        "matched": ["edge-restore"],
+        "effective": {
+          "poll_ms": 2000,
+          "flush_ms": 8000,
+          "inflight": 64,
+          "burst": 24,
+          "upstream": "collector-main",
+          "sampling": 100,
+          "compression": "gzip"
+        },
+        "payload": "{\"burst\":24,\"compression\":\"gzip\",\"flush_ms\":8000,\"inflight\":64,\"poll_ms\":2000,\"sampling\":100,\"upstream\":\"collector-main\"}"
+      }
+    },
+    {
+      "node": "case-opt-east-core",
+      "tags": {"site": "east", "tier": "core"},
+      "wire": 1,
+      "expect": {
+        "matched": [],
+        "effective": {
+          "poll_ms": 2000,
+          "flush_ms": 8000,
+          "inflight": 64,
+          "burst": 24,
+          "upstream": "collector-main",
+          "sampling": 100,
+          "compression": "gzip"
+        },
+        "error": "legacy_compression"
+      }
+    }
+  ]
+}

@@ -1,0 +1,108 @@
+{
+  "id": "legacy-ms-precision",
+  "title": "旧端毫秒不能精确换秒：按端分歧与层修复",
+  "base": {
+    "poll_ms": 1500,
+    "flush_ms": 6000,
+    "inflight": 64,
+    "burst": 24,
+    "upstream": "collector-main",
+    "sampling": 100
+  },
+  "layers": [
+    {"id": "edge-compress", "priority": 20, "when": {"tier": "edge"}, "patch": {"compression": "gzip"}},
+    {"id": "west-fix-poll", "priority": 10, "when": {"site": "west"}, "patch": {"poll_ms": 2000}}
+  ],
+  "endpoints": [
+    {
+      "node": "case-leg-west-core",
+      "tags": {"site": "west", "tier": "core"},
+      "wire": 1,
+      "expect": {
+        "matched": ["west-fix-poll"],
+        "effective": {
+          "poll_ms": 2000,
+          "flush_ms": 6000,
+          "inflight": 64,
+          "burst": 24,
+          "upstream": "collector-main",
+          "sampling": 100,
+          "compression": "off"
+        },
+        "payload": "{\"burst\":24,\"flush_s\":6,\"inflight\":64,\"poll_s\":2,\"sampling\":100,\"upstream\":\"collector-main\"}"
+      }
+    },
+    {
+      "node": "case-leg-east-core",
+      "tags": {"site": "east", "tier": "core"},
+      "wire": 1,
+      "expect": {
+        "matched": [],
+        "effective": {
+          "poll_ms": 1500,
+          "flush_ms": 6000,
+          "inflight": 64,
+          "burst": 24,
+          "upstream": "collector-main",
+          "sampling": 100,
+          "compression": "off"
+        },
+        "error": "legacy_precision"
+      }
+    },
+    {
+      "node": "case-leg-west-edge",
+      "tags": {"site": "west", "tier": "edge"},
+      "wire": 1,
+      "expect": {
+        "matched": ["west-fix-poll", "edge-compress"],
+        "effective": {
+          "poll_ms": 2000,
+          "flush_ms": 6000,
+          "inflight": 64,
+          "burst": 24,
+          "upstream": "collector-main",
+          "sampling": 100,
+          "compression": "gzip"
+        },
+        "error": "legacy_compression"
+      }
+    },
+    {
+      "node": "case-leg-east-edge",
+      "tags": {"site": "east", "tier": "edge"},
+      "wire": 1,
+      "expect": {
+        "matched": ["edge-compress"],
+        "effective": {
+          "poll_ms": 1500,
+          "flush_ms": 6000,
+          "inflight": 64,
+          "burst": 24,
+          "upstream": "collector-main",
+          "sampling": 100,
+          "compression": "gzip"
+        },
+        "error": "legacy_compression"
+      }
+    },
+    {
+      "node": "case-leg-east-modern",
+      "tags": {"site": "east", "tier": "edge"},
+      "wire": 2,
+      "expect": {
+        "matched": ["edge-compress"],
+        "effective": {
+          "poll_ms": 1500,
+          "flush_ms": 6000,
+          "inflight": 64,
+          "burst": 24,
+          "upstream": "collector-main",
+          "sampling": 100,
+          "compression": "gzip"
+        },
+        "payload": "{\"burst\":24,\"compression\":\"gzip\",\"flush_ms\":6000,\"inflight\":64,\"poll_ms\":1500,\"sampling\":100,\"upstream\":\"collector-main\"}"
+      }
+    }
+  ]
+}

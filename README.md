@@ -26,4 +26,4 @@ python3 -m examples.walkthrough
 
 代理调用 `/agents/<slug>/<node>/pull` 和 `/agents/<slug>/<node>/receipts`，请求携带 `Authorization: Bearer <领取密钥>`。领取响应包含 `seq`、`revision`、`release`、`expires_ms`、`sha256` 及 Base64 制品 `body_b64`。代理核验 Base64 解码后 UTF-8 字节的摘要，应用后以 `seq`、`sha256` 和 `applied` 提交回执，也可提交 `rejected` 和原因。`idle` 表示当前无待应用领取件。
 
-自动化测试延后。`python3 -m compileall -q mantlecut examples` 执行离线构建检查，场景复走启动真实 HTTP 服务并使用临时 SQLite 状态。
+`python3 -m compileall -q mantlecut examples tests` 执行离线构建检查，场景复走启动真实 HTTP 服务并使用临时 SQLite 状态。`python3 -m tests` 运行配置合成与下发的交叉验证：随包样本覆盖多规则同时命中、可选字段删除后重设、旧端毫秒精度与多规则合成越界，每个样本复放到合成、编码、预检、实际领取四个入口，预期值由样本字面值与规格参照实现独立锚定。`python3 -m tests <样本> [入口]` 从失败样本复放到指定验证入口并给出最小失败说明，样本格式见 [tests/cases/README.md](tests/cases/README.md)。

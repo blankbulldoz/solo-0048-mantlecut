@@ -1,0 +1,62 @@
+{
+  "id": "combined-constraint",
+  "title": "多条规则各自合法：同时命中后合成越界",
+  "base": {
+    "poll_ms": 2000,
+    "flush_ms": 8000,
+    "inflight": 64,
+    "burst": 24,
+    "upstream": "collector-main",
+    "sampling": 100
+  },
+  "layers": [
+    {"id": "core-big-burst", "priority": 20, "when": {"tier": "core"}, "patch": {"burst": 32}},
+    {"id": "west-tight-inflight", "priority": 10, "when": {"site": "west"}, "patch": {"inflight": 24}}
+  ],
+  "endpoints": [
+    {
+      "node": "case-mix-west-core",
+      "tags": {"site": "west", "tier": "core"},
+      "wire": 2,
+      "expect": {
+        "error": "batch_exceeds_inflight"
+      }
+    },
+    {
+      "node": "case-mix-west-edge",
+      "tags": {"site": "west", "tier": "edge"},
+      "wire": 2,
+      "expect": {
+        "matched": ["west-tight-inflight"],
+        "effective": {
+          "poll_ms": 2000,
+          "flush_ms": 8000,
+          "inflight": 24,
+          "burst": 24,
+          "upstream": "collector-main",
+          "sampling": 100,
+          "compression": "off"
+        },
+        "payload": "{\"burst\":24,\"compression\":\"off\",\"flush_ms\":8000,\"inflight\":24,\"poll_ms\":2000,\"sampling\":100,\"upstream\":\"collector-main\"}"
+      }
+    },
+    {
+      "node": "case-mix-east-core",
+      "tags": {"site": "east", "tier": "core"},
+      "wire": 1,
+      "expect": {
+        "matched": ["core-big-burst"],
+        "effective": {
+          "poll_ms": 2000,
+          "flush_ms": 8000,
+          "inflight": 64,
+          "burst": 32,
+          "upstream": "collector-main",
+          "sampling": 100,
+          "compression": "off"
+        },
+        "payload": "{\"burst\":32,\"flush_s\":8,\"inflight\":64,\"poll_s\":2,\"sampling\":100,\"upstream\":\"collector-main\"}"
+      }
+    }
+  ]
+}

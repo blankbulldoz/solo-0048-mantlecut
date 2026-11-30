@@ -25,4 +25,4 @@
 
 `storage` 管理事务和持久关系，`channels`、`subscribers` 和 `revisions` 分别持有配置线、订阅端和版本，`rules` 合成配置，`wire` 维护编码及摘要，`rollout` 计算席位与适用目标，`offers` 和 `receipts` 管理领取与签收，`events` 和 `inspection` 管理审计序列与聚合，`server` 对外提供 HTML 与 JSON 入口。
 
-自动化测试延后。仓库提供可在临时实际服务实例重走的使用场景，覆盖成功和业务拒绝路径。
+仓库提供两类验证。`tests` 下的交叉验证把同一样本复放到合成、编码、预检与实际领取入口，预期以样本字面值和规格参照实现为独立依据，可按样本与入口复放并给出最小失败说明。`examples/walkthrough.py` 在临时实际服务实例重走使用场景，覆盖成功和业务拒绝路径。

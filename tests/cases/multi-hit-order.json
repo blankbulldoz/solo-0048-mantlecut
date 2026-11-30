@@ -1,0 +1,73 @@
+{
+  "id": "multi-hit-order",
+  "title": "同时命中多条规则：按优先序叠加与覆盖",
+  "base": {
+    "poll_ms": 2000,
+    "flush_ms": 8000,
+    "inflight": 64,
+    "burst": 24,
+    "upstream": "collector-main",
+    "sampling": 100
+  },
+  "layers": [
+    {"id": "west-burst", "priority": 20, "when": {"site": "west"}, "patch": {"burst": 32, "sampling": 80}},
+    {"id": "core-window", "priority": 5, "when": {"tier": "core"}, "patch": {"flush_ms": 16000}},
+    {"id": "west-window", "priority": 10, "when": {"site": "west"}, "patch": {"flush_ms": 12000}}
+  ],
+  "endpoints": [
+    {
+      "node": "case-hit-west-core",
+      "tags": {"site": "west", "tier": "core"},
+      "wire": 2,
+      "expect": {
+        "matched": ["core-window", "west-window", "west-burst"],
+        "effective": {
+          "poll_ms": 2000,
+          "flush_ms": 12000,
+          "inflight": 64,
+          "burst": 32,
+          "upstream": "collector-main",
+          "sampling": 80,
+          "compression": "off"
+        },
+        "payload": "{\"burst\":32,\"compression\":\"off\",\"flush_ms\":12000,\"inflight\":64,\"poll_ms\":2000,\"sampling\":80,\"upstream\":\"collector-main\"}"
+      }
+    },
+    {
+      "node": "case-hit-west-edge",
+      "tags": {"site": "west", "tier": "edge"},
+      "wire": 1,
+      "expect": {
+        "matched": ["west-window", "west-burst"],
+        "effective": {
+          "poll_ms": 2000,
+          "flush_ms": 12000,
+          "inflight": 64,
+          "burst": 32,
+          "upstream": "collector-main",
+          "sampling": 80,
+          "compression": "off"
+        },
+        "payload": "{\"burst\":32,\"flush_s\":12,\"inflight\":64,\"poll_s\":2,\"sampling\":80,\"upstream\":\"collector-main\"}"
+      }
+    },
+    {
+      "node": "case-hit-south-edge",
+      "tags": {"site": "south", "tier": "edge"},
+      "wire": 2,
+      "expect": {
+        "matched": [],
+        "effective": {
+          "poll_ms": 2000,
+          "flush_ms": 8000,
+          "inflight": 64,
+          "burst": 24,
+          "upstream": "collector-main",
+          "sampling": 100,
+          "compression": "off"
+        },
+        "payload": "{\"burst\":24,\"compression\":\"off\",\"flush_ms\":8000,\"inflight\":64,\"poll_ms\":2000,\"sampling\":100,\"upstream\":\"collector-main\"}"
+      }
+    }
+  ]
+}
