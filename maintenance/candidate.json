@@ -1,0 +1,24 @@
+{
+  "id": "2026-11-30-compression-explicit",
+  "title": "压缩设置显式化与北区启用压缩",
+  "line": "carbon-ridge",
+  "summary": "在现行稳态（版本 1）基础上模拟的候选变更：基底把省略的 compression 改为显式 off；保留西区采样叠层；新增北区叠层启用 gzip 压缩并提高批量上限。",
+  "changes": [
+    "基底省略的 compression 改为显式 \"off\"（预期与省略语义逐字节等价）",
+    "新增叠层 north-batch：site=north 的站点启用 gzip 压缩并把 burst 提到 32",
+    "启用压缩的北区新站尚未在旧代理上登记，代际待确认"
+  ],
+  "base": {
+    "poll_ms": 2000,
+    "flush_ms": 8000,
+    "inflight": 64,
+    "burst": 24,
+    "upstream": "collector-main",
+    "sampling": 100,
+    "compression": "off"
+  },
+  "layers": [
+    {"id": "west-colder", "priority": 10, "when": {"site": "west"}, "patch": {"sampling": 70}},
+    {"id": "north-batch", "priority": 20, "when": {"site": "north"}, "patch": {"burst": 32, "compression": "gzip"}}
+  ]
+}

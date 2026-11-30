@@ -1,0 +1,252 @@
+{
+  "candidate": {
+    "base": {
+      "burst": 24,
+      "compression": "off",
+      "flush_ms": 8000,
+      "inflight": 64,
+      "poll_ms": 2000,
+      "sampling": 100,
+      "upstream": "collector-main"
+    },
+    "content_sha256": "c587645e0cf6d951c63315db8012c38c33d2c2832d1fd6c699b51c780377ea85",
+    "id": "2026-11-30-compression-explicit",
+    "layers": [
+      {
+        "id": "west-colder",
+        "patch": {
+          "sampling": 70
+        },
+        "priority": 10,
+        "when": {
+          "site": "west"
+        }
+      },
+      {
+        "id": "north-batch",
+        "patch": {
+          "burst": 32,
+          "compression": "gzip"
+        },
+        "priority": 20,
+        "when": {
+          "site": "north"
+        }
+      }
+    ],
+    "title": "压缩设置显式化与北区启用压缩"
+  },
+  "current_stable": {
+    "content_sha256": "53b20eefdc27dbb6c41e920ce2f06aefc92560f858721288dfc8af00cdff39c5",
+    "release": 1,
+    "revision": 1
+  },
+  "evidence_version": 1,
+  "instance": "temp_seeded",
+  "line": "carbon-ridge",
+  "pending": [
+    {
+      "compression": "off",
+      "declared_protocol": 2,
+      "errors": {},
+      "expressible": {
+        "1": true,
+        "2": true
+      },
+      "matched": [],
+      "node": "birch-east",
+      "note": "东区新站，部署文档确认代理为代际 2，不命中任何叠层",
+      "onboarding": "可按声明的代际 2 登记",
+      "tags": {
+        "site": "east",
+        "tier": "edge"
+      }
+    },
+    {
+      "compression": "gzip",
+      "declared_protocol": 2,
+      "errors": {
+        "1": "legacy_compression"
+      },
+      "expressible": {
+        "1": false,
+        "2": true
+      },
+      "matched": [
+        "north-batch"
+      ],
+      "node": "larch-north",
+      "note": "北区新站，准备随 north-batch 启用压缩，代理已确认代际 2",
+      "onboarding": "可按声明的代际 2 登记",
+      "tags": {
+        "site": "north",
+        "tier": "edge"
+      }
+    },
+    {
+      "compression": "gzip",
+      "declared_protocol": 1,
+      "errors": {
+        "1": "legacy_compression"
+      },
+      "expressible": {
+        "1": false,
+        "2": true
+      },
+      "matched": [
+        "north-batch"
+      ],
+      "node": "ashen-north",
+      "note": "北区存量站，代理升级排期中，目前只能提供标签，申报仍为代际 1",
+      "onboarding": "声明代际 1 无法表达候选有效值（legacy_compression），登记将被系统拒绝；须升级代理或调整标签后再登记",
+      "tags": {
+        "site": "north",
+        "tier": "core"
+      }
+    }
+  ],
+  "policies": {
+    "scoped": {
+      "conditions": [
+        "birch-east：可按声明的代际 2 登记",
+        "larch-north：可按声明的代际 2 登记",
+        "ashen-north：声明代际 1 无法表达候选有效值（legacy_compression），登记将被系统拒绝；须升级代理或调整标签后再登记",
+        "未知站点登记前必须确认协议代际；确认代际 1 的站点不得命中叠层组合：north-batch",
+        "对申报的可能旧代站点完成代际普查或停用处置：历史外包站点"
+      ],
+      "pass": true,
+      "scope": "本声明覆盖 carbon-ridge 线 5 个已登记端（含暂停端）及满足接入条件的待接入端；未登记且代际未知的站点不在范围内，满足接入条件后方可登记"
+    },
+    "strict": {
+      "pass": false,
+      "reasons": [
+        "待接入端声明代际与候选不兼容：ashen-north",
+        "未知旧代假设下存在不可表达的叠层组合"
+      ]
+    }
+  },
+  "registered": [
+    {
+      "candidate_sha256": "71ed50fa9fddab0add62cbdb59b241cbb2506894905f92976ec5d11c258db866",
+      "changed_vs_stable": false,
+      "compatible": true,
+      "compression": "off",
+      "matched": [
+        "west-colder"
+      ],
+      "node": "agate-west",
+      "paused": false,
+      "protocol": 1,
+      "stable_sha256": "71ed50fa9fddab0add62cbdb59b241cbb2506894905f92976ec5d11c258db866",
+      "tags": {
+        "site": "west",
+        "tier": "edge"
+      }
+    },
+    {
+      "candidate_sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6",
+      "changed_vs_stable": false,
+      "compatible": true,
+      "compression": "off",
+      "matched": [],
+      "node": "ember-fan",
+      "paused": false,
+      "protocol": 2,
+      "stable_sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6",
+      "tags": {
+        "site": "south",
+        "tier": "core"
+      }
+    },
+    {
+      "candidate_sha256": "62b8bf4b5deed4142ac981412c968d79308e0b54e39dd33c512eaf24ed2c36a1",
+      "changed_vs_stable": false,
+      "compatible": true,
+      "compression": "off",
+      "matched": [
+        "west-colder"
+      ],
+      "node": "fir-remote",
+      "paused": false,
+      "protocol": 2,
+      "stable_sha256": "62b8bf4b5deed4142ac981412c968d79308e0b54e39dd33c512eaf24ed2c36a1",
+      "tags": {
+        "site": "west",
+        "tier": "edge"
+      }
+    },
+    {
+      "candidate_sha256": "595a22f7e5dea30f0819fe9316a37c108604931dca6de22a44674cd3ab0b2150",
+      "changed_vs_stable": false,
+      "compatible": true,
+      "compression": "off",
+      "matched": [],
+      "node": "moraine-hub",
+      "paused": false,
+      "protocol": 1,
+      "stable_sha256": "595a22f7e5dea30f0819fe9316a37c108604931dca6de22a44674cd3ab0b2150",
+      "tags": {
+        "site": "south",
+        "tier": "core"
+      }
+    },
+    {
+      "candidate_sha256": "d231a40b76c6a813fe62801e844509df080f72c831cc4c892ff96820b480e5d6",
+      "changed_vs_stable": true,
+      "compatible": true,
+      "compression": "gzip",
+      "matched": [
+        "north-batch"
+      ],
+      "node": "reed-aux",
+      "paused": false,
+      "protocol": 2,
+      "stable_sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6",
+      "tags": {
+        "site": "north",
+        "tier": "edge"
+      }
+    }
+  ],
+  "system_crosscheck": {
+    "consistent_with_review": true,
+    "preflight_checked": 5,
+    "preflight_failures": [],
+    "revision": 4,
+    "sealed": true,
+    "signature": "c587645e0cf6d951c63315db8012c38c33d2c2832d1fd6c699b51c780377ea85",
+    "signature_matches_candidate": true
+  },
+  "tool": "python3 -m maintenance.compat_review",
+  "unknown_legacy": {
+    "assumed_protocol": 1,
+    "combinations_checked": 4,
+    "declared_sites": [
+      {
+        "label": "历史外包站点",
+        "note": "合同档案只记录可能仍在运行代际 1 代理，站点已失联，无法提供标签或代际确认"
+      }
+    ],
+    "enumeration": "全组合枚举（可达性的保守上界）",
+    "invalid_combinations": [],
+    "layer_count": 2,
+    "legacy_safe": false,
+    "risk_combinations": [
+      {
+        "error": "legacy_compression",
+        "layers": [
+          "north-batch"
+        ],
+        "message": "代际 1 无法表达配置指定的压缩方式"
+      },
+      {
+        "error": "legacy_compression",
+        "layers": [
+          "west-colder",
+          "north-batch"
+        ],
+        "message": "代际 1 无法表达配置指定的压缩方式"
+      }
+    ]
+  }
+}

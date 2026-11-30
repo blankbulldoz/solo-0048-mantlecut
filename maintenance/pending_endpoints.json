@@ -1,0 +1,28 @@
+{
+  "endpoints": [
+    {
+      "node": "birch-east",
+      "tags": {"site": "east", "tier": "edge"},
+      "declared_protocol": 2,
+      "note": "东区新站，部署文档确认代理为代际 2，不命中任何叠层"
+    },
+    {
+      "node": "larch-north",
+      "tags": {"site": "north", "tier": "edge"},
+      "declared_protocol": 2,
+      "note": "北区新站，准备随 north-batch 启用压缩，代理已确认代际 2"
+    },
+    {
+      "node": "ashen-north",
+      "tags": {"site": "north", "tier": "core"},
+      "declared_protocol": 1,
+      "note": "北区存量站，代理升级排期中，目前只能提供标签，申报仍为代际 1"
+    }
+  ],
+  "unknown_legacy_sites": [
+    {
+      "label": "历史外包站点",
+      "note": "合同档案只记录可能仍在运行代际 1 代理，站点已失联，无法提供标签或代际确认"
+    }
+  ]
+}
