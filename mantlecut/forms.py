@@ -29,7 +29,12 @@ def to_control(path, form):
                 return path, {"title": value("title"), "source_id": number(value("source_id", ""))}
             return path, revision_fields(form)
         case ["channels", _, "revisions", _, "edit"]:
-            return path, dict(revision_fields(form), generation=number(value("generation", "")))
+            payload = dict(revision_fields(form), generation=number(value("generation", "")))
+            if "pending_id" in form and form["pending_id"]:
+                payload["pending_id"] = number(value("pending_id", ""))
+            return path, payload
+        case ["channels", _, "revisions", _, "pending", _, "discard"]:
+            return path, {}
         case ["channels", _, "revisions", _, "seal"]:
             return path, {"generation": number(value("generation", ""))}
         case ["channels", _, "releases"]:

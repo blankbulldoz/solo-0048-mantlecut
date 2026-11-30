@@ -79,19 +79,70 @@ def _revision(db, now, slug, raw, token, query):
     compatibility = table(("来源", "阻挡原因"), (
         (text(item["node"] or "基底"), text(item["message"])) for item in report["failures"]
     ), "全部已登记端可用")
+    pending_items = revisions.list_pending(db, slug, number)
+    focused = None
+    if "pending" in query:
+        focused_id = control_api.number(query["pending"])
+        focused = revisions.get_pending(db, slug, number, focused_id)
+        if focused["state"] != "open":
+            focused = None
     if data["signature"]:
         editor = render("sealed", base=pretty(data["base"]), layers=pretty(data["layers"]), signature=text(data["signature"]))
         actions = render("sealed_actions", line=text(line), token=text(token), revision=number, fork=text(f"{data['title'][:75]} · 副本"))
+        pending_panel = ""
     else:
-        fields = render("revision_fields", title=text(data["title"]), base=pretty(data["base"]), layers=pretty(data["layers"]))
-        editor = render("edit", path=path, fields=fields, generation=generation, token=text(token))
+        if focused is not None:
+            title_value, base_value, layers_value = focused["title"], focused["base"], focused["layers"]
+            pending_generation = generation
+            pending_hidden = f'<input type="hidden" name="pending_id" value="{text(focused["id"])}">'
+        else:
+            title_value, base_value, layers_value = data["title"], data["base"], data["layers"]
+            pending_generation = generation
+            pending_hidden = ""
+        fields = render("revision_fields", title=text(title_value), base=pretty(base_value), layers=pretty(layers_value))
+        editor = render("edit", path=path, fields=fields, generation=pending_generation,
+                        token=text(token), pending_hidden=pending_hidden)
         actions = forms.button(f"{path}/seal", "封存版本", token, "primary", generation=generation)
+        pending_panel = _pending_panel(token, path, pending_items, focused)
+    conflict_notice = _conflict_notice(focused) if focused is not None else ""
     return page(data["title"], render(
         "revision", title=text(data["title"]), revision=number, state=badge("sealed" if data["signature"] else "draft"),
         generation=generation, editor=editor, actions=actions, options=options,
         preview_form=render("preview_form", path=path, options=options) if options else '<p class="muted">登记订阅端后可试算。</p>',
         preview=preview_box, compatibility=compatibility, checked=report["checked"],
+        pending_panel=pending_panel, conflict_notice=conflict_notice,
     ), slug)
+
+
+def _conflict_notice(pending):
+    rows = table(("类型", "范围", "说明"), (
+        (badge("rejected"), text(item["scope"]), text(item["message"])) for item in pending["conflicts"]
+    ))
+    return render("conflict_notice", pending=text(pending["id"]),
+                  base_generation=text(pending["base_generation"]), rows=rows)
+
+
+def _pending_panel(token, path, items, focused):
+    if not items:
+        return ""
+    focused_id = focused["id"] if focused else None
+    cards = "".join(_pending_card(token, path, item, item["id"] == focused_id) for item in items)
+    return render("pending_panel", cards=cards)
+
+
+def _pending_card(token, path, item, active):
+    conflicts = "".join(
+        f'<li><code>{text(entry["scope"])}</code>：{text(entry["message"])}</li>' for entry in item["conflicts"]
+    ) or '<li class="muted">无冲突明细</li>'
+    actions = (
+        link(f"{path}?pending={item['id']}", "载入到编辑器处理", "button")
+        + forms.button(f"{path}/pending/{item['id']}/discard", "丢弃", token, "danger")
+    )
+    return render(
+        "pending_card", pending=text(item["id"]), base_generation=text(item["base_generation"]),
+        title=text(item["title"]), created=text(_at(item["created_ms"])),
+        conflicts=conflicts, actions=actions, active=" active" if active else "",
+    )
 
 
 def _release(db, slug, raw, token):
@@ -174,6 +225,8 @@ def form_result(path, result):
             return back, page("领取密钥", render("key", key=text(result["key"]), back=text(back)), slug)
         case ["channels", slug, "subscribers", node, "pause"]:
             return f"/lines/{slug}/subscribers/{node}", None
+        case ["channels", slug, "revisions", revision, "pending", pending, "discard"]:
+            return f"/lines/{slug}/revisions/{revision}", None
         case ["channels", slug, ("revisions" | "releases") as section, *_]:
             return f"/lines/{slug}/{section}/{result['id']}", None
         case _:

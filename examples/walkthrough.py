@@ -140,6 +140,158 @@ def draft_edit(demo):
     stale = demo.request(path, body, status=409)
     require(revised["generation"] == 2 and revised["source_id"] == 1 and stale["error"] == "stale_generation", "代数及来源应持久保留")
     require(demo.request(f"{LINE}/revisions/1")["base"]["burst"] == 24, "复制编辑不得更改来源")
+    # 旧代数但改的是另一个字段：应自动合流而不是要求重抄
+    merged = demo.request(path, {
+        "title": "缩短等待", "base": dict(clone["base"], inflight=128),
+        "layers": clone["layers"], "generation": clone["generation"],
+    })
+    require(merged["base"]["burst"] == 30 and merged["base"]["inflight"] == 128, "并行的不同字段改动应自动合流")
+
+
+def parallel_auto_merge(demo):
+    revision = demo.draft(base=DEFAULT_CONFIG, layers=[])
+    path = f"{LINE}/revisions/{revision['id']}/edit"
+    shared_generation = revision["generation"]
+    # 运维 A 先提交：调大在途上限
+    first = demo.request(path, {
+        "title": "合流草稿", "base": dict(DEFAULT_CONFIG, inflight=128), "layers": [], "generation": shared_generation,
+    })
+    require(first["generation"] == shared_generation + 1, "首位提交应产生新一代")
+    # 运维 B 仍基于旧代数，改的是另一个字段：批量上限
+    merged = demo.request(path, {
+        "title": "合流草稿", "base": dict(DEFAULT_CONFIG, burst=16), "layers": [], "generation": shared_generation,
+    })
+    require(merged["generation"] == shared_generation + 2, "可合流编辑应直接保存为新代数")
+    require(merged["base"]["inflight"] == 128 and merged["base"]["burst"] == 16, "两位运维的字段改动都应保留")
+    require(demo.request(f"{LINE}/revisions/{revision['id']}")["base"]["burst"] == 16, "合流结果应持久化")
+
+
+def parallel_conflict(demo):
+    # 两个叠层只在 west 站点共同命中，各自合法，合流后窗口不再是采集间隔的整数倍。
+    # 基底 poll=2000、flush=8000：poll 改 4000 时 8000=2×4000 仍合法；
+    # flush 改 10000 时 10000=5×2000 仍合法；合流后 10000 不是 4000 的整数倍。
+    poll_layer = {
+        "id": "west-poll", "priority": 10, "when": {"site": "west"}, "patch": {"poll_ms": 4000},
+    }
+    flush_layer = {
+        "id": "west-flush", "priority": 20, "when": {"site": "west"}, "patch": {"flush_ms": 10000},
+    }
+    # 先单独证明 flush 改动本身合法
+    witness = demo.draft(base=DEFAULT_CONFIG, layers=[flush_layer])
+    alone_b = demo.request(f"{LINE}/revisions/{witness['id']}/preview?node={LEGACY}")
+    require(alone_b["compatible"] and alone_b["effective"]["flush_ms"] == 10000
+            and alone_b["effective"]["poll_ms"] == 2000, "单个窗口叠层应保持合法")
+    revision = demo.draft(base=DEFAULT_CONFIG, layers=[])
+    path = f"{LINE}/revisions/{revision['id']}/edit"
+    shared_generation = revision["generation"]
+    # 运维 A 先提交采集间隔叠层
+    demo.request(path, {
+        "title": "窗口冲突草稿", "base": DEFAULT_CONFIG, "layers": [poll_layer], "generation": shared_generation,
+    })
+    alone_a = demo.request(f"{LINE}/revisions/{revision['id']}/preview?node={LEGACY}")
+    require(alone_a["compatible"] and alone_a["effective"]["poll_ms"] == 4000
+            and alone_a["effective"]["flush_ms"] == 8000, "单个采集间隔叠层应保持合法")
+    # 运维 B 基于同一旧代数提交窗口叠层，合流后违反窗口约束
+    blocked = demo.request(path, {
+        "title": "窗口冲突草稿", "base": DEFAULT_CONFIG, "layers": [flush_layer], "generation": shared_generation,
+    }, status=409)
+    require(blocked["error"] == "edit_conflict", "合流违反窗口约束时应返回合流冲突而不是覆盖")
+    details = blocked["details"]
+    require(details["outcome"] == "conflict" and details["base_generation"] == shared_generation, "冲突响应应携带合流报告")
+    semantic = [item for item in details["conflicts"] if item["kind"] == "semantic"]
+    require(semantic and semantic[0]["incoming"]["error"] == "unaligned_window", "应标明违反批量窗口整数倍约束")
+    require(details["introduced"][0]["node"] == LEGACY, f"应指出共同命中的站点端 {LEGACY}")
+    # 被挡下的改动必须保留，不需要重抄
+    pending = demo.request(f"{LINE}/revisions/{revision['id']}/pending")["pending"]
+    require(len(pending) == 1 and pending[0]["layers"] == [flush_layer], "后提交的改动应原样保留为待处理编辑")
+    pending_id = pending[0]["id"]
+    # 当前草稿仍只是运维 A 的合法版本，没有被冲突提交覆盖
+    current = demo.request(f"{LINE}/revisions/{revision['id']}")
+    require(current["layers"] == [poll_layer], "冲突提交不得覆盖已保存草稿")
+    # 人工处理：把窗口改成 12000（4000 的整数倍），按当前代数提交解决冲突
+    fixed_layers = [poll_layer, dict(flush_layer, patch={"flush_ms": 12000})]
+    resolved = demo.request(path, {
+        "title": "窗口冲突草稿", "base": DEFAULT_CONFIG, "layers": fixed_layers,
+        "generation": current["generation"], "pending_id": pending_id,
+    })
+    require(resolved["base"]["poll_ms"] == 2000, "基底不应被叠层改动影响")
+    fixed_preview = demo.request(f"{LINE}/revisions/{revision['id']}/preview?node={LEGACY}")
+    require(fixed_preview["effective"] == {**DEFAULT_CONFIG, "poll_ms": 4000, "flush_ms": 12000, "compression": "off"},
+            "人工解决后两个叠层应共同生效且满足窗口约束")
+    require(demo.request(f"{LINE}/revisions/{revision['id']}/pending/{pending_id}")["state"] == "applied",
+            "已处理的待处理编辑应标记为已应用")
+    # 结构冲突同样保留：同字段不同赋值
+    clash_generation = resolved["generation"]
+    demo.request(path, {
+        "title": "窗口冲突草稿", "base": dict(DEFAULT_CONFIG, sampling=80), "layers": fixed_layers,
+        "generation": clash_generation,
+    })
+    structural = demo.request(path, {
+        "title": "窗口冲突草稿", "base": dict(DEFAULT_CONFIG, sampling=50), "layers": fixed_layers,
+        "generation": clash_generation,
+    }, status=409)
+    require(structural["details"]["conflicts"][0]["kind"] == "field", "同一字段的不同赋值应标记为结构冲突")
+    second_pending = structural["details"]["pending_id"]
+    discarded = demo.request(f"{LINE}/revisions/{revision['id']}/pending/{second_pending}/discard", {})
+    require(discarded["state"] == "discarded", "待处理编辑应可丢弃")
+    require(not demo.request(f"{LINE}/revisions/{revision['id']}/pending")["pending"], "丢弃后列表应清空")
+
+
+def merge_html_console(demo):
+    revision = demo.draft(base=DEFAULT_CONFIG, layers=[])
+    page_url = f"/lines/{SLUG}/revisions/{revision['id']}"
+    opened = demo.request(page_url)
+    token = re.search(r'name="_token" value="([a-f0-9]+)"', opened)[1]
+    edit_url = f"{page_url}/edit"
+    form = {"title": "网页合流", "base": json.dumps(dict(DEFAULT_CONFIG, inflight=128)),
+            "layers": "[]", "generation": revision["generation"], "_token": token}
+    demo.request(edit_url, urlencode(form))
+    stale_form = dict(form, base=json.dumps(dict(DEFAULT_CONFIG, burst=16)))
+    response = demo.request(edit_url, urlencode(stale_form))
+    require("并行编辑自动合流" in response or "编辑代数" in response, "可合流表单提交后应回到版本页")
+    current = demo.request(f"{LINE}/revisions/{revision['id']}")
+    require(current["base"]["inflight"] == 128 and current["base"]["burst"] == 16, "网页表单合流应持久化")
+    # 触发一次结构冲突，确认网页重定向到带待处理编辑的版本页
+    clash_generation = current["generation"]
+    demo.request(edit_url, urlencode(dict(form, title="网页合流",
+                                          base=json.dumps(dict(DEFAULT_CONFIG, inflight=128, burst=16, sampling=80)),
+                                          generation=clash_generation)))
+    conflict_response = demo.request(edit_url, urlencode(dict(
+        form, title="网页合流",
+        base=json.dumps(dict(DEFAULT_CONFIG, inflight=128, burst=16, sampling=50)),
+        generation=clash_generation,
+    )))
+    require("待处理编辑" in conflict_response and "合流冲突" in conflict_response, "网页应展示待处理编辑与冲突说明")
+    pending_match = re.search(r'name="pending_id" value="(\d+)"', conflict_response)
+    require(bool(pending_match), "冲突编辑应已载入编辑器并附带待处理编号")
+
+
+def sealed_draft_keeps_guard(demo):
+    sealed = demo.seal(demo.draft())
+    path = f"{LINE}/revisions/{sealed['id']}/edit"
+    # 即使携带过时代数，封存版仍然不可改
+    blocked = demo.request(path, {"generation": 1, "title": "篡改",
+                                  "base": sealed["base"], "layers": sealed["layers"]}, status=409)
+    require(blocked["error"] == "sealed_revision", "封存草稿必须继续拒绝任何写入")
+    page = demo.request(f"/lines/{SLUG}/revisions/{sealed['id']}")
+    require("待处理编辑" not in page and "复制草稿" in page, "封存页不提供编辑入口")
+    # 草稿上真实保留的待处理编辑，在草稿封存后也不能再借该流程改写
+    draft = demo.draft(base=DEFAULT_CONFIG, layers=[])
+    edit_path = f"{LINE}/revisions/{draft['id']}/edit"
+    demo.request(edit_path, {"title": "封存前冲突", "base": dict(DEFAULT_CONFIG, sampling=80),
+                             "layers": [], "generation": draft["generation"]})
+    clash = demo.request(edit_path, {"title": "封存前冲突", "base": dict(DEFAULT_CONFIG, sampling=50),
+                                     "layers": [], "generation": draft["generation"]}, status=409)
+    pending_id = clash["details"]["pending_id"]
+    current = demo.request(f"{LINE}/revisions/{draft['id']}")
+    sealed_draft = demo.seal(current)
+    sealed_block = demo.request(edit_path, {
+        "generation": current["generation"], "pending_id": pending_id, "title": "封存前冲突",
+        "base": dict(DEFAULT_CONFIG, sampling=50), "layers": [],
+    }, status=409)
+    require(sealed_block["error"] == "sealed_revision", "封存后待处理编辑流程也必须被拒绝")
+    untouched = demo.request(f"{LINE}/revisions/{draft['id']}/pending/{pending_id}")
+    require(untouched["state"] == "open", "被拒绝的处理不得改变待处理编辑状态")
 
 
 def layered_preview(demo):
@@ -286,7 +438,10 @@ def reopen(path, demo_time):
 
 
 SCENARIOS = {
-    "agent-enroll": agent_enroll, "draft-edit": draft_edit, "layered-preview": layered_preview, "seal-check": seal_check,
+    "agent-enroll": agent_enroll, "draft-edit": draft_edit,
+    "parallel-auto-merge": parallel_auto_merge, "parallel-conflict": parallel_conflict,
+    "merge-html-console": merge_html_console, "sealed-draft-guard": sealed_draft_keeps_guard,
+    "layered-preview": layered_preview, "seal-check": seal_check,
     "trial-roster": trial_roster, "wire-pull": wire_pull, "pause-resume": pause_resume, "signed-receipt": signed_receipt,
     "widen-settle": widen_and_settle, "withdraw": withdraw, "expire-reject": expire_and_reject,
     "concurrent-receipt": concurrent_receipt, "audit-cursor": audit_cursor, "html-console": html_console, "reopen": reopen,

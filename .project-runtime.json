@@ -19,6 +19,22 @@
       "command": "python3 -m examples.walkthrough draft-edit"
     },
     {
+      "workflow_id": "parallel-auto-merge",
+      "command": "python3 -m examples.walkthrough parallel-auto-merge"
+    },
+    {
+      "workflow_id": "parallel-conflict",
+      "command": "python3 -m examples.walkthrough parallel-conflict"
+    },
+    {
+      "workflow_id": "merge-html-console",
+      "command": "python3 -m examples.walkthrough merge-html-console"
+    },
+    {
+      "workflow_id": "sealed-draft-guard",
+      "command": "python3 -m examples.walkthrough sealed-draft-guard"
+    },
+    {
       "workflow_id": "layered-preview",
       "command": "python3 -m examples.walkthrough layered-preview"
     },

@@ -5,7 +5,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from . import agent_api, control_api, forms, http_input, pages
-from .errors import Rejected, missing
+from .errors import CommittedConflict, Rejected, missing
 from .view import page, render, text
 
 
@@ -78,14 +78,27 @@ class Handler(BaseHTTPRequestHandler):
             with self.server.storage.transaction() as (db, now):
                 content = pages.read(db, now, path, query, self.server.token)
             return self._html(content)
+        except CommittedConflict as exc:
+            return self._reject(exc.rejected, path)
         except Rejected as exc:
-            if self.path.startswith(("/api/", "/agents/", "/health")):
-                return self._json({"error": exc.code, "message": str(exc)}, exc.status)
-            content = render("error", message=text(str(exc)))
-            return self._html(page("操作未完成", content), exc.status)
+            return self._reject(exc, path)
         except (BrokenPipeError, ConnectionResetError, TimeoutError):
             self.close_connection = True
             return None
+
+    def _reject(self, exc, path):
+        if self.path.startswith(("/api/", "/agents/", "/health")):
+            payload = {"error": exc.code, "message": str(exc)}
+            if exc.details is not None:
+                payload["details"] = exc.details
+            return self._json(payload, exc.status)
+        if exc.code == "edit_conflict" and exc.details is not None:
+            revision = exc.details["revision"]
+            pending = exc.details["pending_id"]
+            slug = path[1]
+            return self._redirect(f"/lines/{slug}/revisions/{revision}?pending={pending}")
+        content = render("error", message=text(str(exc)))
+        return self._html(page("操作未完成", content), exc.status)
 
     def _api(self, path, query, write):
         if not write and path[0] != "api":

@@ -80,3 +80,28 @@ CREATE TABLE IF NOT EXISTS events (
     detail TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS events_by_channel ON events(slug, id DESC);
+CREATE TABLE IF NOT EXISTS revision_snapshots (
+    slug TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    generation INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    base TEXT NOT NULL,
+    layers TEXT NOT NULL,
+    PRIMARY KEY (slug, revision, generation)
+);
+CREATE TABLE IF NOT EXISTS pending_edits (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    slug TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    base_generation INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    base TEXT NOT NULL,
+    layers TEXT NOT NULL,
+    conflicts TEXT NOT NULL,
+    merged_base TEXT,
+    merged_layers TEXT,
+    created_ms INTEGER NOT NULL,
+    applied_ms INTEGER,
+    discarded_ms INTEGER
+);
+CREATE INDEX IF NOT EXISTS pending_by_revision ON pending_edits(slug, revision, id);

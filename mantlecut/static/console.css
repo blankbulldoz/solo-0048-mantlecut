@@ -105,6 +105,13 @@ dl { display: grid; grid-template-columns: auto 1fr; gap: .45rem .75rem; }
 dt { color: var(--muted); }
 dd { margin: 0; }
 .narrow { max-width: 650px; }
+.conflict-notice { border-left: .3rem solid var(--red); background: #fbf0ec; }
+.conflict-list { margin: 0; padding-left: 1.1rem; display: grid; gap: .3rem; }
+#pending-edits { margin-bottom: 1.25rem; }
+.pending-card { border: 1px solid var(--line); border-radius: .4rem; padding: .9rem; display: grid; gap: .6rem; background: #fbfaf4; }
+.pending-card.active { border-color: var(--red); box-shadow: 0 0 0 1px var(--red); }
+.pending-card .actions form { margin: 0; }
+.conflict-list code { color: var(--red); }
 @media (max-width: 760px) {
   .bar { gap: .8rem; flex-wrap: wrap; }
   .bar nav { order: 3; width: 100%; }
