@@ -34,7 +34,10 @@ def to_control(path, form):
             return path, {"generation": number(value("generation", ""))}
         case ["channels", _, "releases"]:
             return path, {"revision": number(value("revision", "")), "fraction": number(value("fraction", ""))}
-        case ["channels", _, "releases", _, "widen" | "settle" | "withdraw"]:
+        case ["channels", _, "releases", _, "widen"]:
+            site = value("site", "").strip()
+            return path, {"site": site or None}
+        case ["channels", _, "releases", _, "settle" | "withdraw"]:
             return path, {}
         case _:
             raise missing("表单")

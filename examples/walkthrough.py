@@ -66,8 +66,9 @@ class Demo:
     def start(self, revision, fraction=100, status=200):
         return self.request(LINE + "/releases", {"revision": revision, "fraction": fraction}, status=status)
 
-    def advance(self, release, action, status=200):
-        return self.request(f"{LINE}/releases/{release}/{action}", {}, status=status)
+    def advance(self, release, action, status=200, *, site=None):
+        body = {} if site is None else {"site": site}
+        return self.request(f"{LINE}/releases/{release}/{action}", body, status=status)
 
     def pull(self, node, *, token=None, status=200):
         return self.request(f"/agents/{SLUG}/{node}/pull", {}, token=token or key(node), status=status)
@@ -219,6 +220,117 @@ def widen_and_settle(demo):
     require(demo.request(LINE)["channel"]["stable_release"] == 2, "新稳态应与发布终态一致")
 
 
+def stepped_widen(demo):
+    # 新开一轮发布，试发 40%（5 个冻结端中向上取整 2 个试发席位）。
+    demo.advance(2, "withdraw")
+    sealed = demo.seal(demo.draft())
+    release = demo.start(sealed["id"], 40)
+    release_id = release["id"]
+    trial_nodes = [seat["node"] for seat in release["seats"] if seat["trial"]]
+    frozen_before = {seat["node"]: seat["rank"] for seat in release["seats"]}
+    require(release["current_step"] == 0 and len(trial_nodes) == 2, "试发席位固定在第 0 步")
+    require({seat["node"] for seat in release["pending"]} ==
+            {seat["node"] for seat in release["seats"] if not seat["trial"]}, "状态应列出全部尚待应用的端")
+    require(set(release["pending_sites"]) == {"north", "south", "west"}, "待应用名单按站点可分辨")
+
+    # 试发未确认时，任何扩大都应被门槛挡住。
+    require(demo.advance(release_id, "widen", 409, site="west")["error"] == "receipts_pending", "未确认端阻挡阶梯扩大")
+
+    # 确认试发端，并记录其既有回执序号，供后续验证不重跑。
+    for node in trial_nodes:
+        demo.receipt(node, demo.pull(node))
+    confirmed_seq = {
+        node: next(seat["applied_seq"] for seat in demo.status(release_id)["seats"] if seat["node"] == node)
+        for node in trial_nodes
+    }
+
+    # 第一步只扩大西区：返回里应能单独看到这一步新增的端。
+    west = demo.advance(release_id, "widen", site="west")
+    step_one = west["steps"][-1]
+    require(step_one["step"] == 1 and step_one["site"] == "west", "扩大阶梯应记录步号与站点")
+    west_added = [seat["node"] for seat in west["seats"] if seat["step"] == 1]
+    require(west_added and all(seat["site"] == "west" for seat in west["seats"] if seat["step"] == 1),
+            "第一步只能新增西区冻结端")
+    require(all(seat["step"] is None for seat in west["seats"] if seat["node"] not in trial_nodes + west_added),
+            "其余站点仍待应用")
+    # 未知站点不能扩大。
+    require(demo.advance(release_id, "widen", 409, site="moon")["error"] == "unknown_widen_site", "非冻结站点应拒绝")
+
+    # 西区有一台端暂时离线（暂停），先确认其余西区端；门槛应仍卡在这台离线端上。
+    west_seats = [seat for seat in west["seats"] if seat["step"] == 1]
+    offline = next(seat["node"] for seat in west_seats if seat["paused"] is False)
+    demo.request(f"{LINE}/subscribers/{offline}/pause", {"paused": True})
+    for seat in west_seats:
+        if seat["node"] != offline and seat["applied_seq"] is None:
+            demo.receipt(seat["node"], demo.pull(seat["node"]))
+    blocked = demo.status(release_id)
+    require(blocked["blockers"] == [offline], "离线端应留在当前步门槛内")
+    require(demo.advance(release_id, "widen", 409, site="south")["error"] == "receipts_pending", "上一步未齐不能跨站扩大")
+
+    # 离线期间来了一台新登记端：它不在冻结名单内，只能继续取稳态。
+    late = demo.request(LINE + "/subscribers", {"node": "late-arrival", "wire": 2, "tags": {"site": "south"}})
+    late_offer = demo.pull("late-arrival", token=late["key"])
+    require(late_offer["release"] == 1, "发布启动后登记的端留在稳态")
+    status_with_late = demo.status(release_id)
+    require("late-arrival" not in {seat["node"] for seat in status_with_late["seats"]}, "新登记端不得进入冻结名单")
+    require({seat["node"]: seat["rank"] for seat in status_with_late["seats"]} == frozen_before,
+            "切稳依据始终与原冻结名单一致")
+
+    # 离线端恢复并确认；前面已确认的端回执序号不变，即不需要重跑。
+    demo.request(f"{LINE}/subscribers/{offline}/pause", {"paused": False})
+    demo.receipt(offline, demo.pull(offline))
+    recovered = demo.status(release_id)
+    for node, seq in confirmed_seq.items():
+        current = next(seat for seat in recovered["seats"] if seat["node"] == node)
+        require(current["applied_seq"] == seq, f"已确认端 {node} 的证据不应被后续阶梯重跑")
+        idle = demo.pull(node)
+        require(idle.get("reason") == "current", f"已确认端 {node} 再次取件不应重发制品")
+    require(not recovered["blockers"], "第一步门槛应随离线端恢复而满足")
+    # 仍有冻结席位未纳入时，切稳必须被拒绝。
+    require(demo.advance(release_id, "settle", 409)["error"] == "widen_incomplete", "未覆盖全部冻结端不得切稳")
+
+    # 继续按站点扩大（南、北），每步都只新增该站点且只要求当前已激活端确认。
+    south = demo.advance(release_id, "widen", site="south")
+    south_added = [seat["node"] for seat in south["seats"] if seat["step"] == 2]
+    require(south_added and all(seat["site"] == "south" for seat in south["seats"] if seat["step"] == 2),
+            "第二步只新增南区冻结端")
+    require("late-arrival" not in south_added, "晚登记端不随南区扩大被拉入")
+    for seat in south["seats"]:
+        if seat["step"] == 2 and seat["applied_seq"] is None:
+            demo.receipt(seat["node"], demo.pull(seat["node"]))
+    north = demo.advance(release_id, "widen", site="north")
+    north_added = [seat["node"] for seat in north["seats"] if seat["step"] == 3]
+    require(len(north_added) == 1 and north["seats"][0]["site"] is not None, "北区按站点单独成步")
+    for seat in north["seats"]:
+        if seat["step"] == 3 and seat["applied_seq"] is None:
+            demo.receipt(seat["node"], demo.pull(seat["node"]))
+
+    final = demo.status(release_id)
+    require(not final["pending"] and not final["pending_sites"], "冻结端全部纳入后不再有待应用名单")
+    require({seat["node"] for seat in final["seats"]} == set(frozen_before), "切稳前席位仍等于原冻结名单")
+    settled = demo.advance(release_id, "settle")
+    require(settled["stage"] == "stable" and settled["frozen_total"] == 5, "切稳只以原冻结席位为门槛")
+    require(demo.request(LINE)["channel"]["stable_release"] == release_id, "稳态指向阶梯发布")
+    # 新登记端在切稳后才领到新版本。
+    late_now = demo.pull("late-arrival", token=late["key"])
+    require(late_now["release"] == release_id, "切稳后晚登记端才转入新版本")
+    widen_events = []
+    before = None
+    while True:
+        url = f"{LINE}/events" if before is None else f"{LINE}/events?before={before}"
+        page = demo.request(url)
+        widen_events.extend(
+            event for event in page["events"]
+            if event["kind"] == "release_widen_step" and event["detail"]["release"] == release_id
+        )
+        before = page["next_before"]
+        if not before:
+            break
+    require(len(widen_events) == 3
+            and [event["detail"]["site"] for event in reversed(widen_events)] == ["west", "south", "north"],
+            "每次阶梯扩大都应留下带站点的独立审计事件")
+
+
 def withdraw(demo):
     node = demo.status()["blockers"][0]
     in_flight = demo.pull(node)
@@ -288,7 +400,7 @@ def reopen(path, demo_time):
 SCENARIOS = {
     "agent-enroll": agent_enroll, "draft-edit": draft_edit, "layered-preview": layered_preview, "seal-check": seal_check,
     "trial-roster": trial_roster, "wire-pull": wire_pull, "pause-resume": pause_resume, "signed-receipt": signed_receipt,
-    "widen-settle": widen_and_settle, "withdraw": withdraw, "expire-reject": expire_and_reject,
+    "widen-settle": widen_and_settle, "stepped-widen": stepped_widen, "withdraw": withdraw, "expire-reject": expire_and_reject,
     "concurrent-receipt": concurrent_receipt, "audit-cursor": audit_cursor, "html-console": html_console, "reopen": reopen,
 }
 

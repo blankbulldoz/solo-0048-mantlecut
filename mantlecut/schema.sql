@@ -44,9 +44,19 @@ CREATE TABLE IF NOT EXISTS seats (
     node TEXT NOT NULL,
     rank INTEGER NOT NULL,
     trial INTEGER NOT NULL CHECK (trial IN (0, 1)),
+    step INTEGER,
+    site TEXT,
     PRIMARY KEY (release, node),
     UNIQUE (release, rank),
     FOREIGN KEY (slug, node) REFERENCES subscribers(slug, node)
+);
+CREATE TABLE IF NOT EXISTS widen_steps (
+    id INTEGER PRIMARY KEY,
+    release INTEGER NOT NULL REFERENCES releases(id),
+    step INTEGER NOT NULL,
+    site TEXT,
+    created_ms INTEGER NOT NULL,
+    UNIQUE (release, step)
 );
 CREATE TABLE IF NOT EXISTS offers (
     seq INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -74,7 +84,7 @@ CREATE TABLE IF NOT EXISTS receipts (
 );
 CREATE TABLE IF NOT EXISTS events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    slug TEXT NOT NULL REFERENCES channels(slug),
+    slug TEXT NOT NULL,
     at_ms INTEGER NOT NULL,
     kind TEXT NOT NULL,
     detail TEXT NOT NULL

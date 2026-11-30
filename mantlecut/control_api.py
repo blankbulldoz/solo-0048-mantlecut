@@ -50,6 +50,6 @@ def change(db, now, path, data):
         case ["channels", slug, "releases"]:
             return rollout.start(db, now, slug, value("revision"), value("fraction"))
         case ["channels", slug, "releases", release, ("widen" | "settle" | "withdraw") as action]:
-            return rollout.advance(db, now, slug, number(release), action)
+            return rollout.advance(db, now, slug, number(release), action, site=data.get("site"))
         case _:
             raise missing("接口")

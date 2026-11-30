@@ -98,24 +98,50 @@ def _release(db, slug, raw, token):
     number = control_api.number(raw)
     data = rollout.status(db, slug, number)
     path = f"/lines/{slug}/releases/{number}"
-    roster = table(("席位", "订阅端", "试发", "领取情况", "应用回执"), (
+
+    def step_label(seat):
+        if seat["step"] is None:
+            return "未纳入"
+        if seat["step"] == 0:
+            return "试发"
+        return f"第 {seat['step']} 步"
+
+    roster = table(("席位", "订阅端", "站点", "纳入步骤", "领取情况", "应用回执"), (
         (str(seat["rank"]), link(f"/lines/{slug}/subscribers/{seat['node']}", seat["node"]),
-         "是" if seat["trial"] else "—", badge("paused" if seat["paused"] else seat["latest"] or "unissued"),
+         text(seat["site"] or "—"), step_label(seat),
+         badge("paused" if seat["paused"] else seat["latest"] or "unissued"),
          f"#{seat['applied_seq']}" if seat["applied_seq"] else "—") for seat in data["seats"]
     ))
+    ladder = table(("步骤", "站点", "新增席位", "已应用", "建立时间"), (
+        ("试发" if item["step"] == 0 else f"第 {item['step']} 步", text(item["site"] or "全量剩余"),
+         str(item["seats"]), f"{item['confirmed']} / {item['seats']}", text(_at(item["created_ms"])))
+        for item in data["steps"]
+    ), empty="尚无扩大步骤")
+    pending = table(("步骤", "站点", "订阅端", "状态"), (
+        ("待纳入", text(seat["site"] or "—"),
+         link(f"/lines/{slug}/subscribers/{seat['node']}", seat["node"]),
+         badge("paused" if seat["paused"] else "enabled")) for seat in data["pending"]
+    ), empty="冻结席位已全部纳入")
     actions = ""
     if data["stage"] in {"trial", "wide"}:
-        action, label = ("widen", "扩大到冻结全量") if data["stage"] == "trial" else ("settle", "切为稳态")
-        if not data["blockers"]:
-            actions += forms.button(f"{path}/{action}", label, token, "primary")
+        can_advance = not data["blockers"]
+        if data["pending"]:
+            for site in data["pending_sites"]:
+                actions += forms.button(f"{path}/widen", f"扩大站点：{site}", token,
+                                        "primary" if can_advance else "", site=site)
+            actions += forms.button(f"{path}/widen", "扩大全部剩余端", token,
+                                    "primary" if can_advance else "")
+        if not data["pending"]:
+            actions += forms.button(f"{path}/settle", "切为稳态", token, "primary")
         actions += forms.button(f"{path}/withdraw", "撤回发布", token, "danger")
-        waiting = "、".join(data["blockers"]) or "本阶段已满足应用门槛"
+        waiting = "、".join(data["blockers"]) or "当前已激活席位均已应用，可继续下一步"
     else:
         waiting = "本轮已结束，席位保留供复核。"
     return page(f"发布 #{number}", render(
         "release", revision=link(f"/lines/{slug}/revisions/{data['revision']}", f"版本 #{data['revision']}"),
         release=number, badge=badge(data["stage"]), done=data["confirmed"], needed=data["required"], fraction=data["fraction"],
-        waiting=text(waiting), seats=roster, actions=actions,
+        waiting=text(waiting), seats=roster, ladder=ladder, pending=pending, actions=actions,
+        frozen_total=data["frozen_total"], current_step=data["current_step"],
     ), slug)
 
 

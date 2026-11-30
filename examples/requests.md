@@ -33,6 +33,8 @@
 
 ## 发布决策
 
-`GET /api/channels/carbon-ridge/releases/2` 查看试发席位以及当前门槛。控制面发往同一路径的 `widen`、`settle` 或 `withdraw` 子路径，使用空对象 `{}`。创建新的发布向发布集合 POST `{"revision":1,"fraction":40}`，需先结束当前在途发布。
+`GET /api/channels/carbon-ridge/releases/2` 查看试发席位、扩大阶梯以及当前门槛。返回中 `steps` 列出每个扩大步的站点、席位数和确认数，`pending` 与 `pending_sites` 给出尚待应用的端和剩余站点，每个席位带 `step`（试发为 0、未纳入为 null）和冻结时的 `site`。控制面发往同一路径的 `settle` 或 `withdraw` 子路径，使用空对象 `{}`。
+
+扩大可重复执行。`POST .../releases/2/widen` 带 `{"site":"south"}` 只把冻结名单中该站点的未纳入端激活为下一步；带 `{}` 则一次纳入全部剩余端。当前已激活席位存在未确认端时返回 409 `receipts_pending`，请求站点没有待扩大端时返回 409 `unknown_widen_site` 并附带剩余站点。每次扩大写入一条 `release_widen_step` 审计事件。创建新的发布向发布集合 POST `{"revision":1,"fraction":40}`，需先结束当前在途发布。
 
 `GET /api/channels/carbon-ridge/events` 查看新到旧的事件号。下一页带 `?before=<next_before>`。
