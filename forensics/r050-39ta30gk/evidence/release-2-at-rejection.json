@@ -1,0 +1,57 @@
+{
+  "id": 2,
+  "slug": "r050-expand",
+  "revision": 2,
+  "fraction": 60,
+  "stage": "trial",
+  "started_ms": 1794992700000,
+  "widened_ms": null,
+  "ended_ms": null,
+  "seats": [
+    {
+      "node": "south-core-01",
+      "rank": 1,
+      "trial": true,
+      "paused": false,
+      "latest": "open",
+      "applied_seq": null
+    },
+    {
+      "node": "west-edge-02",
+      "rank": 2,
+      "trial": true,
+      "paused": false,
+      "latest": "applied",
+      "applied_seq": 6
+    },
+    {
+      "node": "north-core-02",
+      "rank": 3,
+      "trial": true,
+      "paused": false,
+      "latest": "applied",
+      "applied_seq": 7
+    },
+    {
+      "node": "west-edge-01",
+      "rank": 4,
+      "trial": false,
+      "paused": false,
+      "latest": null,
+      "applied_seq": null
+    },
+    {
+      "node": "north-edge-01",
+      "rank": 5,
+      "trial": false,
+      "paused": false,
+      "latest": null,
+      "applied_seq": null
+    }
+  ],
+  "required": 3,
+  "confirmed": 2,
+  "blockers": [
+    "south-core-01"
+  ]
+}

@@ -2,3 +2,5 @@ __pycache__/
 *.py[cod]
 .mantlecut/
 .DS_Store
+forensics/r050-39ta30gk/state.sqlite3-wal
+forensics/r050-39ta30gk/state.sqlite3-shm

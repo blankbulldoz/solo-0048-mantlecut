@@ -1,0 +1,556 @@
+[
+  {
+    "id": 1,
+    "slug": "r050-expand",
+    "at_ms": 1794987000000,
+    "kind": "channel_created",
+    "detail": "{}",
+    "detail_json": {}
+  },
+  {
+    "id": 2,
+    "slug": "r050-expand",
+    "at_ms": 1794987000000,
+    "kind": "subscriber_registered",
+    "detail": "{\"node\":\"west-edge-01\",\"tags\":{\"site\":\"west\",\"tier\":\"edge\"},\"wire\":1}",
+    "detail_json": {
+      "node": "west-edge-01",
+      "tags": {
+        "site": "west",
+        "tier": "edge"
+      },
+      "wire": 1
+    }
+  },
+  {
+    "id": 3,
+    "slug": "r050-expand",
+    "at_ms": 1794987000000,
+    "kind": "subscriber_registered",
+    "detail": "{\"node\":\"west-edge-02\",\"tags\":{\"site\":\"west\",\"tier\":\"edge\"},\"wire\":2}",
+    "detail_json": {
+      "node": "west-edge-02",
+      "tags": {
+        "site": "west",
+        "tier": "edge"
+      },
+      "wire": 2
+    }
+  },
+  {
+    "id": 4,
+    "slug": "r050-expand",
+    "at_ms": 1794987000000,
+    "kind": "subscriber_registered",
+    "detail": "{\"node\":\"south-core-01\",\"tags\":{\"site\":\"south\",\"tier\":\"core\"},\"wire\":2}",
+    "detail_json": {
+      "node": "south-core-01",
+      "tags": {
+        "site": "south",
+        "tier": "core"
+      },
+      "wire": 2
+    }
+  },
+  {
+    "id": 5,
+    "slug": "r050-expand",
+    "at_ms": 1794987000000,
+    "kind": "subscriber_registered",
+    "detail": "{\"node\":\"north-edge-01\",\"tags\":{\"site\":\"north\",\"tier\":\"edge\"},\"wire\":1}",
+    "detail_json": {
+      "node": "north-edge-01",
+      "tags": {
+        "site": "north",
+        "tier": "edge"
+      },
+      "wire": 1
+    }
+  },
+  {
+    "id": 6,
+    "slug": "r050-expand",
+    "at_ms": 1794987000000,
+    "kind": "subscriber_registered",
+    "detail": "{\"node\":\"north-core-02\",\"tags\":{\"site\":\"north\",\"tier\":\"core\"},\"wire\":2}",
+    "detail_json": {
+      "node": "north-core-02",
+      "tags": {
+        "site": "north",
+        "tier": "core"
+      },
+      "wire": 2
+    }
+  },
+  {
+    "id": 7,
+    "slug": "r050-expand",
+    "at_ms": 1794987060000,
+    "kind": "draft_created",
+    "detail": "{\"revision\":1,\"source\":null}",
+    "detail_json": {
+      "revision": 1,
+      "source": null
+    }
+  },
+  {
+    "id": 8,
+    "slug": "r050-expand",
+    "at_ms": 1794987060000,
+    "kind": "revision_sealed",
+    "detail": "{\"checked\":5,\"revision\":1,\"signature\":\"53b20eefdc27dbb6c41e920ce2f06aefc92560f858721288dfc8af00cdff39c5\"}",
+    "detail_json": {
+      "checked": 5,
+      "revision": 1,
+      "signature": "53b20eefdc27dbb6c41e920ce2f06aefc92560f858721288dfc8af00cdff39c5"
+    }
+  },
+  {
+    "id": 9,
+    "slug": "r050-expand",
+    "at_ms": 1794987120000,
+    "kind": "release_started",
+    "detail": "{\"release\":1,\"revision\":1,\"total\":5,\"trial\":5}",
+    "detail_json": {
+      "release": 1,
+      "revision": 1,
+      "total": 5,
+      "trial": 5
+    }
+  },
+  {
+    "id": 10,
+    "slug": "r050-expand",
+    "at_ms": 1794987130000,
+    "kind": "offer_issued",
+    "detail": "{\"node\":\"west-edge-01\",\"release\":1,\"revision\":1,\"seq\":1}",
+    "detail_json": {
+      "node": "west-edge-01",
+      "release": 1,
+      "revision": 1,
+      "seq": 1
+    }
+  },
+  {
+    "id": 11,
+    "slug": "r050-expand",
+    "at_ms": 1794987130000,
+    "kind": "receipt_recorded",
+    "detail": "{\"node\":\"west-edge-01\",\"release\":1,\"result\":\"applied\",\"seq\":1}",
+    "detail_json": {
+      "node": "west-edge-01",
+      "release": 1,
+      "result": "applied",
+      "seq": 1
+    }
+  },
+  {
+    "id": 12,
+    "slug": "r050-expand",
+    "at_ms": 1794987132000,
+    "kind": "offer_issued",
+    "detail": "{\"node\":\"west-edge-02\",\"release\":1,\"revision\":1,\"seq\":2}",
+    "detail_json": {
+      "node": "west-edge-02",
+      "release": 1,
+      "revision": 1,
+      "seq": 2
+    }
+  },
+  {
+    "id": 13,
+    "slug": "r050-expand",
+    "at_ms": 1794987132000,
+    "kind": "receipt_recorded",
+    "detail": "{\"node\":\"west-edge-02\",\"release\":1,\"result\":\"applied\",\"seq\":2}",
+    "detail_json": {
+      "node": "west-edge-02",
+      "release": 1,
+      "result": "applied",
+      "seq": 2
+    }
+  },
+  {
+    "id": 14,
+    "slug": "r050-expand",
+    "at_ms": 1794987134000,
+    "kind": "offer_issued",
+    "detail": "{\"node\":\"south-core-01\",\"release\":1,\"revision\":1,\"seq\":3}",
+    "detail_json": {
+      "node": "south-core-01",
+      "release": 1,
+      "revision": 1,
+      "seq": 3
+    }
+  },
+  {
+    "id": 15,
+    "slug": "r050-expand",
+    "at_ms": 1794987134000,
+    "kind": "receipt_recorded",
+    "detail": "{\"node\":\"south-core-01\",\"release\":1,\"result\":\"applied\",\"seq\":3}",
+    "detail_json": {
+      "node": "south-core-01",
+      "release": 1,
+      "result": "applied",
+      "seq": 3
+    }
+  },
+  {
+    "id": 16,
+    "slug": "r050-expand",
+    "at_ms": 1794987136000,
+    "kind": "offer_issued",
+    "detail": "{\"node\":\"north-edge-01\",\"release\":1,\"revision\":1,\"seq\":4}",
+    "detail_json": {
+      "node": "north-edge-01",
+      "release": 1,
+      "revision": 1,
+      "seq": 4
+    }
+  },
+  {
+    "id": 17,
+    "slug": "r050-expand",
+    "at_ms": 1794987136000,
+    "kind": "receipt_recorded",
+    "detail": "{\"node\":\"north-edge-01\",\"release\":1,\"result\":\"applied\",\"seq\":4}",
+    "detail_json": {
+      "node": "north-edge-01",
+      "release": 1,
+      "result": "applied",
+      "seq": 4
+    }
+  },
+  {
+    "id": 18,
+    "slug": "r050-expand",
+    "at_ms": 1794987138000,
+    "kind": "offer_issued",
+    "detail": "{\"node\":\"north-core-02\",\"release\":1,\"revision\":1,\"seq\":5}",
+    "detail_json": {
+      "node": "north-core-02",
+      "release": 1,
+      "revision": 1,
+      "seq": 5
+    }
+  },
+  {
+    "id": 19,
+    "slug": "r050-expand",
+    "at_ms": 1794987138000,
+    "kind": "receipt_recorded",
+    "detail": "{\"node\":\"north-core-02\",\"release\":1,\"result\":\"applied\",\"seq\":5}",
+    "detail_json": {
+      "node": "north-core-02",
+      "release": 1,
+      "result": "applied",
+      "seq": 5
+    }
+  },
+  {
+    "id": 20,
+    "slug": "r050-expand",
+    "at_ms": 1794987420000,
+    "kind": "release_wide",
+    "detail": "{\"confirmed\":5,\"release\":1,\"required\":5}",
+    "detail_json": {
+      "confirmed": 5,
+      "release": 1,
+      "required": 5
+    }
+  },
+  {
+    "id": 21,
+    "slug": "r050-expand",
+    "at_ms": 1794987480000,
+    "kind": "release_stable",
+    "detail": "{\"confirmed\":5,\"release\":1,\"required\":5}",
+    "detail_json": {
+      "confirmed": 5,
+      "release": 1,
+      "required": 5
+    }
+  },
+  {
+    "id": 22,
+    "slug": "r050-expand",
+    "at_ms": 1794992400000,
+    "kind": "draft_created",
+    "detail": "{\"revision\":2,\"source\":null}",
+    "detail_json": {
+      "revision": 2,
+      "source": null
+    }
+  },
+  {
+    "id": 23,
+    "slug": "r050-expand",
+    "at_ms": 1794992400000,
+    "kind": "revision_sealed",
+    "detail": "{\"checked\":5,\"revision\":2,\"signature\":\"de07051912181b06b82b03a8e82f8824805cb432bf112e0f0cfad9977d7f86ed\"}",
+    "detail_json": {
+      "checked": 5,
+      "revision": 2,
+      "signature": "de07051912181b06b82b03a8e82f8824805cb432bf112e0f0cfad9977d7f86ed"
+    }
+  },
+  {
+    "id": 24,
+    "slug": "r050-expand",
+    "at_ms": 1794992700000,
+    "kind": "release_started",
+    "detail": "{\"release\":2,\"revision\":2,\"total\":5,\"trial\":3}",
+    "detail_json": {
+      "release": 2,
+      "revision": 2,
+      "total": 5,
+      "trial": 3
+    }
+  },
+  {
+    "id": 25,
+    "slug": "r050-expand",
+    "at_ms": 1794993600000,
+    "kind": "subscriber_registered",
+    "detail": "{\"node\":\"east-late-01\",\"tags\":{\"site\":\"east\",\"tier\":\"edge\"},\"wire\":2}",
+    "detail_json": {
+      "node": "east-late-01",
+      "tags": {
+        "site": "east",
+        "tier": "edge"
+      },
+      "wire": 2
+    }
+  },
+  {
+    "id": 26,
+    "slug": "r050-expand",
+    "at_ms": 1794994170000,
+    "kind": "offer_issued",
+    "detail": "{\"node\":\"west-edge-02\",\"release\":2,\"revision\":2,\"seq\":6}",
+    "detail_json": {
+      "node": "west-edge-02",
+      "release": 2,
+      "revision": 2,
+      "seq": 6
+    }
+  },
+  {
+    "id": 27,
+    "slug": "r050-expand",
+    "at_ms": 1794994170000,
+    "kind": "offer_issued",
+    "detail": "{\"node\":\"north-core-02\",\"release\":2,\"revision\":2,\"seq\":7}",
+    "detail_json": {
+      "node": "north-core-02",
+      "release": 2,
+      "revision": 2,
+      "seq": 7
+    }
+  },
+  {
+    "id": 28,
+    "slug": "r050-expand",
+    "at_ms": 1794994190000,
+    "kind": "offer_issued",
+    "detail": "{\"node\":\"south-core-01\",\"release\":2,\"revision\":2,\"seq\":8}",
+    "detail_json": {
+      "node": "south-core-01",
+      "release": 2,
+      "revision": 2,
+      "seq": 8
+    }
+  },
+  {
+    "id": 29,
+    "slug": "r050-expand",
+    "at_ms": 1794994200000,
+    "kind": "receipt_recorded",
+    "detail": "{\"node\":\"west-edge-02\",\"release\":2,\"result\":\"applied\",\"seq\":6}",
+    "detail_json": {
+      "node": "west-edge-02",
+      "release": 2,
+      "result": "applied",
+      "seq": 6
+    }
+  },
+  {
+    "id": 30,
+    "slug": "r050-expand",
+    "at_ms": 1794994200000,
+    "kind": "receipt_recorded",
+    "detail": "{\"node\":\"north-core-02\",\"release\":2,\"result\":\"applied\",\"seq\":7}",
+    "detail_json": {
+      "node": "north-core-02",
+      "release": 2,
+      "result": "applied",
+      "seq": 7
+    }
+  },
+  {
+    "id": 31,
+    "slug": "r050-expand",
+    "at_ms": 1794994200000,
+    "kind": "offer_issued",
+    "detail": "{\"node\":\"east-late-01\",\"release\":1,\"revision\":1,\"seq\":9}",
+    "detail_json": {
+      "node": "east-late-01",
+      "release": 1,
+      "revision": 1,
+      "seq": 9
+    }
+  },
+  {
+    "id": 32,
+    "slug": "r050-expand",
+    "at_ms": 1794994200000,
+    "kind": "receipt_recorded",
+    "detail": "{\"node\":\"east-late-01\",\"release\":1,\"result\":\"applied\",\"seq\":9}",
+    "detail_json": {
+      "node": "east-late-01",
+      "release": 1,
+      "result": "applied",
+      "seq": 9
+    }
+  },
+  {
+    "id": 33,
+    "slug": "r050-expand",
+    "at_ms": 1794994320000,
+    "kind": "offer_expired",
+    "detail": "{\"node\":\"south-core-01\",\"seq\":8}",
+    "detail_json": {
+      "node": "south-core-01",
+      "seq": 8
+    }
+  },
+  {
+    "id": 34,
+    "slug": "r050-expand",
+    "at_ms": 1794994320000,
+    "kind": "offer_issued",
+    "detail": "{\"node\":\"south-core-01\",\"release\":2,\"revision\":2,\"seq\":10}",
+    "detail_json": {
+      "node": "south-core-01",
+      "release": 2,
+      "revision": 2,
+      "seq": 10
+    }
+  },
+  {
+    "id": 35,
+    "slug": "r050-expand",
+    "at_ms": 1794994320000,
+    "kind": "receipt_recorded",
+    "detail": "{\"node\":\"south-core-01\",\"release\":2,\"result\":\"applied\",\"seq\":10}",
+    "detail_json": {
+      "node": "south-core-01",
+      "release": 2,
+      "result": "applied",
+      "seq": 10
+    }
+  },
+  {
+    "id": 36,
+    "slug": "r050-expand",
+    "at_ms": 1794994325000,
+    "kind": "release_wide",
+    "detail": "{\"confirmed\":3,\"release\":2,\"required\":3}",
+    "detail_json": {
+      "confirmed": 3,
+      "release": 2,
+      "required": 3
+    }
+  },
+  {
+    "id": 37,
+    "slug": "r050-expand",
+    "at_ms": 1794994385000,
+    "kind": "offer_issued",
+    "detail": "{\"node\":\"west-edge-01\",\"release\":2,\"revision\":2,\"seq\":11}",
+    "detail_json": {
+      "node": "west-edge-01",
+      "release": 2,
+      "revision": 2,
+      "seq": 11
+    }
+  },
+  {
+    "id": 38,
+    "slug": "r050-expand",
+    "at_ms": 1794994385000,
+    "kind": "receipt_recorded",
+    "detail": "{\"node\":\"west-edge-01\",\"release\":2,\"result\":\"applied\",\"seq\":11}",
+    "detail_json": {
+      "node": "west-edge-01",
+      "release": 2,
+      "result": "applied",
+      "seq": 11
+    }
+  },
+  {
+    "id": 39,
+    "slug": "r050-expand",
+    "at_ms": 1794994386000,
+    "kind": "offer_issued",
+    "detail": "{\"node\":\"north-edge-01\",\"release\":2,\"revision\":2,\"seq\":12}",
+    "detail_json": {
+      "node": "north-edge-01",
+      "release": 2,
+      "revision": 2,
+      "seq": 12
+    }
+  },
+  {
+    "id": 40,
+    "slug": "r050-expand",
+    "at_ms": 1794994386000,
+    "kind": "receipt_recorded",
+    "detail": "{\"node\":\"north-edge-01\",\"release\":2,\"result\":\"applied\",\"seq\":12}",
+    "detail_json": {
+      "node": "north-edge-01",
+      "release": 2,
+      "result": "applied",
+      "seq": 12
+    }
+  },
+  {
+    "id": 41,
+    "slug": "r050-expand",
+    "at_ms": 1794994390000,
+    "kind": "release_stable",
+    "detail": "{\"confirmed\":5,\"release\":2,\"required\":5}",
+    "detail_json": {
+      "confirmed": 5,
+      "release": 2,
+      "required": 5
+    }
+  },
+  {
+    "id": 42,
+    "slug": "r050-expand",
+    "at_ms": 1794994450000,
+    "kind": "offer_issued",
+    "detail": "{\"node\":\"east-late-01\",\"release\":2,\"revision\":2,\"seq\":13}",
+    "detail_json": {
+      "node": "east-late-01",
+      "release": 2,
+      "revision": 2,
+      "seq": 13
+    }
+  },
+  {
+    "id": 43,
+    "slug": "r050-expand",
+    "at_ms": 1794994450000,
+    "kind": "receipt_recorded",
+    "detail": "{\"node\":\"east-late-01\",\"release\":2,\"result\":\"applied\",\"seq\":13}",
+    "detail_json": {
+      "node": "east-late-01",
+      "release": 2,
+      "result": "applied",
+      "seq": 13
+    }
+  }
+]

@@ -1,0 +1,13 @@
+{
+  "case_id": "R050/39TA30GK",
+  "slug": "r050-expand",
+  "note": "仅为本机取证演示生成的订阅端领取密钥，与 state.sqlite3 中的 key_sha256 对应；勿用于真实环境。",
+  "keys": {
+    "west-edge-01": "6cwSuE-iogrqa0QA8PVZJAecI7q9DcR62Sg3taIb",
+    "west-edge-02": "Q3ofFK607WiDh9Y_I0N9xqeXc7UPwpxES8xUfR7V",
+    "south-core-01": "anp3Hzi8aUUruW05FdGNNlZjhhwmaOCtyCzqcFZ-",
+    "north-edge-01": "MZ6ch0T84xNYeydyBgifGqRzHePIuK7XZ5s7--Bu",
+    "north-core-02": "VZTnrq5-I6EypManI5qux7cP5MGtYbRQ5nlKbhne",
+    "east-late-01": "aAtymZasOPmVdHoSI4y3X5i6y-PuRtO_sW0D5h-A"
+  }
+}

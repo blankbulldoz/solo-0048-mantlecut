@@ -26,4 +26,18 @@ python3 -m examples.walkthrough
 
 代理调用 `/agents/<slug>/<node>/pull` 和 `/agents/<slug>/<node>/receipts`，请求携带 `Authorization: Bearer <领取密钥>`。领取响应包含 `seq`、`revision`、`release`、`expires_ms`、`sha256` 及 Base64 制品 `body_b64`。代理核验 Base64 解码后 UTF-8 字节的摘要，应用后以 `seq`、`sha256` 和 `applied` 提交回执，也可提交 `rejected` 和原因。`idle` 表示当前无待应用领取件。
 
+## 取证样本：R050/39TA30GK 扩大被拒
+
+`forensics/` 提供一份别人可复走的值班排查样本：脚本用真实 HTTP 服务与持久 SQLite 重建「两条应用成功 + 一次待确认挤在同一毫秒、事后发布页无阻挡」的现场，并刻意放入一笔同毫秒的跨轮/跨端确认（晚登记端对旧稳态发布的回执），使简讯的两种读法都成立。复走者可沿持久事件号、领取序号与席位/发布外键还原拒绝缺口、应追领取件和事后补齐步骤；证据不足处的结论分级写在诊断记录中。
+
+```sh
+python3 -m forensics.r050_case verify   # 临时目录确定性重建并跑 8 项取证断言
+python3 -m forensics.r050_case build    # 重建 forensics/r050-39ta30gk/ 证据包
+python3 -m forensics.r050_case serve   # 用样本状态启动控制台（默认 127.0.0.1:8796）
+```
+
+- 诊断记录（结论与结论上限）：[`forensics/R050-DIAGNOSTIC.md`](forensics/R050-DIAGNOSTIC.md)
+- 复走手册：[`forensics/README.md`](forensics/README.md)
+- 自动结论单：[`forensics/r050-39ta30gk/evidence/conclusions.md`](forensics/r050-39ta30gk/evidence/conclusions.md)
+
 自动化测试延后。`python3 -m compileall -q mantlecut examples` 执行离线构建检查，场景复走启动真实 HTTP 服务并使用临时 SQLite 状态。

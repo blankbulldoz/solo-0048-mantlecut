@@ -1,0 +1,335 @@
+{
+  "case_id": "R050/39TA30GK",
+  "slug": "r050-expand",
+  "generated_at_utc": "2026-12-02T07:35:12Z",
+  "incident_ms": 1794994200000,
+  "incident_utc": "2026-11-18 09:30:00.000 UTC",
+  "scene_fragments": [
+    {
+      "fragment_id": "F1",
+      "ts_ms": 1794994200000,
+      "ts_utc": "2026-11-18 09:30:00.000 UTC",
+      "source": "duty-chat-export",
+      "kind": "agent_applied",
+      "label": "应用成功",
+      "node": null,
+      "slug": "r050-expand",
+      "release": null,
+      "revision": null,
+      "seq": null,
+      "note": "简讯碎片不带关联键，需用事件簇与领取/回执记录回查"
+    },
+    {
+      "fragment_id": "F2",
+      "ts_ms": 1794994200000,
+      "ts_utc": "2026-11-18 09:30:00.000 UTC",
+      "source": "duty-chat-export",
+      "kind": "agent_applied",
+      "label": "应用成功",
+      "node": null,
+      "slug": "r050-expand",
+      "release": null,
+      "revision": null,
+      "seq": null,
+      "note": "简讯碎片不带关联键，需用事件簇与领取/回执记录回查"
+    },
+    {
+      "fragment_id": "F3",
+      "ts_ms": 1794994200000,
+      "ts_utc": "2026-11-18 09:30:00.000 UTC",
+      "source": "duty-chat-export",
+      "kind": "gate_pending",
+      "label": "待确认",
+      "node": null,
+      "slug": "r050-expand",
+      "release": null,
+      "revision": null,
+      "seq": null,
+      "note": "扩大门槛返回的待确认拦截；产品不把 409 写入 events，需 transcript/快照佐证"
+    }
+  ],
+  "cluster": {
+    "at_ms": 1794994200000,
+    "events_in_order": [
+      {
+        "id": 29,
+        "at_ms": 1794994200000,
+        "kind": "receipt_recorded",
+        "detail": {
+          "node": "west-edge-02",
+          "release": 2,
+          "result": "applied",
+          "seq": 6
+        }
+      },
+      {
+        "id": 30,
+        "at_ms": 1794994200000,
+        "kind": "receipt_recorded",
+        "detail": {
+          "node": "north-core-02",
+          "release": 2,
+          "result": "applied",
+          "seq": 7
+        }
+      },
+      {
+        "id": 31,
+        "at_ms": 1794994200000,
+        "kind": "offer_issued",
+        "detail": {
+          "node": "east-late-01",
+          "release": 1,
+          "revision": 1,
+          "seq": 9
+        }
+      },
+      {
+        "id": 32,
+        "at_ms": 1794994200000,
+        "kind": "receipt_recorded",
+        "detail": {
+          "node": "east-late-01",
+          "release": 1,
+          "result": "applied",
+          "seq": 9
+        }
+      }
+    ],
+    "applied_receipts_at_cluster": [
+      {
+        "receipt_seq": 6,
+        "result": "applied",
+        "received_ms": 1794994200000,
+        "offer_seq": 6,
+        "node": "west-edge-02",
+        "release": 2,
+        "sha256": "62b8bf4b5deed4142ac981412c968d79308e0b54e39dd33c512eaf24ed2c36a1",
+        "issued_ms": 1794994170000,
+        "expires_ms": 1794994290000,
+        "offer_state": "applied",
+        "revision": 2
+      },
+      {
+        "receipt_seq": 7,
+        "result": "applied",
+        "received_ms": 1794994200000,
+        "offer_seq": 7,
+        "node": "north-core-02",
+        "release": 2,
+        "sha256": "85fa8bc815c5a92e41128264192d4d77da1077337e91b9d0cf2273635c7d5bdc",
+        "issued_ms": 1794994170000,
+        "expires_ms": 1794994290000,
+        "offer_state": "applied",
+        "revision": 2
+      },
+      {
+        "receipt_seq": 9,
+        "result": "applied",
+        "received_ms": 1794994200000,
+        "offer_seq": 9,
+        "node": "east-late-01",
+        "release": 1,
+        "sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6",
+        "issued_ms": 1794994200000,
+        "expires_ms": 1794994320000,
+        "offer_state": "applied",
+        "revision": 1
+      }
+    ]
+  },
+  "rejection": {
+    "transcript_exchange_n": 34,
+    "transcript_at_utc": "2026-11-18 09:30:00.000 UTC",
+    "http_status": 409,
+    "error": "receipts_pending",
+    "message": "待确认订阅端：south-core-01",
+    "snapshot_blockers": [
+      "south-core-01"
+    ],
+    "release": 2,
+    "release_stage_at_attempt": "trial"
+  },
+  "missing_confirmation": {
+    "node": "south-core-01",
+    "seat_rank": 1,
+    "seat_trial": true,
+    "wire": 2,
+    "tags": {
+      "site": "south",
+      "tier": "core"
+    },
+    "release": 2,
+    "release_fraction": 60,
+    "revision": 2,
+    "revision_title": "R050 取证版 · 南窗延长",
+    "revision_signature": "de07051912181b06b82b03a8e82f8824805cb432bf112e0f0cfad9977d7f86ed",
+    "revision_sealed_ms": 1794992400000
+  },
+  "chase_offer_at_rejection": {
+    "seq": 8,
+    "node": "south-core-01",
+    "release": 2,
+    "revision": 2,
+    "sha256": "a685cd299c2b8ab34f8848b0605123b92fe4fc911c528b76e58a944933668f5b",
+    "issued_ms": 1794994190000,
+    "issued_utc": "2026-11-18 09:29:50.000 UTC",
+    "expires_ms": 1794994310000,
+    "expires_utc": "2026-11-18 09:31:50.000 UTC",
+    "final_state": "expired",
+    "open_and_valid_at_incident": true,
+    "receipt_for_seq_exists": false,
+    "expired_transition_event_id": 33,
+    "expired_transition_at_utc": "2026-11-18 09:32:00.000 UTC"
+  },
+  "fill_step": {
+    "new_offer_seq": 10,
+    "new_offer_issued_ms": 1794994320000,
+    "new_offer_issued_utc": "2026-11-18 09:32:00.000 UTC",
+    "new_offer_issued_event_id": 34,
+    "sha256": "a685cd299c2b8ab34f8848b0605123b92fe4fc911c528b76e58a944933668f5b",
+    "receipt_seq": 10,
+    "receipt_result": "applied",
+    "receipt_received_ms": 1794994320000,
+    "receipt_received_utc": "2026-11-18 09:32:00.000 UTC",
+    "receipt_event_id": 35,
+    "widen_retry_exchange_n": 37,
+    "widen_retry_at_utc": "2026-11-18 09:32:05.000 UTC"
+  },
+  "mix_in": {
+    "cluster_successes_resolved_round2": [
+      {
+        "node": "west-edge-02",
+        "offer_seq": 6,
+        "receipt_seq": 6,
+        "release": 2,
+        "revision": 2,
+        "sha256": "62b8bf4b5deed4142ac981412c968d79308e0b54e39dd33c512eaf24ed2c36a1"
+      },
+      {
+        "node": "north-core-02",
+        "offer_seq": 7,
+        "receipt_seq": 7,
+        "release": 2,
+        "revision": 2,
+        "sha256": "85fa8bc815c5a92e41128264192d4d77da1077337e91b9d0cf2273635c7d5bdc"
+      }
+    ],
+    "cross_evidence": [
+      {
+        "node": "east-late-01",
+        "offer_seq": 9,
+        "receipt_seq": 9,
+        "release": 1,
+        "revision": 1,
+        "revision_title": "稳态 · 主采集窗口",
+        "sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6"
+      }
+    ],
+    "late_node_registered_ms": 1794993600000,
+    "late_node_registered_utc": "2026-11-18 09:20:00.000 UTC",
+    "r2_started_ms": 1794992700000,
+    "late_node_has_r2_seat": false
+  },
+  "final_state": {
+    "release_1_stage": "stable",
+    "release_2_stage": "stable",
+    "channel_stable_release": 2,
+    "r2_started_ms": 1794992700000,
+    "r2_started_utc": "2026-11-18 09:05:00.000 UTC",
+    "release_2_widened_ms": 1794994325000,
+    "release_2_ended_ms": 1794994390000,
+    "open_offers_remaining": 0,
+    "widen_success_event_id": 36,
+    "widen_success_at_utc": "2026-11-18 09:32:05.000 UTC",
+    "settle_event_id": 41,
+    "settle_at_utc": "2026-11-18 09:33:10.000 UTC"
+  },
+  "candidate_bare_brief_mappings": [
+    {
+      "success_offer_seqs": [
+        6,
+        7
+      ],
+      "timestamp_consistent": true,
+      "note": "裸简讯只有时间戳与‘应用成功’字样，任意两枚同毫秒回执都无法在简讯层排除"
+    },
+    {
+      "success_offer_seqs": [
+        6,
+        9
+      ],
+      "timestamp_consistent": true,
+      "note": "裸简讯只有时间戳与‘应用成功’字样，任意两枚同毫秒回执都无法在简讯层排除"
+    },
+    {
+      "success_offer_seqs": [
+        7,
+        9
+      ],
+      "timestamp_consistent": true,
+      "note": "裸简讯只有时间戳与‘应用成功’字样，任意两枚同毫秒回执都无法在简讯层排除"
+    }
+  ],
+  "certainty_limits": {
+    "directly_evidenced": [
+      "events 表按持久事件号 id 给出的全部操作次序与 at_ms 毫秒戳",
+      "offers / receipts / seats / releases 的外键绑定（回执绑定领取 seq、领取绑定发布与 SHA-256）",
+      "transcript 中那次 POST .../releases/2/widen 的 409 receipts_pending 响应与拒绝前 GET 门槛快照"
+    ],
+    "reconstructed_inference": [
+      "把简讯两枚无关联键的‘应用成功’碎片对应到事件簇中的具体回执：由 R2 试发门槛与席位表唯一收敛到 A/B",
+      "M 旧件 m1 在拒绝时刻仍为有效 open 领取件：其状态转 expired 的事件发生在 T_FIX，且 expires_ms 晚于 T_INC",
+      "发布页现在的确认由 T_FIX 的补领新件 m2 + applied 回执补齐，而非同毫秒簇里的任何记录"
+    ],
+    "not_establishable": [
+      "真实生产环境中那次 409 的独立服务端留痕：mantlecut.rollout.advance 在门槛失败时先抛错、不写 events，服务也不持久化访问日志；本样本的 409 证据来自复走客户端 transcript",
+      "值班简讯的发送来源、导出完整性与时间戳时钟同源性（仓库内无外部日志/签名可核）",
+      "M 端当时未提交回执的 agent 侧原因（未调度/网络/人工），服务端只能证明回执未到达",
+      "毫秒同值内的真实物理先后；同毫秒次序只能借 events.id 与 offers.seq 推断",
+      "本样本为脚本编排的合成重建：它证明该表象可由哪些记录造成并可被还原，不等同于对某条真实历史值班记录的取证结论"
+    ]
+  },
+  "checks": [
+    {
+      "name": "scene_fragments_are_three_same_ms",
+      "ok": true,
+      "detail": "两枚应用成功 + 一枚待确认，时间戳全部等于事件簇时刻"
+    },
+    {
+      "name": "same_ms_cluster_has_three_applied_receipts",
+      "ok": true,
+      "detail": "T_INC 同毫秒存在 3 笔 applied 回执（本轮 2 + 跨轮/端 1）"
+    },
+    {
+      "name": "rejection_409_receipts_pending",
+      "ok": true,
+      "detail": "transcript #34 记录 409；门槛快照 blockers=['south-core-01']"
+    },
+    {
+      "name": "missing_is_frozen_trial_seat_for_revision_2",
+      "ok": true,
+      "detail": "缺失端 south-core-01 是发布 #2（版本 #2《R050 取证版 · 南窗延长》）rank1 试发席"
+    },
+    {
+      "name": "chaseable_offer_existed_at_rejection",
+      "ok": true,
+      "detail": "领取件 #8 在拒绝时刻 open 且未过期、无回执，最终于 2026-11-18 09:32:00.000 UTC 转 expired"
+    },
+    {
+      "name": "visible_confirmation_filled_by_reissue_receipt",
+      "ok": true,
+      "detail": "新件 #10 的 applied 回执事件 #35 补齐 M 确认，其后事件 #36 扩大成功"
+    },
+    {
+      "name": "cross_round_endpoint_mixin_identified",
+      "ok": true,
+      "detail": "混入回执来自 east-late-01 对发布 #1/版本 #1；该端 2026-11-18 09:20:00.000 UTC 登记，晚于 R2 启动 2026-11-18 09:05:00.000 UTC，R2 无席位"
+    },
+    {
+      "name": "final_release_page_has_no_blocker",
+      "ok": true,
+      "detail": "发布 #2 终态 stable，稳态指针=2，残留 open 领取件=0"
+    }
+  ]
+}
