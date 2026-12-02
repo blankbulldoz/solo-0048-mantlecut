@@ -1,0 +1,13 @@
+{
+  "agent_version": "ridge-agent-demo/1.4.0",
+  "applied_at_ms": 1760000130700,
+  "local_package": "site/local_packages/r056/south-s3-r2-seq0012.bin",
+  "node": "south-s3",
+  "note": "演示代理核验字节摘要后写入本机运行配置的应用记录",
+  "record_kind": "agent-local-apply",
+  "release": 2,
+  "result": "applied",
+  "revision": 2,
+  "seq": 12,
+  "sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6"
+}

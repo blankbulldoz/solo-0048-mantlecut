@@ -1,0 +1,1078 @@
+{
+  "channels": [
+    {
+      "slug": "r056-ridge",
+      "stable_release": 1,
+      "title": "脊线采集 · R056 本轮装机验收轮（演示实例）"
+    }
+  ],
+  "events": [
+    {
+      "at_ms": 1760000000000,
+      "detail": {},
+      "id": 1,
+      "kind": "channel_created",
+      "slug": "r056-ridge"
+    },
+    {
+      "at_ms": 1760000000000,
+      "detail": {
+        "node": "west-w1",
+        "tags": {
+          "site": "west",
+          "tier": "edge"
+        },
+        "wire": 2
+      },
+      "id": 2,
+      "kind": "subscriber_registered",
+      "slug": "r056-ridge"
+    },
+    {
+      "at_ms": 1760000000000,
+      "detail": {
+        "node": "west-w2",
+        "tags": {
+          "site": "west",
+          "tier": "edge"
+        },
+        "wire": 1
+      },
+      "id": 3,
+      "kind": "subscriber_registered",
+      "slug": "r056-ridge"
+    },
+    {
+      "at_ms": 1760000000000,
+      "detail": {
+        "node": "south-s3",
+        "tags": {
+          "site": "south",
+          "tier": "core"
+        },
+        "wire": 2
+      },
+      "id": 4,
+      "kind": "subscriber_registered",
+      "slug": "r056-ridge"
+    },
+    {
+      "at_ms": 1760000000000,
+      "detail": {
+        "node": "south-s4",
+        "tags": {
+          "site": "south",
+          "tier": "core"
+        },
+        "wire": 1
+      },
+      "id": 5,
+      "kind": "subscriber_registered",
+      "slug": "r056-ridge"
+    },
+    {
+      "at_ms": 1760000000000,
+      "detail": {
+        "node": "north-n5",
+        "tags": {
+          "site": "north",
+          "tier": "edge"
+        },
+        "wire": 2
+      },
+      "id": 6,
+      "kind": "subscriber_registered",
+      "slug": "r056-ridge"
+    },
+    {
+      "at_ms": 1760000000000,
+      "detail": {
+        "node": "north-n6",
+        "tags": {
+          "site": "north",
+          "tier": "edge"
+        },
+        "wire": 2
+      },
+      "id": 7,
+      "kind": "subscriber_registered",
+      "slug": "r056-ridge"
+    },
+    {
+      "at_ms": 1760000000000,
+      "detail": {
+        "revision": 1,
+        "source": null
+      },
+      "id": 8,
+      "kind": "draft_created",
+      "slug": "r056-ridge"
+    },
+    {
+      "at_ms": 1760000000000,
+      "detail": {
+        "checked": 6,
+        "revision": 1,
+        "signature": "51db3ef3e2fa67564e0f646499c4c69cfa6b2c84865ea3442c9f17c3f167684b"
+      },
+      "id": 9,
+      "kind": "revision_sealed",
+      "slug": "r056-ridge"
+    },
+    {
+      "at_ms": 1760000010000,
+      "detail": {
+        "release": 1,
+        "revision": 1,
+        "total": 6,
+        "trial": 6
+      },
+      "id": 10,
+      "kind": "release_started",
+      "slug": "r056-ridge"
+    },
+    {
+      "at_ms": 1760000010000,
+      "detail": {
+        "node": "west-w1",
+        "release": 1,
+        "revision": 1,
+        "seq": 1
+      },
+      "id": 11,
+      "kind": "offer_issued",
+      "slug": "r056-ridge"
+    },
+    {
+      "at_ms": 1760000012000,
+      "detail": {
+        "node": "west-w1",
+        "release": 1,
+        "result": "applied",
+        "seq": 1
+      },
+      "id": 12,
+      "kind": "receipt_recorded",
+      "slug": "r056-ridge"
+    },
+    {
+      "at_ms": 1760000012000,
+      "detail": {
+        "node": "west-w2",
+        "release": 1,
+        "revision": 1,
+        "seq": 2
+      },
+      "id": 13,
+      "kind": "offer_issued",
+      "slug": "r056-ridge"
+    },
+    {
+      "at_ms": 1760000016000,
+      "detail": {
+        "node": "west-w2",
+        "release": 1,
+        "result": "applied",
+        "seq": 2
+      },
+      "id": 14,
+      "kind": "receipt_recorded",
+      "slug": "r056-ridge"
+    },
+    {
+      "at_ms": 1760000016000,
+      "detail": {
+        "node": "south-s3",
+        "release": 1,
+        "revision": 1,
+        "seq": 3
+      },
+      "id": 15,
+      "kind": "offer_issued",
+      "slug": "r056-ridge"
+    },
+    {
+      "at_ms": 1760000020000,
+      "detail": {
+        "node": "south-s3",
+        "release": 1,
+        "result": "applied",
+        "seq": 3
+      },
+      "id": 16,
+      "kind": "receipt_recorded",
+      "slug": "r056-ridge"
+    },
+    {
+      "at_ms": 1760000020000,
+      "detail": {
+        "node": "south-s4",
+        "release": 1,
+        "revision": 1,
+        "seq": 4
+      },
+      "id": 17,
+      "kind": "offer_issued",
+      "slug": "r056-ridge"
+    },
+    {
+      "at_ms": 1760000024000,
+      "detail": {
+        "node": "south-s4",
+        "release": 1,
+        "result": "applied",
+        "seq": 4
+      },
+      "id": 18,
+      "kind": "receipt_recorded",
+      "slug": "r056-ridge"
+    },
+    {
+      "at_ms": 1760000024000,
+      "detail": {
+        "node": "north-n5",
+        "release": 1,
+        "revision": 1,
+        "seq": 5
+      },
+      "id": 19,
+      "kind": "offer_issued",
+      "slug": "r056-ridge"
+    },
+    {
+      "at_ms": 1760000028000,
+      "detail": {
+        "node": "north-n5",
+        "release": 1,
+        "result": "applied",
+        "seq": 5
+      },
+      "id": 20,
+      "kind": "receipt_recorded",
+      "slug": "r056-ridge"
+    },
+    {
+      "at_ms": 1760000028000,
+      "detail": {
+        "node": "north-n6",
+        "release": 1,
+        "revision": 1,
+        "seq": 6
+      },
+      "id": 21,
+      "kind": "offer_issued",
+      "slug": "r056-ridge"
+    },
+    {
+      "at_ms": 1760000032000,
+      "detail": {
+        "node": "north-n6",
+        "release": 1,
+        "result": "applied",
+        "seq": 6
+      },
+      "id": 22,
+      "kind": "receipt_recorded",
+      "slug": "r056-ridge"
+    },
+    {
+      "at_ms": 1760000030000,
+      "detail": {
+        "confirmed": 6,
+        "release": 1,
+        "required": 6
+      },
+      "id": 23,
+      "kind": "release_wide",
+      "slug": "r056-ridge"
+    },
+    {
+      "at_ms": 1760000031000,
+      "detail": {
+        "confirmed": 6,
+        "release": 1,
+        "required": 6
+      },
+      "id": 24,
+      "kind": "release_stable",
+      "slug": "r056-ridge"
+    },
+    {
+      "at_ms": 1760000040000,
+      "detail": {
+        "revision": 2,
+        "source": null
+      },
+      "id": 25,
+      "kind": "draft_created",
+      "slug": "r056-ridge"
+    },
+    {
+      "at_ms": 1760000041000,
+      "detail": {
+        "checked": 6,
+        "revision": 2,
+        "signature": "1d4802e898587a6ff28d57d638ed53dcd3a2252fbed97e207b880a1200d5b3be"
+      },
+      "id": 26,
+      "kind": "revision_sealed",
+      "slug": "r056-ridge"
+    },
+    {
+      "at_ms": 1760000120000,
+      "detail": {
+        "release": 2,
+        "revision": 2,
+        "total": 6,
+        "trial": 6
+      },
+      "id": 27,
+      "kind": "release_started",
+      "slug": "r056-ridge"
+    },
+    {
+      "at_ms": 1760000120000,
+      "detail": {
+        "node": "west-w1",
+        "release": 2,
+        "revision": 2,
+        "seq": 7
+      },
+      "id": 28,
+      "kind": "offer_issued",
+      "slug": "r056-ridge"
+    },
+    {
+      "at_ms": 1760000122000,
+      "detail": {
+        "node": "west-w1",
+        "release": 2,
+        "result": "applied",
+        "seq": 7
+      },
+      "id": 29,
+      "kind": "receipt_recorded",
+      "slug": "r056-ridge"
+    },
+    {
+      "at_ms": 1760000122000,
+      "detail": {
+        "node": "west-w2",
+        "release": 2,
+        "revision": 2,
+        "seq": 8
+      },
+      "id": 30,
+      "kind": "offer_issued",
+      "slug": "r056-ridge"
+    },
+    {
+      "at_ms": 1760000124000,
+      "detail": {
+        "node": "west-w2",
+        "release": 2,
+        "result": "applied",
+        "seq": 8
+      },
+      "id": 31,
+      "kind": "receipt_recorded",
+      "slug": "r056-ridge"
+    },
+    {
+      "at_ms": 1760000124500,
+      "detail": {
+        "node": "north-n5",
+        "release": 2,
+        "revision": 2,
+        "seq": 9
+      },
+      "id": 32,
+      "kind": "offer_issued",
+      "slug": "r056-ridge"
+    },
+    {
+      "at_ms": 1760000126000,
+      "detail": {
+        "node": "north-n5",
+        "release": 2,
+        "result": "applied",
+        "seq": 9
+      },
+      "id": 33,
+      "kind": "receipt_recorded",
+      "slug": "r056-ridge"
+    },
+    {
+      "at_ms": 1760000126000,
+      "detail": {
+        "node": "north-n6",
+        "release": 2,
+        "revision": 2,
+        "seq": 10
+      },
+      "id": 34,
+      "kind": "offer_issued",
+      "slug": "r056-ridge"
+    },
+    {
+      "at_ms": 1760000126000,
+      "detail": {
+        "node": "south-s4",
+        "release": 2,
+        "revision": 2,
+        "seq": 11
+      },
+      "id": 35,
+      "kind": "offer_issued",
+      "slug": "r056-ridge"
+    },
+    {
+      "at_ms": 1760000129000,
+      "detail": {
+        "node": "south-s4",
+        "release": 2,
+        "result": "applied",
+        "seq": 11
+      },
+      "id": 36,
+      "kind": "receipt_recorded",
+      "slug": "r056-ridge"
+    },
+    {
+      "at_ms": 1760000129000,
+      "detail": {
+        "node": "south-s3",
+        "release": 2,
+        "revision": 2,
+        "seq": 12
+      },
+      "id": 37,
+      "kind": "offer_issued",
+      "slug": "r056-ridge"
+    },
+    {
+      "at_ms": 1760000131000,
+      "detail": {
+        "node": "south-s3",
+        "release": 2,
+        "result": "applied",
+        "seq": 12
+      },
+      "id": 38,
+      "kind": "receipt_recorded",
+      "slug": "r056-ridge"
+    },
+    {
+      "at_ms": 1760000131000,
+      "detail": {
+        "confirmed": 5,
+        "release": 2,
+        "required": 6
+      },
+      "id": 39,
+      "kind": "release_withdrawn",
+      "slug": "r056-ridge"
+    },
+    {
+      "at_ms": 1760000200000,
+      "detail": {
+        "node": "north-n6",
+        "release": 1,
+        "revision": 1,
+        "seq": 13
+      },
+      "id": 40,
+      "kind": "offer_issued",
+      "slug": "r056-ridge"
+    },
+    {
+      "at_ms": 1760000201000,
+      "detail": {
+        "node": "north-n6",
+        "release": 1,
+        "result": "applied",
+        "seq": 13
+      },
+      "id": 41,
+      "kind": "receipt_recorded",
+      "slug": "r056-ridge"
+    }
+  ],
+  "evidence_kind": "platform-warehouse-export",
+  "exported_from": "warehouse_state_post_addendum.sqlite3",
+  "note": "平台仓库服务记录：领取(offers)、回执(receipts)、撤回(releases.stage=withdrawn)、持久审计事件(events.id 为持久事件序号)。密钥仅存 key_sha256。",
+  "offers": [
+    {
+      "expires_ms": 1760000610000,
+      "issued_ms": 1760000010000,
+      "node": "west-w1",
+      "payload_bytes": 119,
+      "payload_file": "packages/offer-0001.bin",
+      "payload_sha256_recomputed": "62b8bf4b5deed4142ac981412c968d79308e0b54e39dd33c512eaf24ed2c36a1",
+      "receipt": {
+        "reason": null,
+        "received_ms": 1760000012000,
+        "result": "applied",
+        "seq": 1,
+        "sha256": "62b8bf4b5deed4142ac981412c968d79308e0b54e39dd33c512eaf24ed2c36a1"
+      },
+      "release": 1,
+      "seq": 1,
+      "sha256": "62b8bf4b5deed4142ac981412c968d79308e0b54e39dd33c512eaf24ed2c36a1",
+      "slug": "r056-ridge",
+      "state": "applied"
+    },
+    {
+      "expires_ms": 1760000612000,
+      "issued_ms": 1760000012000,
+      "node": "west-w2",
+      "payload_bytes": 91,
+      "payload_file": "packages/offer-0002.bin",
+      "payload_sha256_recomputed": "71ed50fa9fddab0add62cbdb59b241cbb2506894905f92976ec5d11c258db866",
+      "receipt": {
+        "reason": null,
+        "received_ms": 1760000016000,
+        "result": "applied",
+        "seq": 2,
+        "sha256": "71ed50fa9fddab0add62cbdb59b241cbb2506894905f92976ec5d11c258db866"
+      },
+      "release": 1,
+      "seq": 2,
+      "sha256": "71ed50fa9fddab0add62cbdb59b241cbb2506894905f92976ec5d11c258db866",
+      "slug": "r056-ridge",
+      "state": "applied"
+    },
+    {
+      "expires_ms": 1760000616000,
+      "issued_ms": 1760000016000,
+      "node": "south-s3",
+      "payload_bytes": 120,
+      "payload_file": "packages/offer-0003.bin",
+      "payload_sha256_recomputed": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6",
+      "receipt": {
+        "reason": null,
+        "received_ms": 1760000020000,
+        "result": "applied",
+        "seq": 3,
+        "sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6"
+      },
+      "release": 1,
+      "seq": 3,
+      "sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6",
+      "slug": "r056-ridge",
+      "state": "applied"
+    },
+    {
+      "expires_ms": 1760000620000,
+      "issued_ms": 1760000020000,
+      "node": "south-s4",
+      "payload_bytes": 92,
+      "payload_file": "packages/offer-0004.bin",
+      "payload_sha256_recomputed": "595a22f7e5dea30f0819fe9316a37c108604931dca6de22a44674cd3ab0b2150",
+      "receipt": {
+        "reason": null,
+        "received_ms": 1760000024000,
+        "result": "applied",
+        "seq": 4,
+        "sha256": "595a22f7e5dea30f0819fe9316a37c108604931dca6de22a44674cd3ab0b2150"
+      },
+      "release": 1,
+      "seq": 4,
+      "sha256": "595a22f7e5dea30f0819fe9316a37c108604931dca6de22a44674cd3ab0b2150",
+      "slug": "r056-ridge",
+      "state": "applied"
+    },
+    {
+      "expires_ms": 1760000624000,
+      "issued_ms": 1760000024000,
+      "node": "north-n5",
+      "payload_bytes": 120,
+      "payload_file": "packages/offer-0005.bin",
+      "payload_sha256_recomputed": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6",
+      "receipt": {
+        "reason": null,
+        "received_ms": 1760000028000,
+        "result": "applied",
+        "seq": 5,
+        "sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6"
+      },
+      "release": 1,
+      "seq": 5,
+      "sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6",
+      "slug": "r056-ridge",
+      "state": "applied"
+    },
+    {
+      "expires_ms": 1760000628000,
+      "issued_ms": 1760000028000,
+      "node": "north-n6",
+      "payload_bytes": 120,
+      "payload_file": "packages/offer-0006.bin",
+      "payload_sha256_recomputed": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6",
+      "receipt": {
+        "reason": null,
+        "received_ms": 1760000032000,
+        "result": "applied",
+        "seq": 6,
+        "sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6"
+      },
+      "release": 1,
+      "seq": 6,
+      "sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6",
+      "slug": "r056-ridge",
+      "state": "applied"
+    },
+    {
+      "expires_ms": 1760000720000,
+      "issued_ms": 1760000120000,
+      "node": "west-w1",
+      "payload_bytes": 119,
+      "payload_file": "packages/offer-0007.bin",
+      "payload_sha256_recomputed": "62b8bf4b5deed4142ac981412c968d79308e0b54e39dd33c512eaf24ed2c36a1",
+      "receipt": {
+        "reason": null,
+        "received_ms": 1760000122000,
+        "result": "applied",
+        "seq": 7,
+        "sha256": "62b8bf4b5deed4142ac981412c968d79308e0b54e39dd33c512eaf24ed2c36a1"
+      },
+      "release": 2,
+      "seq": 7,
+      "sha256": "62b8bf4b5deed4142ac981412c968d79308e0b54e39dd33c512eaf24ed2c36a1",
+      "slug": "r056-ridge",
+      "state": "applied"
+    },
+    {
+      "expires_ms": 1760000722000,
+      "issued_ms": 1760000122000,
+      "node": "west-w2",
+      "payload_bytes": 91,
+      "payload_file": "packages/offer-0008.bin",
+      "payload_sha256_recomputed": "71ed50fa9fddab0add62cbdb59b241cbb2506894905f92976ec5d11c258db866",
+      "receipt": {
+        "reason": null,
+        "received_ms": 1760000124000,
+        "result": "applied",
+        "seq": 8,
+        "sha256": "71ed50fa9fddab0add62cbdb59b241cbb2506894905f92976ec5d11c258db866"
+      },
+      "release": 2,
+      "seq": 8,
+      "sha256": "71ed50fa9fddab0add62cbdb59b241cbb2506894905f92976ec5d11c258db866",
+      "slug": "r056-ridge",
+      "state": "applied"
+    },
+    {
+      "expires_ms": 1760000724500,
+      "issued_ms": 1760000124500,
+      "node": "north-n5",
+      "payload_bytes": 121,
+      "payload_file": "packages/offer-0009.bin",
+      "payload_sha256_recomputed": "bfec9b2b35e9540ae5edc3747e1908ce92d715f911f09dbc5ad70039fa99791a",
+      "receipt": {
+        "reason": null,
+        "received_ms": 1760000126000,
+        "result": "applied",
+        "seq": 9,
+        "sha256": "bfec9b2b35e9540ae5edc3747e1908ce92d715f911f09dbc5ad70039fa99791a"
+      },
+      "release": 2,
+      "seq": 9,
+      "sha256": "bfec9b2b35e9540ae5edc3747e1908ce92d715f911f09dbc5ad70039fa99791a",
+      "slug": "r056-ridge",
+      "state": "applied"
+    },
+    {
+      "expires_ms": 1760000726000,
+      "issued_ms": 1760000126000,
+      "node": "north-n6",
+      "payload_bytes": 121,
+      "payload_file": "packages/offer-0010.bin",
+      "payload_sha256_recomputed": "bfec9b2b35e9540ae5edc3747e1908ce92d715f911f09dbc5ad70039fa99791a",
+      "receipt": null,
+      "release": 2,
+      "seq": 10,
+      "sha256": "bfec9b2b35e9540ae5edc3747e1908ce92d715f911f09dbc5ad70039fa99791a",
+      "slug": "r056-ridge",
+      "state": "superseded"
+    },
+    {
+      "expires_ms": 1760000726000,
+      "issued_ms": 1760000126000,
+      "node": "south-s4",
+      "payload_bytes": 92,
+      "payload_file": "packages/offer-0011.bin",
+      "payload_sha256_recomputed": "595a22f7e5dea30f0819fe9316a37c108604931dca6de22a44674cd3ab0b2150",
+      "receipt": {
+        "reason": null,
+        "received_ms": 1760000129000,
+        "result": "applied",
+        "seq": 11,
+        "sha256": "595a22f7e5dea30f0819fe9316a37c108604931dca6de22a44674cd3ab0b2150"
+      },
+      "release": 2,
+      "seq": 11,
+      "sha256": "595a22f7e5dea30f0819fe9316a37c108604931dca6de22a44674cd3ab0b2150",
+      "slug": "r056-ridge",
+      "state": "applied"
+    },
+    {
+      "expires_ms": 1760000729000,
+      "issued_ms": 1760000129000,
+      "node": "south-s3",
+      "payload_bytes": 120,
+      "payload_file": "packages/offer-0012.bin",
+      "payload_sha256_recomputed": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6",
+      "receipt": {
+        "reason": null,
+        "received_ms": 1760000131000,
+        "result": "applied",
+        "seq": 12,
+        "sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6"
+      },
+      "release": 2,
+      "seq": 12,
+      "sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6",
+      "slug": "r056-ridge",
+      "state": "applied"
+    },
+    {
+      "expires_ms": 1760000800000,
+      "issued_ms": 1760000200000,
+      "node": "north-n6",
+      "payload_bytes": 120,
+      "payload_file": "packages/offer-0013.bin",
+      "payload_sha256_recomputed": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6",
+      "receipt": {
+        "reason": null,
+        "received_ms": 1760000201000,
+        "result": "applied",
+        "seq": 13,
+        "sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6"
+      },
+      "release": 1,
+      "seq": 13,
+      "sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6",
+      "slug": "r056-ridge",
+      "state": "applied"
+    }
+  ],
+  "receipts": [
+    {
+      "reason": null,
+      "received_ms": 1760000012000,
+      "result": "applied",
+      "seq": 1,
+      "sha256": "62b8bf4b5deed4142ac981412c968d79308e0b54e39dd33c512eaf24ed2c36a1"
+    },
+    {
+      "reason": null,
+      "received_ms": 1760000016000,
+      "result": "applied",
+      "seq": 2,
+      "sha256": "71ed50fa9fddab0add62cbdb59b241cbb2506894905f92976ec5d11c258db866"
+    },
+    {
+      "reason": null,
+      "received_ms": 1760000020000,
+      "result": "applied",
+      "seq": 3,
+      "sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6"
+    },
+    {
+      "reason": null,
+      "received_ms": 1760000024000,
+      "result": "applied",
+      "seq": 4,
+      "sha256": "595a22f7e5dea30f0819fe9316a37c108604931dca6de22a44674cd3ab0b2150"
+    },
+    {
+      "reason": null,
+      "received_ms": 1760000028000,
+      "result": "applied",
+      "seq": 5,
+      "sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6"
+    },
+    {
+      "reason": null,
+      "received_ms": 1760000032000,
+      "result": "applied",
+      "seq": 6,
+      "sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6"
+    },
+    {
+      "reason": null,
+      "received_ms": 1760000122000,
+      "result": "applied",
+      "seq": 7,
+      "sha256": "62b8bf4b5deed4142ac981412c968d79308e0b54e39dd33c512eaf24ed2c36a1"
+    },
+    {
+      "reason": null,
+      "received_ms": 1760000124000,
+      "result": "applied",
+      "seq": 8,
+      "sha256": "71ed50fa9fddab0add62cbdb59b241cbb2506894905f92976ec5d11c258db866"
+    },
+    {
+      "reason": null,
+      "received_ms": 1760000126000,
+      "result": "applied",
+      "seq": 9,
+      "sha256": "bfec9b2b35e9540ae5edc3747e1908ce92d715f911f09dbc5ad70039fa99791a"
+    },
+    {
+      "reason": null,
+      "received_ms": 1760000129000,
+      "result": "applied",
+      "seq": 11,
+      "sha256": "595a22f7e5dea30f0819fe9316a37c108604931dca6de22a44674cd3ab0b2150"
+    },
+    {
+      "reason": null,
+      "received_ms": 1760000131000,
+      "result": "applied",
+      "seq": 12,
+      "sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6"
+    },
+    {
+      "reason": null,
+      "received_ms": 1760000201000,
+      "result": "applied",
+      "seq": 13,
+      "sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6"
+    }
+  ],
+  "releases": [
+    {
+      "ended_ms": 1760000031000,
+      "fraction": 100,
+      "id": 1,
+      "revision": 1,
+      "slug": "r056-ridge",
+      "stage": "stable",
+      "started_ms": 1760000010000,
+      "widened_ms": 1760000030000
+    },
+    {
+      "ended_ms": 1760000131000,
+      "fraction": 100,
+      "id": 2,
+      "revision": 2,
+      "slug": "r056-ridge",
+      "stage": "withdrawn",
+      "started_ms": 1760000120000,
+      "widened_ms": null
+    }
+  ],
+  "revisions": [
+    {
+      "base": {
+        "burst": 24,
+        "flush_ms": 8000,
+        "inflight": 64,
+        "poll_ms": 2000,
+        "sampling": 100,
+        "upstream": "collector-main"
+      },
+      "generation": 1,
+      "id": 1,
+      "layers": [
+        {
+          "id": "west-sampling",
+          "patch": {
+            "sampling": 70
+          },
+          "priority": 10,
+          "when": {
+            "site": "west"
+          }
+        }
+      ],
+      "sealed_ms": 1760000000000,
+      "signature": "51db3ef3e2fa67564e0f646499c4c69cfa6b2c84865ea3442c9f17c3f167684b",
+      "slug": "r056-ridge",
+      "source_id": null,
+      "title": "稳态 · 脊线主采集窗口（R055 基线）"
+    },
+    {
+      "base": {
+        "burst": 24,
+        "flush_ms": 8000,
+        "inflight": 64,
+        "poll_ms": 2000,
+        "sampling": 100,
+        "upstream": "collector-main"
+      },
+      "generation": 1,
+      "id": 2,
+      "layers": [
+        {
+          "id": "west-sampling",
+          "patch": {
+            "sampling": 70
+          },
+          "priority": 10,
+          "when": {
+            "site": "west"
+          }
+        },
+        {
+          "id": "north-window-r056",
+          "patch": {
+            "burst": 32,
+            "flush_ms": 12000
+          },
+          "priority": 20,
+          "when": {
+            "site": "north"
+          }
+        }
+      ],
+      "sealed_ms": 1760000041000,
+      "signature": "1d4802e898587a6ff28d57d638ed53dcd3a2252fbed97e207b880a1200d5b3be",
+      "slug": "r056-ridge",
+      "source_id": null,
+      "title": "R056 候选 · 北区批量窗口"
+    }
+  ],
+  "round": "R056",
+  "schema": "r056-handoff/1",
+  "seats": [
+    {
+      "node": "north-n6",
+      "rank": 1,
+      "release": 1,
+      "slug": "r056-ridge",
+      "trial": 1
+    },
+    {
+      "node": "south-s3",
+      "rank": 2,
+      "release": 1,
+      "slug": "r056-ridge",
+      "trial": 1
+    },
+    {
+      "node": "north-n5",
+      "rank": 3,
+      "release": 1,
+      "slug": "r056-ridge",
+      "trial": 1
+    },
+    {
+      "node": "west-w2",
+      "rank": 4,
+      "release": 1,
+      "slug": "r056-ridge",
+      "trial": 1
+    },
+    {
+      "node": "west-w1",
+      "rank": 5,
+      "release": 1,
+      "slug": "r056-ridge",
+      "trial": 1
+    },
+    {
+      "node": "south-s4",
+      "rank": 6,
+      "release": 1,
+      "slug": "r056-ridge",
+      "trial": 1
+    },
+    {
+      "node": "west-w1",
+      "rank": 1,
+      "release": 2,
+      "slug": "r056-ridge",
+      "trial": 1
+    },
+    {
+      "node": "north-n6",
+      "rank": 2,
+      "release": 2,
+      "slug": "r056-ridge",
+      "trial": 1
+    },
+    {
+      "node": "south-s4",
+      "rank": 3,
+      "release": 2,
+      "slug": "r056-ridge",
+      "trial": 1
+    },
+    {
+      "node": "south-s3",
+      "rank": 4,
+      "release": 2,
+      "slug": "r056-ridge",
+      "trial": 1
+    },
+    {
+      "node": "north-n5",
+      "rank": 5,
+      "release": 2,
+      "slug": "r056-ridge",
+      "trial": 1
+    },
+    {
+      "node": "west-w2",
+      "rank": 6,
+      "release": 2,
+      "slug": "r056-ridge",
+      "trial": 1
+    }
+  ],
+  "slug": "r056-ridge",
+  "subscribers": [
+    {
+      "key_sha256": "9bec67a7daaf8aaaa8cb5f78a7981daf071dc086534aaa26e71804fa87a08a57",
+      "node": "north-n5",
+      "paused": 0,
+      "slug": "r056-ridge",
+      "tags": "{\"site\":\"north\",\"tier\":\"edge\"}",
+      "wire": 2
+    },
+    {
+      "key_sha256": "83e2c3abc88010e263d94e750a364026360c47f861ff4f4e2c8a3b3b7496e25c",
+      "node": "north-n6",
+      "paused": 0,
+      "slug": "r056-ridge",
+      "tags": "{\"site\":\"north\",\"tier\":\"edge\"}",
+      "wire": 2
+    },
+    {
+      "key_sha256": "ff738d3ad28fe7e2809f7c8816e31d0b0fd94c766d18bb9463477077eee90d10",
+      "node": "south-s3",
+      "paused": 0,
+      "slug": "r056-ridge",
+      "tags": "{\"site\":\"south\",\"tier\":\"core\"}",
+      "wire": 2
+    },
+    {
+      "key_sha256": "153cb4edcb0b201c96bde86efa392cd86656d88ec23d1dbfec66537363cb2d92",
+      "node": "south-s4",
+      "paused": 0,
+      "slug": "r056-ridge",
+      "tags": "{\"site\":\"south\",\"tier\":\"core\"}",
+      "wire": 1
+    },
+    {
+      "key_sha256": "8fc1df7426284f507915d37af2e2d931f09ce02bcd8b45111d07d755414458cc",
+      "node": "west-w1",
+      "paused": 0,
+      "slug": "r056-ridge",
+      "tags": "{\"site\":\"west\",\"tier\":\"edge\"}",
+      "wire": 2
+    },
+    {
+      "key_sha256": "c541afd1c877c15352a030b8feddee9bf2015d477ccfb9e366441446f08215fa",
+      "node": "west-w2",
+      "paused": 0,
+      "slug": "r056-ridge",
+      "tags": "{\"site\":\"west\",\"tier\":\"edge\"}",
+      "wire": 1
+    }
+  ]
+}

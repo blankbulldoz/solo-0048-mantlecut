@@ -1,0 +1,189 @@
+{
+  "channel_slug": "r056-ridge",
+  "claim_scope": "R056 候选发布（release=2）冻结席位 6 台的实际装机",
+  "document_kind": "site-installation-manifest",
+  "items": [
+    {
+      "agent_version": "ridge-agent-demo/1.4.0",
+      "claim": "installed",
+      "claimed_offer_seq": 7,
+      "claimed_release": 2,
+      "claimed_revision": 2,
+      "claimed_revision_title": "R056 候选 · 北区批量窗口",
+      "claimed_round": "R056",
+      "claimed_sha256": "62b8bf4b5deed4142ac981412c968d79308e0b54e39dd33c512eaf24ed2c36a1",
+      "claimed_target": "candidate",
+      "field_note": "稳态/候选字节与摘要完全相同的已确认项",
+      "install_method": "agent-apply",
+      "installed_at_ms": 1760000121500,
+      "local_evidence": {
+        "agent_log": "site/agent_logs/west-w1.jsonl",
+        "apply_record": "site/agent_apply/west-w1-r2-seq0007.json",
+        "local_package": "site/local_packages/r056/west-w1-r2-seq0007.bin"
+      },
+      "machine": "西区采集机 W1",
+      "machine_id": "M-west-w1",
+      "node": "west-w1",
+      "site": "脊线现场站",
+      "tags": {
+        "site": "west",
+        "tier": "edge"
+      },
+      "wire": 2
+    },
+    {
+      "agent_version": "ridge-agent-demo/1.4.0",
+      "claim": "installed",
+      "claimed_offer_seq": 8,
+      "claimed_release": 2,
+      "claimed_revision": 2,
+      "claimed_revision_title": "R056 候选 · 北区批量窗口",
+      "claimed_round": "R056",
+      "claimed_sha256": "71ed50fa9fddab0add62cbdb59b241cbb2506894905f92976ec5d11c258db866",
+      "claimed_target": "candidate",
+      "field_note": "成功应答丢失后幂等重送的已确认项",
+      "install_method": "agent-apply",
+      "installed_at_ms": 1760000123400,
+      "local_evidence": {
+        "agent_log": "site/agent_logs/west-w2.jsonl",
+        "apply_record": "site/agent_apply/west-w2-r2-seq0008.json",
+        "local_package": "site/local_packages/r056/west-w2-r2-seq0008.bin"
+      },
+      "machine": "西区采集机 W2",
+      "machine_id": "M-west-w2",
+      "node": "west-w2",
+      "site": "脊线现场站",
+      "tags": {
+        "site": "west",
+        "tier": "edge"
+      },
+      "wire": 1
+    },
+    {
+      "agent_version": "ridge-agent-demo/1.4.0",
+      "claim": "installed",
+      "claimed_offer_seq": 12,
+      "claimed_release": 2,
+      "claimed_revision": 2,
+      "claimed_revision_title": "R056 候选 · 北区批量窗口",
+      "claimed_round": "R056",
+      "claimed_sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6",
+      "claimed_target": "candidate",
+      "field_note": "与撤回同一毫秒、靠持久事件序判定在先的已确认项",
+      "install_method": "agent-apply",
+      "installed_at_ms": 1760000130700,
+      "local_evidence": {
+        "agent_log": "site/agent_logs/south-s3.jsonl",
+        "apply_record": "site/agent_apply/south-s3-r2-seq0012.json",
+        "local_package": "site/local_packages/r056/south-s3-r2-seq0012.bin"
+      },
+      "machine": "南区采集机 S3",
+      "machine_id": "M-south-s3",
+      "node": "south-s3",
+      "site": "脊线现场站",
+      "tags": {
+        "site": "south",
+        "tier": "core"
+      },
+      "wire": 2
+    },
+    {
+      "agent_version": "ridge-agent-demo/1.4.0",
+      "claim": "installed",
+      "claimed_offer_seq": 11,
+      "claimed_release": 2,
+      "claimed_revision": 2,
+      "claimed_revision_title": "R056 候选 · 北区批量窗口",
+      "claimed_round": "R056",
+      "claimed_sha256": "595a22f7e5dea30f0819fe9316a37c108604931dca6de22a44674cd3ab0b2150",
+      "claimed_target": "candidate",
+      "field_note": "稳态/候选字节与摘要完全相同的已确认项（代际 1）",
+      "install_method": "agent-apply",
+      "installed_at_ms": 1760000128500,
+      "local_evidence": {
+        "agent_log": "site/agent_logs/south-s4.jsonl",
+        "apply_record": "site/agent_apply/south-s4-r2-seq0011.json",
+        "local_package": "site/local_packages/r056/south-s4-r2-seq0011.bin"
+      },
+      "machine": "南区采集机 S4",
+      "machine_id": "M-south-s4",
+      "node": "south-s4",
+      "site": "脊线现场站",
+      "tags": {
+        "site": "south",
+        "tier": "core"
+      },
+      "wire": 1
+    },
+    {
+      "agent_version": "ridge-agent-demo/1.4.0",
+      "claim": "installed",
+      "claimed_offer_seq": 9,
+      "claimed_release": 2,
+      "claimed_revision": 2,
+      "claimed_revision_title": "R056 候选 · 北区批量窗口",
+      "claimed_round": "R056",
+      "claimed_sha256": "bfec9b2b35e9540ae5edc3747e1908ce92d715f911f09dbc5ad70039fa99791a",
+      "claimed_target": "candidate",
+      "field_note": "候选包相对稳态有真实字段变化的已确认项",
+      "install_method": "agent-apply",
+      "installed_at_ms": 1760000125500,
+      "local_evidence": {
+        "agent_log": "site/agent_logs/north-n5.jsonl",
+        "apply_record": "site/agent_apply/north-n5-r2-seq0009.json",
+        "local_package": "site/local_packages/r056/north-n5-r2-seq0009.bin"
+      },
+      "machine": "北区采集机 N5",
+      "machine_id": "M-north-n5",
+      "node": "north-n5",
+      "site": "脊线现场站",
+      "tags": {
+        "site": "north",
+        "tier": "edge"
+      },
+      "wire": 2
+    },
+    {
+      "agent_version": "ridge-agent-demo/1.4.0",
+      "claim": "installed",
+      "claimed_offer_seq": 10,
+      "claimed_release": 2,
+      "claimed_revision": 2,
+      "claimed_revision_title": "R056 候选 · 北区批量窗口",
+      "claimed_round": "R056",
+      "claimed_sha256": "bfec9b2b35e9540ae5edc3747e1908ce92d715f911f09dbc5ad70039fa99791a",
+      "claimed_target": "candidate",
+      "field_note": "现场清单写已装、平台只有领取记录的争议项",
+      "install_method": "agent-apply",
+      "installed_at_ms": 1760000127500,
+      "local_evidence": {
+        "agent_log": "site/agent_logs/north-n6.jsonl",
+        "apply_record": "site/agent_apply/north-n6-r2-seq0010.json",
+        "local_package": "site/local_packages/r056/north-n6-r2-seq0010.bin"
+      },
+      "machine": "北区采集机 N6",
+      "machine_id": "M-north-n6",
+      "node": "north-n6",
+      "site": "脊线现场站",
+      "tags": {
+        "site": "north",
+        "tier": "edge"
+      },
+      "wire": 2
+    }
+  ],
+  "note": "本清单由现场站交来；平台侧仅持有仓库服务的领取/回执/撤回记录。清单主张与平台记录逐项对账见 reconciliation/recompute_report.json。",
+  "round": "R056",
+  "schema": "r056-handoff/1",
+  "site": {
+    "contact": "周岭",
+    "name": "脊线现场站（站点方）",
+    "party_id": "SITE"
+  },
+  "submitted_at_ms": 1760000140000,
+  "submitted_by": {
+    "name": "周岭",
+    "party": "site",
+    "role": "现场验收代表"
+  }
+}

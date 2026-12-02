@@ -27,3 +27,13 @@ python3 -m examples.walkthrough
 代理调用 `/agents/<slug>/<node>/pull` 和 `/agents/<slug>/<node>/receipts`，请求携带 `Authorization: Bearer <领取密钥>`。领取响应包含 `seq`、`revision`、`release`、`expires_ms`、`sha256` 及 Base64 制品 `body_b64`。代理核验 Base64 解码后 UTF-8 字节的摘要，应用后以 `seq`、`sha256` 和 `applied` 提交回执，也可提交 `rejected` 和原因。`idle` 表示当前无待应用领取件。
 
 自动化测试延后。`python3 -m compileall -q mantlecut examples` 执行离线构建检查，场景复走启动真实 HTTP 服务并使用临时 SQLite 状态。
+
+## R056 对账交接包
+
+在本服务之上另有一套可复走的「站点装机清单 × 平台领取/回执/撤回记录」对账交接包工具，位于 [`handoff/`](handoff/README.md)，一键生成双方证据材料、独立重算报告与可签验收单：
+
+```sh
+./run_handoff.sh          # 重建演示实例 -> handoff_pack/ -> 重算 -> 验收单/补签 -> 校验
+```
+
+演示实例覆盖：稳态与候选包字节/摘要相同、成功应答丢失后回执幂等重送、现场称已装但平台仅有领件（D-01 争议分流）、撤回与一笔确认同毫秒（按持久事件序号裁决）。结论：撤回前可确认 5 台并先签 LOT-1；争议项由站点补证，撤回后稳态核对以 LOT-2 增量补签（5+1=6，台账按唯一 item 去重，原份额不重复计算）。交付物在 `handoff_pack/`，包内 `./reconcile.sh` 可仅用标准库独立复算。

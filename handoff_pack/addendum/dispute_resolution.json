@@ -1,0 +1,22 @@
+{
+  "candidate_claim_disposition": "候选已装主张保留为现场记录；依服务契约撤回后旧候选件不可补录回执，不进入撤回前可确认范围",
+  "dispute_id": "D-01",
+  "node": "north-n6",
+  "remediation": {
+    "after_cutoff_event_id": 39,
+    "matches_baseline_stable_digest": true,
+    "receipt_event_id": 41,
+    "receipt_received_ms": 1760000201000,
+    "receipt_seq": 13,
+    "steady_reissue_offer_seq": 13,
+    "steady_sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6"
+  },
+  "signing": {
+    "cumulative_unique": 6,
+    "increment": 1,
+    "item_id": "R056|post-withdrawal|steady|north-n6",
+    "lot_id": "LOT-2-R056-addendum-n6"
+  },
+  "status": "closed",
+  "supplement_records": "addendum/site_supplement_n6/supplement_record.json"
+}

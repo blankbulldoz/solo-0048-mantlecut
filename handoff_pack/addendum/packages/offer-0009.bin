@@ -1,0 +1,1 @@
+{"burst":32,"compression":"off","flush_ms":12000,"inflight":64,"poll_ms":2000,"sampling":100,"upstream":"collector-main"}

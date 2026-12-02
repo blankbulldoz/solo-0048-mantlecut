@@ -1,0 +1,13 @@
+{
+  "agent_version": "ridge-agent-demo/1.4.0",
+  "applied_at_ms": 1760000200600,
+  "local_package": "addendum/site_supplement_n6/local_packages/north-n6-steady-seq0013.bin",
+  "node": "north-n6",
+  "note": "撤回后按平台重发的稳态包重新核对并应用",
+  "record_kind": "agent-local-apply",
+  "release": 1,
+  "result": "applied",
+  "revision": 1,
+  "seq": 13,
+  "sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6"
+}

@@ -1,0 +1,2 @@
+{"at_ms":1760000200000,"release":1,"seq":13,"sha256":"69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6","type":"post_withdrawal_pull"}
+{"at_ms":1760000201000,"outcome":"ok","response":{"reason":null,"received_ms":1760000201000,"replayed":false,"result":"applied","seq":13,"sha256":"69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6"},"seq":13,"type":"receipt_attempt"}

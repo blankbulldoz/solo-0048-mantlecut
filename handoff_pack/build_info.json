@@ -1,0 +1,334 @@
+{
+  "anchors": {
+    "cutoff_event_id": 39,
+    "nodes": [
+      {
+        "machine": "西区采集机 W1",
+        "node": "west-w1",
+        "role": "package_identity_confirmed",
+        "role_cn": "稳态/候选字节与摘要完全相同的已确认项",
+        "site": "脊线现场站",
+        "tags": {
+          "site": "west",
+          "tier": "edge"
+        },
+        "wire": 2
+      },
+      {
+        "machine": "西区采集机 W2",
+        "node": "west-w2",
+        "role": "lost_ack_replay_confirmed",
+        "role_cn": "成功应答丢失后幂等重送的已确认项",
+        "site": "脊线现场站",
+        "tags": {
+          "site": "west",
+          "tier": "edge"
+        },
+        "wire": 1
+      },
+      {
+        "machine": "南区采集机 S3",
+        "node": "south-s3",
+        "role": "same_ms_tie_confirmed",
+        "role_cn": "与撤回同一毫秒、靠持久事件序判定在先的已确认项",
+        "site": "脊线现场站",
+        "tags": {
+          "site": "south",
+          "tier": "core"
+        },
+        "wire": 2
+      },
+      {
+        "machine": "南区采集机 S4",
+        "node": "south-s4",
+        "role": "package_identity_confirmed",
+        "role_cn": "稳态/候选字节与摘要完全相同的已确认项（代际 1）",
+        "site": "脊线现场站",
+        "tags": {
+          "site": "south",
+          "tier": "core"
+        },
+        "wire": 1
+      },
+      {
+        "machine": "北区采集机 N5",
+        "node": "north-n5",
+        "role": "changed_candidate_confirmed",
+        "role_cn": "候选包相对稳态有真实字段变化的已确认项",
+        "site": "脊线现场站",
+        "tags": {
+          "site": "north",
+          "tier": "edge"
+        },
+        "wire": 2
+      },
+      {
+        "machine": "北区采集机 N6",
+        "node": "north-n6",
+        "role": "claim_installed_pickup_only_dispute",
+        "role_cn": "现场清单写已装、平台只有领取记录的争议项",
+        "site": "脊线现场站",
+        "tags": {
+          "site": "north",
+          "tier": "edge"
+        },
+        "wire": 2
+      }
+    ],
+    "post_cutoff_event_ids": [
+      40,
+      41
+    ],
+    "post_n6_steady_offer_seq": 13,
+    "post_n6_steady_receipt_ms": 1760000201000,
+    "r2_seat_ranks": [
+      {
+        "node": "west-w1",
+        "rank": 1,
+        "trial": true
+      },
+      {
+        "node": "north-n6",
+        "rank": 2,
+        "trial": true
+      },
+      {
+        "node": "south-s4",
+        "rank": 3,
+        "trial": true
+      },
+      {
+        "node": "south-s3",
+        "rank": 4,
+        "trial": true
+      },
+      {
+        "node": "north-n5",
+        "rank": 5,
+        "trial": true
+      },
+      {
+        "node": "west-w2",
+        "rank": 6,
+        "trial": true
+      }
+    ],
+    "tie_receipt_event_id": 38,
+    "tie_same_at_ms": true,
+    "timeline_ms": {
+      "acceptance_sign": 1760000210000,
+      "addendum_sign": 1760000220000,
+      "base_pull_0": 1760000011000,
+      "base_receipt_0": 1760000012000,
+      "candidate_draft": 1760000040000,
+      "candidate_seal": 1760000041000,
+      "manifest_submitted": 1760000140000,
+      "n5_pull": 1760000125000,
+      "n5_receipt": 1760000126000,
+      "n6_local_apply": 1760000127500,
+      "n6_pull": 1760000127000,
+      "n6_send_failed": 1760000128000,
+      "post_n6_pull": 1760000200000,
+      "post_n6_receipt": 1760000201000,
+      "r1_settle": 1760000031000,
+      "r1_start": 1760000010000,
+      "r1_widen": 1760000030000,
+      "r2_start": 1760000120000,
+      "s3_pull": 1760000130000,
+      "s3_receipt_tie": 1760000131000,
+      "s4_pull": 1760000128000,
+      "s4_receipt": 1760000129000,
+      "setup": 1760000000000,
+      "supplement_handoff": 1760000150000,
+      "w1_pull": 1760000121000,
+      "w1_receipt": 1760000122000,
+      "w2_pull": 1760000123000,
+      "w2_receipt_lost_commit": 1760000124000,
+      "w2_replay": 1760000124500,
+      "withdraw_tie": 1760000131000
+    },
+    "withdraw_status": {
+      "blockers": [
+        "north-n6"
+      ],
+      "confirmed": 5,
+      "ended_ms": 1760000131000,
+      "required": 6,
+      "stage": "withdrawn"
+    }
+  },
+  "build_kind": "r056-demo-scenario",
+  "candidate_revision": {
+    "base": {
+      "burst": 24,
+      "flush_ms": 8000,
+      "inflight": 64,
+      "poll_ms": 2000,
+      "sampling": 100,
+      "upstream": "collector-main"
+    },
+    "id": 2,
+    "layers": [
+      {
+        "id": "west-sampling",
+        "patch": {
+          "sampling": 70
+        },
+        "priority": 10,
+        "when": {
+          "site": "west"
+        }
+      },
+      {
+        "id": "north-window-r056",
+        "patch": {
+          "burst": 32,
+          "flush_ms": 12000
+        },
+        "priority": 20,
+        "when": {
+          "site": "north"
+        }
+      }
+    ],
+    "title": "R056 候选 · 北区批量窗口"
+  },
+  "channel_title": "脊线采集 · R056 本轮装机验收轮（演示实例）",
+  "clock": "fixed DemoClock (ms)",
+  "demo_credentials_note": "领取密钥为 r056-demo-key-<node>，仅用于本机回环演示；平台导出只含 key_sha256。",
+  "nodes": [
+    {
+      "machine": "西区采集机 W1",
+      "node": "west-w1",
+      "role": "package_identity_confirmed",
+      "role_cn": "稳态/候选字节与摘要完全相同的已确认项",
+      "site": "脊线现场站",
+      "tags": {
+        "site": "west",
+        "tier": "edge"
+      },
+      "wire": 2
+    },
+    {
+      "machine": "西区采集机 W2",
+      "node": "west-w2",
+      "role": "lost_ack_replay_confirmed",
+      "role_cn": "成功应答丢失后幂等重送的已确认项",
+      "site": "脊线现场站",
+      "tags": {
+        "site": "west",
+        "tier": "edge"
+      },
+      "wire": 1
+    },
+    {
+      "machine": "南区采集机 S3",
+      "node": "south-s3",
+      "role": "same_ms_tie_confirmed",
+      "role_cn": "与撤回同一毫秒、靠持久事件序判定在先的已确认项",
+      "site": "脊线现场站",
+      "tags": {
+        "site": "south",
+        "tier": "core"
+      },
+      "wire": 2
+    },
+    {
+      "machine": "南区采集机 S4",
+      "node": "south-s4",
+      "role": "package_identity_confirmed",
+      "role_cn": "稳态/候选字节与摘要完全相同的已确认项（代际 1）",
+      "site": "脊线现场站",
+      "tags": {
+        "site": "south",
+        "tier": "core"
+      },
+      "wire": 1
+    },
+    {
+      "machine": "北区采集机 N5",
+      "node": "north-n5",
+      "role": "changed_candidate_confirmed",
+      "role_cn": "候选包相对稳态有真实字段变化的已确认项",
+      "site": "脊线现场站",
+      "tags": {
+        "site": "north",
+        "tier": "edge"
+      },
+      "wire": 2
+    },
+    {
+      "machine": "北区采集机 N6",
+      "node": "north-n6",
+      "role": "claim_installed_pickup_only_dispute",
+      "role_cn": "现场清单写已装、平台只有领取记录的争议项",
+      "site": "脊线现场站",
+      "tags": {
+        "site": "north",
+        "tier": "edge"
+      },
+      "wire": 2
+    }
+  ],
+  "python": "3.11.2",
+  "round": "R056",
+  "schema": "r056-handoff/1",
+  "slug": "r056-ridge",
+  "stable_revision": {
+    "base": {
+      "burst": 24,
+      "flush_ms": 8000,
+      "inflight": 64,
+      "poll_ms": 2000,
+      "sampling": 100,
+      "upstream": "collector-main"
+    },
+    "id": 1,
+    "layers": [
+      {
+        "id": "west-sampling",
+        "patch": {
+          "sampling": 70
+        },
+        "priority": 10,
+        "when": {
+          "site": "west"
+        }
+      }
+    ],
+    "title": "稳态 · 脊线主采集窗口（R055 基线）"
+  },
+  "timeline_ms": {
+    "acceptance_sign": 1760000210000,
+    "addendum_sign": 1760000220000,
+    "base_pull_0": 1760000011000,
+    "base_receipt_0": 1760000012000,
+    "candidate_draft": 1760000040000,
+    "candidate_seal": 1760000041000,
+    "manifest_submitted": 1760000140000,
+    "n5_pull": 1760000125000,
+    "n5_receipt": 1760000126000,
+    "n6_local_apply": 1760000127500,
+    "n6_pull": 1760000127000,
+    "n6_send_failed": 1760000128000,
+    "post_n6_pull": 1760000200000,
+    "post_n6_receipt": 1760000201000,
+    "r1_settle": 1760000031000,
+    "r1_start": 1760000010000,
+    "r1_widen": 1760000030000,
+    "r2_start": 1760000120000,
+    "s3_pull": 1760000130000,
+    "s3_receipt_tie": 1760000131000,
+    "s4_pull": 1760000128000,
+    "s4_receipt": 1760000129000,
+    "setup": 1760000000000,
+    "supplement_handoff": 1760000150000,
+    "w1_pull": 1760000121000,
+    "w1_receipt": 1760000122000,
+    "w2_pull": 1760000123000,
+    "w2_receipt_lost_commit": 1760000124000,
+    "w2_replay": 1760000124500,
+    "withdraw_tie": 1760000131000
+  },
+  "ttl_ms": 600000
+}

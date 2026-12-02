@@ -1,0 +1,493 @@
+{
+  "cross_checks": {
+    "event_rows_total": 39,
+    "match_platform_withdraw_count": true,
+    "offer_rows_total": 12,
+    "platform_withdraw_event_counts": {
+      "at_ms": 1760000131000,
+      "confirmed": 5,
+      "event_id": 39,
+      "required": 6
+    },
+    "receipt_rows_total": 11,
+    "recomputed_pre_withdrawal_confirmed": 5,
+    "site_claims_not_platform_confirmed": 1,
+    "site_manifest_claims": 6
+  },
+  "cutoff": {
+    "at_ms": 1760000131000,
+    "event_id": 39,
+    "kind": "release_withdrawn",
+    "release_id": 2,
+    "revision_id": 2,
+    "rule": "撤回前 = 回执持久事件序号 < 撤回事件序号；同毫秒按 events.id 裁决"
+  },
+  "disputes": [
+    {
+      "claim": "现场装机清单主张 R056 候选（release=2, revision=2, seq=10）已应用",
+      "dispute_id": "D-01",
+      "evidence_item_id": "R056|claim|candidate|north-n6",
+      "machine": "北区采集机 N6",
+      "missing_record": "候选领取件 seq=10 的 applied 回执（仓库服务持久签收）",
+      "node": "north-n6",
+      "offer_seq": 10,
+      "offer_state_after_withdraw": "superseded",
+      "platform_duties": [
+        "提供领取/回执/撤回完整导出与持久事件序号（本包 platform/）",
+        "承认撤回事务已将 seq=10 置为 superseded；按服务契约旧目标领取件不能补录新回执",
+        "撤回后为曾领取失效候选件的端重发当前稳态领取件（演示已完成：seq=13）"
+      ],
+      "platform_fact": "平台仅有 seq=10 领取记录（撤回事务中置为 superseded），receipts 表无该 seq 的回执，事件流无 receipt_recorded",
+      "resolution_path": "站点补交代理侧证据 → 平台核对证据链 → 候选主张不回溯计入撤回前范围；机器改以撤回后稳态补发回执（seq=13）进入 LOT-2 补签",
+      "responsible_party": "site",
+      "responsible_party_name": "站点方（脊线现场站）",
+      "site_must_supply": [
+        "代理本机应用记录：应用字节 sha256 与 seq=10 领取摘要一致、应用时间早于撤回时刻",
+        "回执投递尝试日志：目标接口、seq、sha256、尝试时刻、失败原因（本包 site/agent_logs/north-n6.jsonl）",
+        "现场装机清单签字页与机器序列号/M-<node> 对应关系"
+      ],
+      "status_in_cutoff_report": "open"
+    }
+  ],
+  "generated_by": "handoff.reconcile (stdlib-only engine)",
+  "items": [
+    {
+      "before_cutoff_by_event_seq": true,
+      "candidate_offer": {
+        "expires_ms": 1760000720000,
+        "issued_ms": 1760000120000,
+        "payload_bytes": 119,
+        "payload_file": "packages/offer-0007.bin",
+        "platform_file_hash_verified": true,
+        "release": 2,
+        "revision": 2,
+        "seq": 7,
+        "sha256": "62b8bf4b5deed4142ac981412c968d79308e0b54e39dd33c512eaf24ed2c36a1",
+        "state": "applied"
+      },
+      "classification": "confirmed_proven",
+      "confirmable_pre_cutoff": true,
+      "cutoff_at_ms": 1760000131000,
+      "cutoff_event_id": 39,
+      "item_id": "R056|pre-withdrawal|candidate|west-w1",
+      "machine": "西区采集机 W1",
+      "node": "west-w1",
+      "rank": 1,
+      "reason": "平台存在绑定 seq=7 的 applied 回执，回执事件 id=29 早于撤回事件 id=39（时间序与事件序一致）；制品字节重算摘要一致",
+      "receipt": {
+        "reason": null,
+        "received_ms": 1760000122000,
+        "result": "applied",
+        "seq": 7
+      },
+      "receipt_event_at_ms": 1760000122000,
+      "receipt_event_id": 29,
+      "site_claim": {
+        "claimed_offer_seq": 7,
+        "claimed_sha256": "62b8bf4b5deed4142ac981412c968d79308e0b54e39dd33c512eaf24ed2c36a1",
+        "installed_at_ms": 1760000121500,
+        "local_evidence": {
+          "agent_log": "site/agent_logs/west-w1.jsonl",
+          "apply_record": "site/agent_apply/west-w1-r2-seq0007.json",
+          "local_package": "site/local_packages/r056/west-w1-r2-seq0007.bin"
+        },
+        "site_package_hash": "62b8bf4b5deed4142ac981412c968d79308e0b54e39dd33c512eaf24ed2c36a1",
+        "site_package_matches_offer": true
+      },
+      "tie_same_ms_with_withdrawal": false,
+      "trial_seat": true
+    },
+    {
+      "before_cutoff_by_event_seq": false,
+      "candidate_offer": {
+        "expires_ms": 1760000726000,
+        "issued_ms": 1760000126000,
+        "payload_bytes": 121,
+        "payload_file": "packages/offer-0010.bin",
+        "platform_file_hash_verified": true,
+        "release": 2,
+        "revision": 2,
+        "seq": 10,
+        "sha256": "bfec9b2b35e9540ae5edc3747e1908ce92d715f911f09dbc5ad70039fa99791a",
+        "state": "superseded"
+      },
+      "classification": "disputed_pickup_only",
+      "confirmable_pre_cutoff": false,
+      "cutoff_at_ms": 1760000131000,
+      "cutoff_event_id": 39,
+      "item_id": "R056|claim|candidate|north-n6",
+      "machine": "北区采集机 N6",
+      "node": "north-n6",
+      "rank": 2,
+      "reason": "现场清单主张已装，但平台无该候选领取件的持久 applied 回执（receipts 无行 / 回执事件缺失或晚于切点）",
+      "receipt": null,
+      "receipt_event_at_ms": null,
+      "receipt_event_id": null,
+      "site_claim": {
+        "claimed_offer_seq": 10,
+        "claimed_sha256": "bfec9b2b35e9540ae5edc3747e1908ce92d715f911f09dbc5ad70039fa99791a",
+        "installed_at_ms": 1760000127500,
+        "local_evidence": {
+          "agent_log": "site/agent_logs/north-n6.jsonl",
+          "apply_record": "site/agent_apply/north-n6-r2-seq0010.json",
+          "local_package": "site/local_packages/r056/north-n6-r2-seq0010.bin"
+        },
+        "site_package_hash": "bfec9b2b35e9540ae5edc3747e1908ce92d715f911f09dbc5ad70039fa99791a",
+        "site_package_matches_offer": true
+      },
+      "tie_same_ms_with_withdrawal": false,
+      "trial_seat": true
+    },
+    {
+      "before_cutoff_by_event_seq": true,
+      "candidate_offer": {
+        "expires_ms": 1760000726000,
+        "issued_ms": 1760000126000,
+        "payload_bytes": 92,
+        "payload_file": "packages/offer-0011.bin",
+        "platform_file_hash_verified": true,
+        "release": 2,
+        "revision": 2,
+        "seq": 11,
+        "sha256": "595a22f7e5dea30f0819fe9316a37c108604931dca6de22a44674cd3ab0b2150",
+        "state": "applied"
+      },
+      "classification": "confirmed_proven",
+      "confirmable_pre_cutoff": true,
+      "cutoff_at_ms": 1760000131000,
+      "cutoff_event_id": 39,
+      "item_id": "R056|pre-withdrawal|candidate|south-s4",
+      "machine": "南区采集机 S4",
+      "node": "south-s4",
+      "rank": 3,
+      "reason": "平台存在绑定 seq=11 的 applied 回执，回执事件 id=36 早于撤回事件 id=39（时间序与事件序一致）；制品字节重算摘要一致",
+      "receipt": {
+        "reason": null,
+        "received_ms": 1760000129000,
+        "result": "applied",
+        "seq": 11
+      },
+      "receipt_event_at_ms": 1760000129000,
+      "receipt_event_id": 36,
+      "site_claim": {
+        "claimed_offer_seq": 11,
+        "claimed_sha256": "595a22f7e5dea30f0819fe9316a37c108604931dca6de22a44674cd3ab0b2150",
+        "installed_at_ms": 1760000128500,
+        "local_evidence": {
+          "agent_log": "site/agent_logs/south-s4.jsonl",
+          "apply_record": "site/agent_apply/south-s4-r2-seq0011.json",
+          "local_package": "site/local_packages/r056/south-s4-r2-seq0011.bin"
+        },
+        "site_package_hash": "595a22f7e5dea30f0819fe9316a37c108604931dca6de22a44674cd3ab0b2150",
+        "site_package_matches_offer": true
+      },
+      "tie_same_ms_with_withdrawal": false,
+      "trial_seat": true
+    },
+    {
+      "before_cutoff_by_event_seq": true,
+      "candidate_offer": {
+        "expires_ms": 1760000729000,
+        "issued_ms": 1760000129000,
+        "payload_bytes": 120,
+        "payload_file": "packages/offer-0012.bin",
+        "platform_file_hash_verified": true,
+        "release": 2,
+        "revision": 2,
+        "seq": 12,
+        "sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6",
+        "state": "applied"
+      },
+      "classification": "confirmed_proven",
+      "confirmable_pre_cutoff": true,
+      "cutoff_at_ms": 1760000131000,
+      "cutoff_event_id": 39,
+      "item_id": "R056|pre-withdrawal|candidate|south-s3",
+      "machine": "南区采集机 S3",
+      "node": "south-s3",
+      "rank": 4,
+      "reason": "平台存在绑定 seq=12 的 applied 回执，回执事件 id=38 早于撤回事件 id=39（同毫秒按事件序号裁决在先）；制品字节重算摘要一致",
+      "receipt": {
+        "reason": null,
+        "received_ms": 1760000131000,
+        "result": "applied",
+        "seq": 12
+      },
+      "receipt_event_at_ms": 1760000131000,
+      "receipt_event_id": 38,
+      "site_claim": {
+        "claimed_offer_seq": 12,
+        "claimed_sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6",
+        "installed_at_ms": 1760000130700,
+        "local_evidence": {
+          "agent_log": "site/agent_logs/south-s3.jsonl",
+          "apply_record": "site/agent_apply/south-s3-r2-seq0012.json",
+          "local_package": "site/local_packages/r056/south-s3-r2-seq0012.bin"
+        },
+        "site_package_hash": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6",
+        "site_package_matches_offer": true
+      },
+      "tie_same_ms_with_withdrawal": true,
+      "trial_seat": true
+    },
+    {
+      "before_cutoff_by_event_seq": true,
+      "candidate_offer": {
+        "expires_ms": 1760000724500,
+        "issued_ms": 1760000124500,
+        "payload_bytes": 121,
+        "payload_file": "packages/offer-0009.bin",
+        "platform_file_hash_verified": true,
+        "release": 2,
+        "revision": 2,
+        "seq": 9,
+        "sha256": "bfec9b2b35e9540ae5edc3747e1908ce92d715f911f09dbc5ad70039fa99791a",
+        "state": "applied"
+      },
+      "classification": "confirmed_proven",
+      "confirmable_pre_cutoff": true,
+      "cutoff_at_ms": 1760000131000,
+      "cutoff_event_id": 39,
+      "item_id": "R056|pre-withdrawal|candidate|north-n5",
+      "machine": "北区采集机 N5",
+      "node": "north-n5",
+      "rank": 5,
+      "reason": "平台存在绑定 seq=9 的 applied 回执，回执事件 id=33 早于撤回事件 id=39（时间序与事件序一致）；制品字节重算摘要一致",
+      "receipt": {
+        "reason": null,
+        "received_ms": 1760000126000,
+        "result": "applied",
+        "seq": 9
+      },
+      "receipt_event_at_ms": 1760000126000,
+      "receipt_event_id": 33,
+      "site_claim": {
+        "claimed_offer_seq": 9,
+        "claimed_sha256": "bfec9b2b35e9540ae5edc3747e1908ce92d715f911f09dbc5ad70039fa99791a",
+        "installed_at_ms": 1760000125500,
+        "local_evidence": {
+          "agent_log": "site/agent_logs/north-n5.jsonl",
+          "apply_record": "site/agent_apply/north-n5-r2-seq0009.json",
+          "local_package": "site/local_packages/r056/north-n5-r2-seq0009.bin"
+        },
+        "site_package_hash": "bfec9b2b35e9540ae5edc3747e1908ce92d715f911f09dbc5ad70039fa99791a",
+        "site_package_matches_offer": true
+      },
+      "tie_same_ms_with_withdrawal": false,
+      "trial_seat": true
+    },
+    {
+      "before_cutoff_by_event_seq": true,
+      "candidate_offer": {
+        "expires_ms": 1760000722000,
+        "issued_ms": 1760000122000,
+        "payload_bytes": 91,
+        "payload_file": "packages/offer-0008.bin",
+        "platform_file_hash_verified": true,
+        "release": 2,
+        "revision": 2,
+        "seq": 8,
+        "sha256": "71ed50fa9fddab0add62cbdb59b241cbb2506894905f92976ec5d11c258db866",
+        "state": "applied"
+      },
+      "classification": "confirmed_proven",
+      "confirmable_pre_cutoff": true,
+      "cutoff_at_ms": 1760000131000,
+      "cutoff_event_id": 39,
+      "item_id": "R056|pre-withdrawal|candidate|west-w2",
+      "machine": "西区采集机 W2",
+      "node": "west-w2",
+      "rank": 6,
+      "reason": "平台存在绑定 seq=8 的 applied 回执，回执事件 id=31 早于撤回事件 id=39（时间序与事件序一致）；制品字节重算摘要一致",
+      "receipt": {
+        "reason": null,
+        "received_ms": 1760000124000,
+        "result": "applied",
+        "seq": 8
+      },
+      "receipt_event_at_ms": 1760000124000,
+      "receipt_event_id": 31,
+      "site_claim": {
+        "claimed_offer_seq": 8,
+        "claimed_sha256": "71ed50fa9fddab0add62cbdb59b241cbb2506894905f92976ec5d11c258db866",
+        "installed_at_ms": 1760000123400,
+        "local_evidence": {
+          "agent_log": "site/agent_logs/west-w2.jsonl",
+          "apply_record": "site/agent_apply/west-w2-r2-seq0008.json",
+          "local_package": "site/local_packages/r056/west-w2-r2-seq0008.bin"
+        },
+        "site_package_hash": "71ed50fa9fddab0add62cbdb59b241cbb2506894905f92976ec5d11c258db866",
+        "site_package_matches_offer": true
+      },
+      "tie_same_ms_with_withdrawal": false,
+      "trial_seat": true
+    }
+  ],
+  "package_identity": [
+    {
+      "bytes_equal": true,
+      "candidate_bytes_len": 119,
+      "candidate_offer_seq": 7,
+      "candidate_release": 2,
+      "candidate_sha256": "62b8bf4b5deed4142ac981412c968d79308e0b54e39dd33c512eaf24ed2c36a1",
+      "digest_equal": true,
+      "digest_recomputed_equal": true,
+      "node": "west-w1",
+      "note": "跨修订合成结果逐字节相同：不同 seq/release 的领取件共享同一摘要；验收仍按 seq 分别记账",
+      "stable_bytes_len": 119,
+      "stable_offer_seq": 1,
+      "stable_release": 1,
+      "stable_sha256": "62b8bf4b5deed4142ac981412c968d79308e0b54e39dd33c512eaf24ed2c36a1",
+      "wire": 2
+    },
+    {
+      "bytes_equal": false,
+      "candidate_bytes_len": 121,
+      "candidate_offer_seq": 10,
+      "candidate_release": 2,
+      "candidate_sha256": "bfec9b2b35e9540ae5edc3747e1908ce92d715f911f09dbc5ad70039fa99791a",
+      "digest_equal": false,
+      "digest_recomputed_equal": false,
+      "node": "north-n6",
+      "note": "候选叠层改变了该端合成结果",
+      "stable_bytes_len": 120,
+      "stable_offer_seq": 6,
+      "stable_release": 1,
+      "stable_sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6",
+      "wire": 2
+    },
+    {
+      "bytes_equal": true,
+      "candidate_bytes_len": 92,
+      "candidate_offer_seq": 11,
+      "candidate_release": 2,
+      "candidate_sha256": "595a22f7e5dea30f0819fe9316a37c108604931dca6de22a44674cd3ab0b2150",
+      "digest_equal": true,
+      "digest_recomputed_equal": true,
+      "node": "south-s4",
+      "note": "跨修订合成结果逐字节相同：不同 seq/release 的领取件共享同一摘要；验收仍按 seq 分别记账",
+      "stable_bytes_len": 92,
+      "stable_offer_seq": 4,
+      "stable_release": 1,
+      "stable_sha256": "595a22f7e5dea30f0819fe9316a37c108604931dca6de22a44674cd3ab0b2150",
+      "wire": 1
+    },
+    {
+      "bytes_equal": true,
+      "candidate_bytes_len": 120,
+      "candidate_offer_seq": 12,
+      "candidate_release": 2,
+      "candidate_sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6",
+      "digest_equal": true,
+      "digest_recomputed_equal": true,
+      "node": "south-s3",
+      "note": "跨修订合成结果逐字节相同：不同 seq/release 的领取件共享同一摘要；验收仍按 seq 分别记账",
+      "stable_bytes_len": 120,
+      "stable_offer_seq": 3,
+      "stable_release": 1,
+      "stable_sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6",
+      "wire": 2
+    },
+    {
+      "bytes_equal": false,
+      "candidate_bytes_len": 121,
+      "candidate_offer_seq": 9,
+      "candidate_release": 2,
+      "candidate_sha256": "bfec9b2b35e9540ae5edc3747e1908ce92d715f911f09dbc5ad70039fa99791a",
+      "digest_equal": false,
+      "digest_recomputed_equal": false,
+      "node": "north-n5",
+      "note": "候选叠层改变了该端合成结果",
+      "stable_bytes_len": 120,
+      "stable_offer_seq": 5,
+      "stable_release": 1,
+      "stable_sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6",
+      "wire": 2
+    },
+    {
+      "bytes_equal": true,
+      "candidate_bytes_len": 91,
+      "candidate_offer_seq": 8,
+      "candidate_release": 2,
+      "candidate_sha256": "71ed50fa9fddab0add62cbdb59b241cbb2506894905f92976ec5d11c258db866",
+      "digest_equal": true,
+      "digest_recomputed_equal": true,
+      "node": "west-w2",
+      "note": "跨修订合成结果逐字节相同：不同 seq/release 的领取件共享同一摘要；验收仍按 seq 分别记账",
+      "stable_bytes_len": 91,
+      "stable_offer_seq": 2,
+      "stable_release": 1,
+      "stable_sha256": "71ed50fa9fddab0add62cbdb59b241cbb2506894905f92976ec5d11c258db866",
+      "wire": 1
+    }
+  ],
+  "party_recomputation": {
+    "digests_match": true,
+    "platform": {
+      "basis": "仅 platform/ 仓库导出与制品字节",
+      "count": 5,
+      "scope_digest": "e196f0f910dad54099b1cdba40ed81f122b3532225419d8676d742d5f92c483d"
+    },
+    "site": {
+      "basis": "site/ 清单与代理日志 + 包内 platform/ 导出交叉核对",
+      "count": 5,
+      "scope_digest": "e196f0f910dad54099b1cdba40ed81f122b3532225419d8676d742d5f92c483d"
+    }
+  },
+  "replay_cases": [
+    {
+      "agent_attempts": 2,
+      "idempotent": true,
+      "lost_ack_commit_ms": 1760000124000,
+      "node": "west-w2",
+      "offer_seq": 8,
+      "outcomes": [
+        "ack_lost_after_server_commit",
+        "ok_idempotent_replay"
+      ],
+      "platform_persistent_receipts": 1,
+      "platform_receipt_received_ms": 1760000124000,
+      "replay_response": {
+        "reason": null,
+        "received_ms": 1760000124000,
+        "replayed": true,
+        "result": "applied",
+        "seq": 8,
+        "sha256": "71ed50fa9fddab0add62cbdb59b241cbb2506894905f92976ec5d11c258db866"
+      }
+    }
+  ],
+  "round": "R056",
+  "same_ms_tie_cases": [
+    {
+      "counts_as_pre_withdrawal": true,
+      "node": "south-s3",
+      "persistent_order": "receipt_before_withdraw",
+      "receipt_at_ms": 1760000131000,
+      "receipt_event_id": 38,
+      "same_millisecond": true,
+      "tie_break_rule": "at_ms 相同不决定先后；以 events.id 持久序号（提交顺序）为准",
+      "withdraw_at_ms": 1760000131000,
+      "withdraw_event_id": 39
+    }
+  ],
+  "schema": "r056-reconcile/1",
+  "scope": {
+    "confirmable_item_ids": [
+      "R056|pre-withdrawal|candidate|north-n5",
+      "R056|pre-withdrawal|candidate|south-s3",
+      "R056|pre-withdrawal|candidate|south-s4",
+      "R056|pre-withdrawal|candidate|west-w1",
+      "R056|pre-withdrawal|candidate|west-w2"
+    ],
+    "confirmable_pre_withdrawal_count": 5,
+    "disputed_count": 1,
+    "disputed_item_ids": [
+      "R056|claim|candidate|north-n6"
+    ],
+    "scope_digest": "e196f0f910dad54099b1cdba40ed81f122b3532225419d8676d742d5f92c483d",
+    "site_claimed_count": 6
+  },
+  "slug": "r056-ridge",
+  "stable_release_id": 1
+}

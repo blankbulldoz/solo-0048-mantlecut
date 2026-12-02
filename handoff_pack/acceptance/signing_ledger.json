@@ -1,0 +1,199 @@
+{
+  "channel_slug": "r056-ridge",
+  "cutoff_at_ms": 1760000131000,
+  "cutoff_event_id": 39,
+  "disputes": [
+    {
+      "dispute_id": "D-01",
+      "item_id": "R056|claim|candidate|north-n6",
+      "resolution_item_id": "R056|post-withdrawal|steady|north-n6",
+      "status": "closed_via_post_withdrawal_steady_recheck_in_lot2"
+    }
+  ],
+  "item_registry": {
+    "R056|claim|candidate|north-n6": {
+      "first_lot": null,
+      "item_id": "R056|claim|candidate|north-n6",
+      "machine": "北区采集机 N6",
+      "node": "north-n6",
+      "offer_seq": 10,
+      "phase": "candidate-claim-disputed",
+      "sha256": "bfec9b2b35e9540ae5edc3747e1908ce92d715f911f09dbc5ad70039fa99791a",
+      "status": "open_dispute_D-01"
+    },
+    "R056|post-withdrawal|steady|north-n6": {
+      "dispute_id": "D-01",
+      "first_lot": "LOT-2-R056-addendum-n6",
+      "item_id": "R056|post-withdrawal|steady|north-n6",
+      "machine": "北区采集机 N6",
+      "node": "north-n6",
+      "offer_seq": 13,
+      "phase": "post-withdrawal-steady-recheck",
+      "receipt_event_id": 41,
+      "receipt_seq": 13,
+      "sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6",
+      "status": "signed_in_lot2"
+    },
+    "R056|pre-withdrawal|candidate|north-n5": {
+      "first_lot": "LOT-1-R056-initial",
+      "item_id": "R056|pre-withdrawal|candidate|north-n5",
+      "machine": "北区采集机 N5",
+      "node": "north-n5",
+      "offer_seq": 9,
+      "phase": "pre-withdrawal-candidate",
+      "receipt_event_id": 33,
+      "receipt_seq": 9,
+      "sha256": "bfec9b2b35e9540ae5edc3747e1908ce92d715f911f09dbc5ad70039fa99791a",
+      "status": "signed_in_lot1"
+    },
+    "R056|pre-withdrawal|candidate|south-s3": {
+      "first_lot": "LOT-1-R056-initial",
+      "item_id": "R056|pre-withdrawal|candidate|south-s3",
+      "machine": "南区采集机 S3",
+      "node": "south-s3",
+      "offer_seq": 12,
+      "phase": "pre-withdrawal-candidate",
+      "receipt_event_id": 38,
+      "receipt_seq": 12,
+      "sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6",
+      "status": "signed_in_lot1"
+    },
+    "R056|pre-withdrawal|candidate|south-s4": {
+      "first_lot": "LOT-1-R056-initial",
+      "item_id": "R056|pre-withdrawal|candidate|south-s4",
+      "machine": "南区采集机 S4",
+      "node": "south-s4",
+      "offer_seq": 11,
+      "phase": "pre-withdrawal-candidate",
+      "receipt_event_id": 36,
+      "receipt_seq": 11,
+      "sha256": "595a22f7e5dea30f0819fe9316a37c108604931dca6de22a44674cd3ab0b2150",
+      "status": "signed_in_lot1"
+    },
+    "R056|pre-withdrawal|candidate|west-w1": {
+      "first_lot": "LOT-1-R056-initial",
+      "item_id": "R056|pre-withdrawal|candidate|west-w1",
+      "machine": "西区采集机 W1",
+      "node": "west-w1",
+      "offer_seq": 7,
+      "phase": "pre-withdrawal-candidate",
+      "receipt_event_id": 29,
+      "receipt_seq": 7,
+      "sha256": "62b8bf4b5deed4142ac981412c968d79308e0b54e39dd33c512eaf24ed2c36a1",
+      "status": "signed_in_lot1"
+    },
+    "R056|pre-withdrawal|candidate|west-w2": {
+      "first_lot": "LOT-1-R056-initial",
+      "item_id": "R056|pre-withdrawal|candidate|west-w2",
+      "machine": "西区采集机 W2",
+      "node": "west-w2",
+      "offer_seq": 8,
+      "phase": "pre-withdrawal-candidate",
+      "receipt_event_id": 31,
+      "receipt_seq": 8,
+      "sha256": "71ed50fa9fddab0add62cbdb59b241cbb2506894905f92976ec5d11c258db866",
+      "status": "signed_in_lot1"
+    }
+  },
+  "lots": [
+    {
+      "cutoff_at_ms": 1760000131000,
+      "cutoff_event_id": 39,
+      "decision": "sign_proven_share_first",
+      "decision_rationale": "撤回切点由持久事件序号固定；5 台机器的候选回执、摘要与事件序证据完整且互相印证，份额可分割、可独立验收；D-01 争议项的候选回执依服务契约在撤回后不可补录，等待它不会增加 LOT-1 的确定性，反而拖延已证实工作量的确认。",
+      "increment": 5,
+      "item_ids": [
+        "R056|pre-withdrawal|candidate|west-w1",
+        "R056|pre-withdrawal|candidate|south-s4",
+        "R056|pre-withdrawal|candidate|south-s3",
+        "R056|pre-withdrawal|candidate|north-n5",
+        "R056|pre-withdrawal|candidate|west-w2"
+      ],
+      "lot_id": "LOT-1-R056-initial",
+      "signatures": [
+        {
+          "demo_signature": true,
+          "note": "演示实例自动生成的签署凭证；真实交接由双方授权代表签署",
+          "party": "site",
+          "party_name": "脊线现场站（站点方）",
+          "role": "现场验收代表",
+          "signature": "b3af0de80bad7c153f1d7fd824381c4f406d900a7c63becee613bd805d8be0f4",
+          "signature_alg": "HMAC-SHA256 over canonical(lot,party,item_ids,signed_at_ms) with fixed demo key",
+          "signed_at_iso_demo_clock": "2025-10-09 08:56:50 UTC",
+          "signed_at_ms": 1760000210000,
+          "signer": "周岭"
+        },
+        {
+          "demo_signature": true,
+          "note": "演示实例自动生成的签署凭证；真实交接由双方授权代表签署",
+          "party": "platform",
+          "party_name": "层签仓库服务（平台方）",
+          "role": "仓库服务值班负责人",
+          "signature": "a88a81714ad698aabed712b3386e40d37bcbe2ef596ac89cb3b82e7682f12ec5",
+          "signature_alg": "HMAC-SHA256 over canonical(lot,party,item_ids,signed_at_ms) with fixed demo key",
+          "signed_at_iso_demo_clock": "2025-10-09 08:56:50 UTC",
+          "signed_at_ms": 1760000210000,
+          "signer": "沈仓"
+        }
+      ],
+      "signed_at_ms": 1760000210000,
+      "title": "R056 首轮验收份额：撤回前已证实装机"
+    },
+    {
+      "based_on_lot": "LOT-1-R056-initial",
+      "cutoff_event_id": 39,
+      "decision": "addendum_increment_only",
+      "decision_rationale": "站点补交的代理侧证据证明 n6 现场曾应用候选字节，但候选旧件在撤回后依契约不可补回执；平台按流程重发稳态件 seq=13，代理核对并应用后产生撤回后持久回执事件 #41。该 item 是 LOT-1 未包含的新装机记录，以独立批次补签，增量=1。",
+      "increment": 1,
+      "item_ids": [
+        "R056|post-withdrawal|steady|north-n6"
+      ],
+      "lot_id": "LOT-2-R056-addendum-n6",
+      "math": {
+        "double_count_prevented": true,
+        "formula": "累计已签 = LOT-1 原签 5（不变） + LOT-2 补签新增 1 = 6",
+        "lot1_cumulative": 5,
+        "lot1_increment": 5,
+        "lot2_cumulative": 6,
+        "lot2_increment": 1
+      },
+      "signatures": [
+        {
+          "demo_signature": true,
+          "note": "演示实例自动生成的签署凭证；真实交接由双方授权代表签署",
+          "party": "site",
+          "party_name": "脊线现场站（站点方）",
+          "role": "现场验收代表",
+          "signature": "4f10f1ad21c7e46e6fe112cab8b03805e91445a3d34f2cc1e1cbb755f25fb69c",
+          "signature_alg": "HMAC-SHA256 over canonical(lot,party,item_ids,signed_at_ms) with fixed demo key",
+          "signed_at_iso_demo_clock": "2025-10-09 08:57:00 UTC",
+          "signed_at_ms": 1760000220000,
+          "signer": "周岭"
+        },
+        {
+          "demo_signature": true,
+          "note": "演示实例自动生成的签署凭证；真实交接由双方授权代表签署",
+          "party": "platform",
+          "party_name": "层签仓库服务（平台方）",
+          "role": "仓库服务值班负责人",
+          "signature": "6ab86c2372d85236dc1ccd720ada2c50a2fe56fb5839fc75db2502ed892311f6",
+          "signature_alg": "HMAC-SHA256 over canonical(lot,party,item_ids,signed_at_ms) with fixed demo key",
+          "signed_at_iso_demo_clock": "2025-10-09 08:57:00 UTC",
+          "signed_at_ms": 1760000220000,
+          "signer": "沈仓"
+        }
+      ],
+      "signed_at_ms": 1760000220000,
+      "title": "R056 补签附录：north-n6 撤回后稳态核对份额（D-01 闭合）"
+    }
+  ],
+  "round": "R056",
+  "rules": [
+    "每个装机项以全局唯一 item_id 登记（R056|阶段|目标|节点），全轮次只归属一个签署批次。",
+    "LOT-1 只包含撤回切点前有平台持久 applied 回执且事件序号在先的 5 个 item。",
+    "补签批次 LOT-2 只能引用 item_registry 中尚未被签署的新 item（n6 撤回后稳态核对）。",
+    "批次 increment = 该批 item_ids 数量；累计已签 = 各批 increment 之和；补签文书中的‘本次新增’不得写累计总数，原 LOT-1 份额不得再算一次。",
+    "争议项在证据闭合前不进入任何批次；其候选主张不得在撤回后回溯补录回执。"
+  ],
+  "schema": "r056-signing-ledger/1"
+}

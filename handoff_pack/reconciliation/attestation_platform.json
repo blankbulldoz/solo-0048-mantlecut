@@ -1,0 +1,46 @@
+{
+  "confirmable_count": 5,
+  "confirmable_item_ids": [
+    "R056|pre-withdrawal|candidate|north-n5",
+    "R056|pre-withdrawal|candidate|south-s3",
+    "R056|pre-withdrawal|candidate|south-s4",
+    "R056|pre-withdrawal|candidate|west-w1",
+    "R056|pre-withdrawal|candidate|west-w2"
+  ],
+  "cutoff_at_ms": 1760000131000,
+  "cutoff_event_id": 39,
+  "evidence_relied_on": [
+    {
+      "bytes": 25121,
+      "path": "platform/warehouse_export.json",
+      "sha256": "17fca998814d1fecd7ff3c7a42579b9ca9512301a345fafcbf3be534e11f5676"
+    },
+    {
+      "bytes": 5520,
+      "path": "platform/events.jsonl",
+      "sha256": "fa41b6c2fc5b66dc8e50cce816a09f5cb4b6b7051a7aedb5b6c0f8ef058e4c58"
+    },
+    {
+      "bytes": 972,
+      "path": "platform/packages/SHA256SUMS",
+      "sha256": "f63dd449dfd3bddc2f5740ac0baadc9e342d2ea0cd55cb08f37342c8b6643c36"
+    },
+    {
+      "bytes": 90112,
+      "path": "platform/warehouse_state.sqlite3",
+      "sha256": "bfd626aed0f1d0509ec0254e86cc4d5074dd0c05b2399f5b72e6f074503045da"
+    }
+  ],
+  "independent_result": {
+    "basis": "仅 platform/ 仓库导出与制品字节",
+    "count": 5,
+    "scope_digest": "e196f0f910dad54099b1cdba40ed81f122b3532225419d8676d742d5f92c483d"
+  },
+  "party": "platform",
+  "party_name": "层签仓库服务（平台方）",
+  "recompute_engine": "handoff.reconcile",
+  "round": "R056",
+  "rule": "撤回前 = 回执持久事件序号 < 撤回事件序号；同毫秒按 events.id 裁决",
+  "schema": "r056-reconcile/1",
+  "scope_digest": "e196f0f910dad54099b1cdba40ed81f122b3532225419d8676d742d5f92c483d"
+}

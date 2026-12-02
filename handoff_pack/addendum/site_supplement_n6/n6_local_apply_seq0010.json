@@ -1,0 +1,13 @@
+{
+  "agent_version": "ridge-agent-demo/1.4.0",
+  "applied_at_ms": 1760000127500,
+  "local_package": "site/local_packages/r056/north-n6-r2-seq0010.bin",
+  "node": "north-n6",
+  "note": "演示代理核验字节摘要后写入本机运行配置的应用记录",
+  "record_kind": "agent-local-apply",
+  "release": 2,
+  "result": "applied",
+  "revision": 2,
+  "seq": 10,
+  "sha256": "bfec9b2b35e9540ae5edc3747e1908ce92d715f911f09dbc5ad70039fa99791a"
+}

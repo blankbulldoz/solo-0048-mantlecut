@@ -1,0 +1,94 @@
+{
+  "based_on_form": "验收单_R056_首轮已证实份额.md",
+  "document": "R056 补签附录（LOT-2）· north-n6 撤回后稳态核对份额",
+  "document_file": "验收单_R056_补签附录_LOT-2.md",
+  "ledger_invariants": {
+    "cumulative": 6,
+    "errors": [],
+    "lot_summaries": [
+      {
+        "increment": 5,
+        "lot_id": "LOT-1-R056-initial",
+        "running_cumulative": 5
+      },
+      {
+        "increment": 1,
+        "lot_id": "LOT-2-R056-addendum-n6",
+        "running_cumulative": 6
+      }
+    ],
+    "ok": true,
+    "total_signed_unique_items": 6
+  },
+  "lot": {
+    "based_on_lot": "LOT-1-R056-initial",
+    "cutoff_event_id": 39,
+    "decision": "addendum_increment_only",
+    "decision_rationale": "站点补交的代理侧证据证明 n6 现场曾应用候选字节，但候选旧件在撤回后依契约不可补回执；平台按流程重发稳态件 seq=13，代理核对并应用后产生撤回后持久回执事件 #41。该 item 是 LOT-1 未包含的新装机记录，以独立批次补签，增量=1。",
+    "increment": 1,
+    "item_ids": [
+      "R056|post-withdrawal|steady|north-n6"
+    ],
+    "lot_id": "LOT-2-R056-addendum-n6",
+    "math": {
+      "double_count_prevented": true,
+      "formula": "累计已签 = LOT-1 原签 5（不变） + LOT-2 补签新增 1 = 6",
+      "lot1_cumulative": 5,
+      "lot1_increment": 5,
+      "lot2_cumulative": 6,
+      "lot2_increment": 1
+    },
+    "signatures": [
+      {
+        "demo_signature": true,
+        "note": "演示实例自动生成的签署凭证；真实交接由双方授权代表签署",
+        "party": "site",
+        "party_name": "脊线现场站（站点方）",
+        "role": "现场验收代表",
+        "signature": "4f10f1ad21c7e46e6fe112cab8b03805e91445a3d34f2cc1e1cbb755f25fb69c",
+        "signature_alg": "HMAC-SHA256 over canonical(lot,party,item_ids,signed_at_ms) with fixed demo key",
+        "signed_at_iso_demo_clock": "2025-10-09 08:57:00 UTC",
+        "signed_at_ms": 1760000220000,
+        "signer": "周岭"
+      },
+      {
+        "demo_signature": true,
+        "note": "演示实例自动生成的签署凭证；真实交接由双方授权代表签署",
+        "party": "platform",
+        "party_name": "层签仓库服务（平台方）",
+        "role": "仓库服务值班负责人",
+        "signature": "6ab86c2372d85236dc1ccd720ada2c50a2fe56fb5839fc75db2502ed892311f6",
+        "signature_alg": "HMAC-SHA256 over canonical(lot,party,item_ids,signed_at_ms) with fixed demo key",
+        "signed_at_iso_demo_clock": "2025-10-09 08:57:00 UTC",
+        "signed_at_ms": 1760000220000,
+        "signer": "沈仓"
+      }
+    ],
+    "signed_at_ms": 1760000220000,
+    "title": "R056 补签附录：north-n6 撤回后稳态核对份额（D-01 闭合）"
+  },
+  "resolution": {
+    "candidate_claim_disposition": "候选已装主张保留为现场记录；依服务契约撤回后旧候选件不可补录回执，不进入撤回前可确认范围",
+    "dispute_id": "D-01",
+    "node": "north-n6",
+    "remediation": {
+      "after_cutoff_event_id": 39,
+      "matches_baseline_stable_digest": true,
+      "receipt_event_id": 41,
+      "receipt_received_ms": 1760000201000,
+      "receipt_seq": 13,
+      "steady_reissue_offer_seq": 13,
+      "steady_sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6"
+    },
+    "signing": {
+      "cumulative_unique": 6,
+      "increment": 1,
+      "item_id": "R056|post-withdrawal|steady|north-n6",
+      "lot_id": "LOT-2-R056-addendum-n6"
+    },
+    "status": "closed",
+    "supplement_records": "addendum/site_supplement_n6/supplement_record.json"
+  },
+  "round": "R056",
+  "schema": "r056-acceptance-addendum/1"
+}

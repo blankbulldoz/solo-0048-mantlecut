@@ -1,0 +1,13 @@
+{
+  "agent_version": "ridge-agent-demo/1.4.0",
+  "applied_at_ms": 1760000121500,
+  "local_package": "site/local_packages/r056/west-w1-r2-seq0007.bin",
+  "node": "west-w1",
+  "note": "演示代理核验字节摘要后写入本机运行配置的应用记录",
+  "record_kind": "agent-local-apply",
+  "release": 2,
+  "result": "applied",
+  "revision": 2,
+  "seq": 7,
+  "sha256": "62b8bf4b5deed4142ac981412c968d79308e0b54e39dd33c512eaf24ed2c36a1"
+}

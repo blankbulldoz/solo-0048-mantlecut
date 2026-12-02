@@ -1,0 +1,501 @@
+{
+  "file_count": 92,
+  "files": [
+    {
+      "bytes": 7316,
+      "path": "00_交接说明.md",
+      "sha256": "d6c133d6f97fa02d21bd34688efcf898c7c87d2120dffe5808b9cab5bd0d38a1"
+    },
+    {
+      "bytes": 2575,
+      "path": "README_复走说明.md",
+      "sha256": "cbdd8915afb4151fac663e83375f04ecdda1fc4e8b50ae50f0b920a356b3dbf8"
+    },
+    {
+      "bytes": 8739,
+      "path": "acceptance/signing_ledger.json",
+      "sha256": "232d6f7034e73c7da1ee91fd0202178d792e5ab342075eec63e7be9d0056a37b"
+    },
+    {
+      "bytes": 2598,
+      "path": "acceptance/签署台账.md",
+      "sha256": "a31a07a1f58b35a1572202d92bded7671c2da6e449f791a464bd93f3c0bdc76e"
+    },
+    {
+      "bytes": 3719,
+      "path": "acceptance/验收单_R056_补签附录_LOT-2.json",
+      "sha256": "f3b0beb4d5dd17e963b8ac174a38bc7c1dd526f0befaf23447fc7197c57152f0"
+    },
+    {
+      "bytes": 2997,
+      "path": "acceptance/验收单_R056_补签附录_LOT-2.md",
+      "sha256": "949c9f95963516280fe0a0e739a712d649abb4032527c475f9c16a1b41fc72ba"
+    },
+    {
+      "bytes": 13420,
+      "path": "acceptance/验收单_R056_首轮已证实份额.json",
+      "sha256": "22a7fab98094334563b34e167903f0a81e48ea20b7f9c08c6f14cd06b5c9efef"
+    },
+    {
+      "bytes": 9345,
+      "path": "acceptance/验收单_R056_首轮已证实份额.md",
+      "sha256": "2c543b6a50736cf4bbabefbf04e3c9596a55db0d115e838cbb095fcb84d27457"
+    },
+    {
+      "bytes": 798,
+      "path": "addendum/dispute_resolution.json",
+      "sha256": "1e2d4d6faef8bbe8bb6657b77127ad6f95e4770bef46ce1eb6e4d50b3f9ad005"
+    },
+    {
+      "bytes": 5804,
+      "path": "addendum/events.jsonl",
+      "sha256": "f7bac2661a9be4c30a0bd5b2a4f3012b8a4a6d799b62e9b9ad9277cfc859069a"
+    },
+    {
+      "bytes": 1053,
+      "path": "addendum/packages/SHA256SUMS",
+      "sha256": "d6fef1bec891ae54893c74d680c7785d1d79c9d0267b03fb0186f0ff1b98f34f"
+    },
+    {
+      "bytes": 119,
+      "path": "addendum/packages/offer-0001.bin",
+      "sha256": "62b8bf4b5deed4142ac981412c968d79308e0b54e39dd33c512eaf24ed2c36a1"
+    },
+    {
+      "bytes": 91,
+      "path": "addendum/packages/offer-0002.bin",
+      "sha256": "71ed50fa9fddab0add62cbdb59b241cbb2506894905f92976ec5d11c258db866"
+    },
+    {
+      "bytes": 120,
+      "path": "addendum/packages/offer-0003.bin",
+      "sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6"
+    },
+    {
+      "bytes": 92,
+      "path": "addendum/packages/offer-0004.bin",
+      "sha256": "595a22f7e5dea30f0819fe9316a37c108604931dca6de22a44674cd3ab0b2150"
+    },
+    {
+      "bytes": 120,
+      "path": "addendum/packages/offer-0005.bin",
+      "sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6"
+    },
+    {
+      "bytes": 120,
+      "path": "addendum/packages/offer-0006.bin",
+      "sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6"
+    },
+    {
+      "bytes": 119,
+      "path": "addendum/packages/offer-0007.bin",
+      "sha256": "62b8bf4b5deed4142ac981412c968d79308e0b54e39dd33c512eaf24ed2c36a1"
+    },
+    {
+      "bytes": 91,
+      "path": "addendum/packages/offer-0008.bin",
+      "sha256": "71ed50fa9fddab0add62cbdb59b241cbb2506894905f92976ec5d11c258db866"
+    },
+    {
+      "bytes": 121,
+      "path": "addendum/packages/offer-0009.bin",
+      "sha256": "bfec9b2b35e9540ae5edc3747e1908ce92d715f911f09dbc5ad70039fa99791a"
+    },
+    {
+      "bytes": 121,
+      "path": "addendum/packages/offer-0010.bin",
+      "sha256": "bfec9b2b35e9540ae5edc3747e1908ce92d715f911f09dbc5ad70039fa99791a"
+    },
+    {
+      "bytes": 92,
+      "path": "addendum/packages/offer-0011.bin",
+      "sha256": "595a22f7e5dea30f0819fe9316a37c108604931dca6de22a44674cd3ab0b2150"
+    },
+    {
+      "bytes": 120,
+      "path": "addendum/packages/offer-0012.bin",
+      "sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6"
+    },
+    {
+      "bytes": 120,
+      "path": "addendum/packages/offer-0013.bin",
+      "sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6"
+    },
+    {
+      "bytes": 26496,
+      "path": "addendum/platform_export_post.json",
+      "sha256": "972e1d798ca013dba0e409dfcfa09832e1657976859d518261f6b70470b06bf4"
+    },
+    {
+      "bytes": 120,
+      "path": "addendum/site_supplement_n6/local_packages/north-n6-steady-seq0013.bin",
+      "sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6"
+    },
+    {
+      "bytes": 400,
+      "path": "addendum/site_supplement_n6/n6_addendum_agent_log.jsonl",
+      "sha256": "f76414e4cb82196ee8a8fb534bec1a3370ef184ae02f64c5becf901ec29e9748"
+    },
+    {
+      "bytes": 1576,
+      "path": "addendum/site_supplement_n6/n6_agent_log_excerpt.jsonl",
+      "sha256": "156f4cad4729dfdd6175e433541f02c9c23746e7ee74b36dd1aa04339e18ab89"
+    },
+    {
+      "bytes": 448,
+      "path": "addendum/site_supplement_n6/n6_local_apply_seq0010.json",
+      "sha256": "2fd23bad472409c1966d81727129081be6130a5c833b3379d9ddb735bd79ff95"
+    },
+    {
+      "bytes": 455,
+      "path": "addendum/site_supplement_n6/n6_steady_apply_seq0013.json",
+      "sha256": "28cb99db4bd61a9b013a9f4a85c6a449da96d8f6374d0e180e9e54607d72130f"
+    },
+    {
+      "bytes": 1110,
+      "path": "addendum/site_supplement_n6/supplement_record.json",
+      "sha256": "ca871e15cbdba6db90af6ba61500de3a5638cc749f314a98c8c284cad3f4e6c5"
+    },
+    {
+      "bytes": 90112,
+      "path": "addendum/warehouse_state_post_addendum.sqlite3",
+      "sha256": "e219b5c8e1af6ea7dc73f963ac8d5c4e4f389c8d745f0daf82391429d3860f95"
+    },
+    {
+      "bytes": 8774,
+      "path": "build_info.json",
+      "sha256": "ae1be750b1bc8ec965f02414b81437bfb7629a7fcbd9a56d551c2a79d9eb29b2"
+    },
+    {
+      "bytes": 5520,
+      "path": "platform/events.jsonl",
+      "sha256": "fa41b6c2fc5b66dc8e50cce816a09f5cb4b6b7051a7aedb5b6c0f8ef058e4c58"
+    },
+    {
+      "bytes": 972,
+      "path": "platform/packages/SHA256SUMS",
+      "sha256": "f63dd449dfd3bddc2f5740ac0baadc9e342d2ea0cd55cb08f37342c8b6643c36"
+    },
+    {
+      "bytes": 119,
+      "path": "platform/packages/offer-0001.bin",
+      "sha256": "62b8bf4b5deed4142ac981412c968d79308e0b54e39dd33c512eaf24ed2c36a1"
+    },
+    {
+      "bytes": 91,
+      "path": "platform/packages/offer-0002.bin",
+      "sha256": "71ed50fa9fddab0add62cbdb59b241cbb2506894905f92976ec5d11c258db866"
+    },
+    {
+      "bytes": 120,
+      "path": "platform/packages/offer-0003.bin",
+      "sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6"
+    },
+    {
+      "bytes": 92,
+      "path": "platform/packages/offer-0004.bin",
+      "sha256": "595a22f7e5dea30f0819fe9316a37c108604931dca6de22a44674cd3ab0b2150"
+    },
+    {
+      "bytes": 120,
+      "path": "platform/packages/offer-0005.bin",
+      "sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6"
+    },
+    {
+      "bytes": 120,
+      "path": "platform/packages/offer-0006.bin",
+      "sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6"
+    },
+    {
+      "bytes": 119,
+      "path": "platform/packages/offer-0007.bin",
+      "sha256": "62b8bf4b5deed4142ac981412c968d79308e0b54e39dd33c512eaf24ed2c36a1"
+    },
+    {
+      "bytes": 91,
+      "path": "platform/packages/offer-0008.bin",
+      "sha256": "71ed50fa9fddab0add62cbdb59b241cbb2506894905f92976ec5d11c258db866"
+    },
+    {
+      "bytes": 121,
+      "path": "platform/packages/offer-0009.bin",
+      "sha256": "bfec9b2b35e9540ae5edc3747e1908ce92d715f911f09dbc5ad70039fa99791a"
+    },
+    {
+      "bytes": 121,
+      "path": "platform/packages/offer-0010.bin",
+      "sha256": "bfec9b2b35e9540ae5edc3747e1908ce92d715f911f09dbc5ad70039fa99791a"
+    },
+    {
+      "bytes": 92,
+      "path": "platform/packages/offer-0011.bin",
+      "sha256": "595a22f7e5dea30f0819fe9316a37c108604931dca6de22a44674cd3ab0b2150"
+    },
+    {
+      "bytes": 120,
+      "path": "platform/packages/offer-0012.bin",
+      "sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6"
+    },
+    {
+      "bytes": 25121,
+      "path": "platform/warehouse_export.json",
+      "sha256": "17fca998814d1fecd7ff3c7a42579b9ca9512301a345fafcbf3be534e11f5676"
+    },
+    {
+      "bytes": 90112,
+      "path": "platform/warehouse_state.sqlite3",
+      "sha256": "bfd626aed0f1d0509ec0254e86cc4d5074dd0c05b2399f5b72e6f074503045da"
+    },
+    {
+      "bytes": 154,
+      "path": "reconcile.sh",
+      "sha256": "13d9c9d71902f8b22808f18879a7f1563f59835bc7292c5e72799db232d1f1d9"
+    },
+    {
+      "bytes": 1580,
+      "path": "reconciliation/attestation_platform.json",
+      "sha256": "ab691e5ad7fa04ebe40ace7c87b2964c99e98566ada3051ca2a3aad7e4f0afe2"
+    },
+    {
+      "bytes": 2733,
+      "path": "reconciliation/attestation_site.json",
+      "sha256": "95444ed4a9745ce48e5a6e66b3c7b240eb84d135d74e56cfb810214452872740"
+    },
+    {
+      "bytes": 19042,
+      "path": "reconciliation/recompute_report.json",
+      "sha256": "301bc3321d1d7d3a03c3ee5085ff6667f8e5a8a9af3c6acc8edff787b35438eb"
+    },
+    {
+      "bytes": 4800,
+      "path": "reconciliation/recompute_report.md",
+      "sha256": "45991d3d7fd464e270a71b41a228787332a5d387527da6c9e41f29cc193de140"
+    },
+    {
+      "bytes": 447,
+      "path": "site/agent_apply/north-n5-r2-seq0009.json",
+      "sha256": "c5942e88e5eda7c8fd276092f6492633f176ca86db9046394167e2c7cd9f9aed"
+    },
+    {
+      "bytes": 448,
+      "path": "site/agent_apply/north-n6-r2-seq0010.json",
+      "sha256": "2fd23bad472409c1966d81727129081be6130a5c833b3379d9ddb735bd79ff95"
+    },
+    {
+      "bytes": 448,
+      "path": "site/agent_apply/south-s3-r2-seq0012.json",
+      "sha256": "0b4bd09b5130dd50ccd8b1bfe5e77421e5db8942df3d8685247361d1dd3328fd"
+    },
+    {
+      "bytes": 448,
+      "path": "site/agent_apply/south-s4-r2-seq0011.json",
+      "sha256": "6ab439a5994e1a5f98056dbb84e786835b38f3c7d301765fc6805804328c1184"
+    },
+    {
+      "bytes": 445,
+      "path": "site/agent_apply/west-w1-r2-seq0007.json",
+      "sha256": "791fa2a12948f086d9ae0423ea4b540beffa379f465de841164f73c697c52e77"
+    },
+    {
+      "bytes": 445,
+      "path": "site/agent_apply/west-w2-r2-seq0008.json",
+      "sha256": "1f71ee9371b6772ae6f266d4ed5a9965f0c66893e02f91a33ba071985d3fdf99"
+    },
+    {
+      "bytes": 2258,
+      "path": "site/agent_logs/north-n5.jsonl",
+      "sha256": "5b8ac410412cd81e0a4ce4b98144d6cd9aebb576e5a720dfe0221df82276ab56"
+    },
+    {
+      "bytes": 2247,
+      "path": "site/agent_logs/north-n6.jsonl",
+      "sha256": "7818fd5c1d897d120c49f7485b930fb266ea2be728434e9676a701a304f9eb1e"
+    },
+    {
+      "bytes": 2264,
+      "path": "site/agent_logs/south-s3.jsonl",
+      "sha256": "59f3aaa2e064a5125c6af0357e7abc73d0f3126e131c806af262b7d0232c9981"
+    },
+    {
+      "bytes": 2262,
+      "path": "site/agent_logs/south-s4.jsonl",
+      "sha256": "895ee89a619184c939576ec66030b325d8cdb861d53258c3d54712f05bdc79aa"
+    },
+    {
+      "bytes": 2246,
+      "path": "site/agent_logs/west-w1.jsonl",
+      "sha256": "d88bf790bef9c83d85c3bcc6fae51ab2c6b65b0c60ad6c4c489c5a5a22c24c22"
+    },
+    {
+      "bytes": 2645,
+      "path": "site/agent_logs/west-w2.jsonl",
+      "sha256": "7f93934d82371cb2119d0688523d39bc3b82f8e478952a108e61ca9ea73e72e1"
+    },
+    {
+      "bytes": 6811,
+      "path": "site/installation_manifest.json",
+      "sha256": "ce46862703b0a99201c150714967be705ffa25a4e134990e30077263d7c714d1"
+    },
+    {
+      "bytes": 120,
+      "path": "site/local_packages/baseline/north-n5-r1-seq0005.bin",
+      "sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6"
+    },
+    {
+      "bytes": 120,
+      "path": "site/local_packages/baseline/north-n6-r1-seq0006.bin",
+      "sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6"
+    },
+    {
+      "bytes": 120,
+      "path": "site/local_packages/baseline/south-s3-r1-seq0003.bin",
+      "sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6"
+    },
+    {
+      "bytes": 92,
+      "path": "site/local_packages/baseline/south-s4-r1-seq0004.bin",
+      "sha256": "595a22f7e5dea30f0819fe9316a37c108604931dca6de22a44674cd3ab0b2150"
+    },
+    {
+      "bytes": 119,
+      "path": "site/local_packages/baseline/west-w1-r1-seq0001.bin",
+      "sha256": "62b8bf4b5deed4142ac981412c968d79308e0b54e39dd33c512eaf24ed2c36a1"
+    },
+    {
+      "bytes": 91,
+      "path": "site/local_packages/baseline/west-w2-r1-seq0002.bin",
+      "sha256": "71ed50fa9fddab0add62cbdb59b241cbb2506894905f92976ec5d11c258db866"
+    },
+    {
+      "bytes": 121,
+      "path": "site/local_packages/r056/north-n5-r2-seq0009.bin",
+      "sha256": "bfec9b2b35e9540ae5edc3747e1908ce92d715f911f09dbc5ad70039fa99791a"
+    },
+    {
+      "bytes": 121,
+      "path": "site/local_packages/r056/north-n6-r2-seq0010.bin",
+      "sha256": "bfec9b2b35e9540ae5edc3747e1908ce92d715f911f09dbc5ad70039fa99791a"
+    },
+    {
+      "bytes": 120,
+      "path": "site/local_packages/r056/south-s3-r2-seq0012.bin",
+      "sha256": "69176fd3aa556109deb0423cc13db08aac00313ddeb4f593edfa83d89030f3d6"
+    },
+    {
+      "bytes": 92,
+      "path": "site/local_packages/r056/south-s4-r2-seq0011.bin",
+      "sha256": "595a22f7e5dea30f0819fe9316a37c108604931dca6de22a44674cd3ab0b2150"
+    },
+    {
+      "bytes": 119,
+      "path": "site/local_packages/r056/west-w1-r2-seq0007.bin",
+      "sha256": "62b8bf4b5deed4142ac981412c968d79308e0b54e39dd33c512eaf24ed2c36a1"
+    },
+    {
+      "bytes": 91,
+      "path": "site/local_packages/r056/west-w2-r2-seq0008.bin",
+      "sha256": "71ed50fa9fddab0add62cbdb59b241cbb2506894905f92976ec5d11c258db866"
+    },
+    {
+      "bytes": 1469,
+      "path": "site/装机清单_现场提交.md",
+      "sha256": "49b2e27a2100f0e125a94806e0f8be8f4ab3e54a9f362553f1fa629f48afe149"
+    },
+    {
+      "bytes": 867,
+      "path": "tooling/handoff/__init__.py",
+      "sha256": "e7a89480314a0521acf44837f39256039ed57b747a20c797f9eae49fa26ce30d"
+    },
+    {
+      "bytes": 79,
+      "path": "tooling/handoff/__main__.py",
+      "sha256": "307299fda7b77d22c64cb51430ec75e5f59d78e9c948786afb3b2544fe45e4b7"
+    },
+    {
+      "bytes": 31054,
+      "path": "tooling/handoff/acceptance.py",
+      "sha256": "eb71e516183c7d18e772ec51152b26b0d424bb76cbbd3769660bc26514065680"
+    },
+    {
+      "bytes": 3223,
+      "path": "tooling/handoff/cli.py",
+      "sha256": "d43a3c9b8cd47d589ac0811a77dee033fd1e452b71737e0e1286071aafce9dd5"
+    },
+    {
+      "bytes": 9135,
+      "path": "tooling/handoff/common.py",
+      "sha256": "84db5ead19f0da09e86b36b647680e3d677f63f375e3cf9ef2d17f77052a17ac"
+    },
+    {
+      "bytes": 13287,
+      "path": "tooling/handoff/docs.py",
+      "sha256": "11403e66e195f23dfe24c452a79e24725163a210b2814cdcb8ac69d29f63e8e4"
+    },
+    {
+      "bytes": 5054,
+      "path": "tooling/handoff/exporting.py",
+      "sha256": "e238644ece06b6e2d4451f361dcdd28ea42f0bc318bd9217323ea78074c94248"
+    },
+    {
+      "bytes": 4769,
+      "path": "tooling/handoff/pipeline.py",
+      "sha256": "f0624e7a087528fd6c03ecb7b9ae6e8ed8bfd1d7307b2b2224e60b8fb7d3660e"
+    },
+    {
+      "bytes": 34384,
+      "path": "tooling/handoff/reconcile.py",
+      "sha256": "f4bda604a77b06e7db78ec6c9af31b9398c2d004cf5f38bc4ac8a33d43444d6b"
+    },
+    {
+      "bytes": 31766,
+      "path": "tooling/handoff/scenario.py",
+      "sha256": "0d4cd65f580f860b99bd70b95146d80d0cf652922f2cfea36f990ac2a3eff95d"
+    },
+    {
+      "bytes": 11822,
+      "path": "tooling/handoff/verify.py",
+      "sha256": "b838a07dcbd7b8bad77616391e4bfc061b6f1cc0a5aed56341d0fd40b3c9e74d"
+    },
+    {
+      "bytes": 292,
+      "path": "tooling/run_reconcile.py",
+      "sha256": "ee7140298a1fd41c76c53b542edf2ed6947bc358ffb91f855591aeb462c43bc3"
+    }
+  ],
+  "generated_by": "handoff.pipeline.build_all",
+  "ledger": {
+    "lots": [
+      {
+        "increment": 5,
+        "item_ids": [
+          "R056|pre-withdrawal|candidate|west-w1",
+          "R056|pre-withdrawal|candidate|south-s4",
+          "R056|pre-withdrawal|candidate|south-s3",
+          "R056|pre-withdrawal|candidate|north-n5",
+          "R056|pre-withdrawal|candidate|west-w2"
+        ],
+        "lot_id": "LOT-1-R056-initial"
+      },
+      {
+        "increment": 1,
+        "item_ids": [
+          "R056|post-withdrawal|steady|north-n6"
+        ],
+        "lot_id": "LOT-2-R056-addendum-n6"
+      }
+    ],
+    "total_signed_unique_items": 6
+  },
+  "manifest_kind": "r056-handoff-package-manifest",
+  "package": "handoff_pack",
+  "reproduce": "./run_handoff.sh （仓库根） 或 ./reconcile.sh （包内仅复算）",
+  "round": "R056",
+  "schema": "r056-handoff/1",
+  "scope": {
+    "confirmable_count": 5,
+    "cutoff_at_ms": 1760000131000,
+    "cutoff_event_id": 39,
+    "party_digests_match": true,
+    "scope_digest": "e196f0f910dad54099b1cdba40ed81f122b3532225419d8676d742d5f92c483d"
+  }
+}

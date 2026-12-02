@@ -1,0 +1,34 @@
+{
+  "claim": "现场于 1760000127500 已应用 R056 候选字节（seq=10，sha256 与领取件一致），回执因现场上行中断未达平台。",
+  "dispute_id": "D-01",
+  "node": "north-n6",
+  "record_kind": "site-evidence-supplement",
+  "request_to_platform": [
+    "核对 seq=10 领取件与撤回事件的持久序号关系；",
+    "按撤回流程向北 6 重发当前稳态领取件，供代理核对并应用；",
+    "说明旧候选领取件依服务契约不能补录新回执。"
+  ],
+  "round": "R056",
+  "submitted_at_ms": 1760000150000,
+  "submitted_by": {
+    "demo_sign_key": "r056-demo-sign-site-key-2026",
+    "name": "脊线现场站（站点方）",
+    "party_id": "SITE",
+    "role": "现场验收代表",
+    "signer": "周岭"
+  },
+  "supplied_records": [
+    {
+      "kind": "agent-local-apply",
+      "path": "site/agent_apply/north-n6-r2-seq0010.json"
+    },
+    {
+      "kind": "agent-log-excerpt",
+      "path": "site/agent_logs/north-n6.jsonl"
+    },
+    {
+      "kind": "local-package-bytes",
+      "path": "site/local_packages/r056/north-n6-r2-seq0010.bin"
+    }
+  ]
+}

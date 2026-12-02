@@ -1,0 +1,81 @@
+{
+  "confirmable_count": 5,
+  "confirmable_item_ids": [
+    "R056|pre-withdrawal|candidate|north-n5",
+    "R056|pre-withdrawal|candidate|south-s3",
+    "R056|pre-withdrawal|candidate|south-s4",
+    "R056|pre-withdrawal|candidate|west-w1",
+    "R056|pre-withdrawal|candidate|west-w2"
+  ],
+  "cutoff_at_ms": 1760000131000,
+  "cutoff_event_id": 39,
+  "evidence_relied_on": [
+    {
+      "bytes": 6811,
+      "path": "site/installation_manifest.json",
+      "sha256": "ce46862703b0a99201c150714967be705ffa25a4e134990e30077263d7c714d1"
+    },
+    {
+      "bytes": 2246,
+      "path": "site/agent_logs/west-w1.jsonl",
+      "sha256": "d88bf790bef9c83d85c3bcc6fae51ab2c6b65b0c60ad6c4c489c5a5a22c24c22"
+    },
+    {
+      "bytes": 2645,
+      "path": "site/agent_logs/west-w2.jsonl",
+      "sha256": "7f93934d82371cb2119d0688523d39bc3b82f8e478952a108e61ca9ea73e72e1"
+    },
+    {
+      "bytes": 2264,
+      "path": "site/agent_logs/south-s3.jsonl",
+      "sha256": "59f3aaa2e064a5125c6af0357e7abc73d0f3126e131c806af262b7d0232c9981"
+    },
+    {
+      "bytes": 2262,
+      "path": "site/agent_logs/south-s4.jsonl",
+      "sha256": "895ee89a619184c939576ec66030b325d8cdb861d53258c3d54712f05bdc79aa"
+    },
+    {
+      "bytes": 2258,
+      "path": "site/agent_logs/north-n5.jsonl",
+      "sha256": "5b8ac410412cd81e0a4ce4b98144d6cd9aebb576e5a720dfe0221df82276ab56"
+    },
+    {
+      "bytes": 2247,
+      "path": "site/agent_logs/north-n6.jsonl",
+      "sha256": "7818fd5c1d897d120c49f7485b930fb266ea2be728434e9676a701a304f9eb1e"
+    },
+    {
+      "bytes": 8774,
+      "path": "build_info.json",
+      "sha256": "ae1be750b1bc8ec965f02414b81437bfb7629a7fcbd9a56d551c2a79d9eb29b2"
+    },
+    {
+      "bytes": 25121,
+      "path": "platform/warehouse_export.json",
+      "sha256": "17fca998814d1fecd7ff3c7a42579b9ca9512301a345fafcbf3be534e11f5676"
+    },
+    {
+      "bytes": 5520,
+      "path": "platform/events.jsonl",
+      "sha256": "fa41b6c2fc5b66dc8e50cce816a09f5cb4b6b7051a7aedb5b6c0f8ef058e4c58"
+    },
+    {
+      "bytes": 972,
+      "path": "platform/packages/SHA256SUMS",
+      "sha256": "f63dd449dfd3bddc2f5740ac0baadc9e342d2ea0cd55cb08f37342c8b6643c36"
+    }
+  ],
+  "independent_result": {
+    "basis": "site/ 清单与代理日志 + 包内 platform/ 导出交叉核对",
+    "count": 5,
+    "scope_digest": "e196f0f910dad54099b1cdba40ed81f122b3532225419d8676d742d5f92c483d"
+  },
+  "party": "site",
+  "party_name": "脊线现场站（站点方）",
+  "recompute_engine": "handoff.reconcile",
+  "round": "R056",
+  "rule": "撤回前 = 回执持久事件序号 < 撤回事件序号；同毫秒按 events.id 裁决",
+  "schema": "r056-reconcile/1",
+  "scope_digest": "e196f0f910dad54099b1cdba40ed81f122b3532225419d8676d742d5f92c483d"
+}
