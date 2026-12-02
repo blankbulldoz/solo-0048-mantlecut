@@ -1,0 +1,52 @@
+[
+  {
+    "id": "A1-two-rounds-same-bytes",
+    "ok": true,
+    "detail": "R1/R2 对 old-relay-07 的字节同为 325fcd701045ff6b0adf… 且逐字节相等"
+  },
+  {
+    "id": "A2-rounds-are-distinct",
+    "ok": true,
+    "detail": "两轮 release/revision 不同；目标端同摘要领取 seq 分别为 [1] 与 [4]"
+  },
+  {
+    "id": "B1-blocked-candidate-un-generatable",
+    "ok": true,
+    "detail": "独占叠层候选在 old-relay-07 编码被拒：legacy_compression 代际 1 无法表达配置指定的压缩方式"
+  },
+  {
+    "id": "B2-combo-hits-only-target",
+    "ok": true,
+    "detail": "叠层组合 ['combo-ridge-window', 'legacy-cabinet-compress'] 命中端 = ['old-relay-07']"
+  },
+  {
+    "id": "B3-seal-gate-blocks-candidate",
+    "ok": true,
+    "detail": "封存被真实门禁拒绝：compatibility_blocked"
+  },
+  {
+    "id": "B4-repaired-candidate-generatable",
+    "ok": true,
+    "detail": "修复候选在旧端可编码 sha=242bec150075391f36a2b3a09872a2b5660f7765feb425f2ac7511091ea3e609 且封存成功"
+  },
+  {
+    "id": "B5-value-expressible-on-protocol2",
+    "ok": true,
+    "detail": "同一规范值按代际 2 编码成功：{\"burst\":24,\"compression\":\"gzip\",\"flush_ms\":12000,\"inflight\":64,\"poll_ms\":2000,\"sampling\":100,\"upstream\":\"coll…；证明不可下发源于 old-relay-07 的代际 1 表达边界"
+  },
+  {
+    "id": "D1-degraded-verdict-ambiguous",
+    "ok": true,
+    "detail": "仅摘要层判定：ambiguous_round"
+  },
+  {
+    "id": "D2-recovered-seq-attributes-round",
+    "ok": true,
+    "detail": "找回 seq=1 → R1；seq=4 → R2；seq 是同字节下的唯一轮次判别键"
+  },
+  {
+    "id": "R1-routing-covers-both-owners",
+    "ok": true,
+    "detail": "交接路由包含 ['editor', 'pickup']：取件线与改稿线各有明确去向"
+  }
+]

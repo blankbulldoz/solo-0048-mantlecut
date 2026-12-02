@@ -1,0 +1,44 @@
+{
+  "case_id": "r051-run-fxuxvaxz",
+  "state_path": "/workspace/.forensics/r051/state.sqlite3",
+  "out_dir": "/workspace/forensics/case",
+  "checks_all_passed": true,
+  "artifact_files": [
+    {
+      "release_id": 1,
+      "revision_id": 1,
+      "bin": "artifacts/old-relay-07-round1.bin",
+      "sha256": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f",
+      "bytes": 92
+    },
+    {
+      "release_id": 2,
+      "revision_id": 2,
+      "bin": "artifacts/old-relay-07-round2.bin",
+      "sha256": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f",
+      "bytes": 92
+    }
+  ],
+  "truth": {
+    "brief_digest": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f",
+    "target_node": "old-relay-07",
+    "collision_release_ids": [
+      1,
+      2
+    ],
+    "collision_revision_ids": [
+      1,
+      2
+    ],
+    "degraded_summary_origin": {
+      "seq": 4,
+      "release_id": 2,
+      "revision_id": 2,
+      "note": "样本设定：遗失 seq 的那张回单来自 R2 旧端领取件；R1 也有同摘要回执 seq=1"
+    },
+    "round1_target_seq": 1,
+    "round2_target_seq": 4,
+    "blocked_candidate_revision_id": 3,
+    "repaired_candidate_revision_id": 4
+  }
+}

@@ -1,0 +1,783 @@
+{
+  "schema": "mantlecut-forensics-bundle/1",
+  "case_id": "r051-run-fxuxvaxz",
+  "brief": {
+    "schema": "mantlecut-forensics-brief/1",
+    "case_id": "r051-run-fxuxvaxz",
+    "channel_slug": "r051-legacy-receipt",
+    "channel_title": "旧端回单·两轮同字节取证样本",
+    "node": "old-relay-07",
+    "source": "旧代理回单导出摘要 + 值班记录",
+    "receipt_summary": {
+      "kind": "package_digest_only",
+      "sha256": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f",
+      "note": "旧代理的回单原件只剩这一个包摘要，取件序号与轮次绑定已遗失"
+    },
+    "duty_log": [
+      {
+        "at_ms": 1764600360000,
+        "actor": "值班员",
+        "text": "预览里看到了新值",
+        "context": "在配置预览中选择旧端 old-relay-07 时看到叠层合成出的新值"
+      }
+    ],
+    "question": "旧代理回单只剩一个包摘要：应找改稿人，还是继续查取件？"
+  },
+  "channel": {
+    "slug": "r051-legacy-receipt",
+    "title": "旧端回单·两轮同字节取证样本",
+    "stable_release": 1
+  },
+  "nodes": [
+    {
+      "slug": "r051-legacy-receipt",
+      "node": "new-relay-09",
+      "tags": {
+        "cabinet": "new-relay",
+        "fleet": "modern",
+        "site": "ridge"
+      },
+      "wire": 2,
+      "paused": false
+    },
+    {
+      "slug": "r051-legacy-receipt",
+      "node": "old-relay-07",
+      "tags": {
+        "cabinet": "old-relay",
+        "fleet": "legacy",
+        "site": "ridge"
+      },
+      "wire": 1,
+      "paused": false
+    },
+    {
+      "slug": "r051-legacy-receipt",
+      "node": "old-relay-11",
+      "tags": {
+        "cabinet": "rack-b",
+        "fleet": "legacy",
+        "site": "ridge"
+      },
+      "wire": 1,
+      "paused": false
+    }
+  ],
+  "revisions": [
+    {
+      "id": 1,
+      "slug": "r051-legacy-receipt",
+      "title": "第一轮 · 全线采样 95",
+      "generation": 1,
+      "source_id": null,
+      "base": {
+        "burst": 24,
+        "flush_ms": 8000,
+        "inflight": 64,
+        "poll_ms": 2000,
+        "sampling": 100,
+        "upstream": "collector-ridge"
+      },
+      "layers": [
+        {
+          "id": "ridge-sample",
+          "patch": {
+            "sampling": 95
+          },
+          "priority": 10,
+          "when": {
+            "site": "ridge"
+          }
+        }
+      ],
+      "signature": "75fcad7f18f1615e4051560dbcb05d31eec2cff0db6c024738cb6a72d982276c",
+      "sealed_ms": 1764600120000
+    },
+    {
+      "id": 2,
+      "slug": "r051-legacy-receipt",
+      "title": "第二轮 · 现代端采样新值 88",
+      "generation": 1,
+      "source_id": null,
+      "base": {
+        "burst": 24,
+        "flush_ms": 8000,
+        "inflight": 64,
+        "poll_ms": 2000,
+        "sampling": 100,
+        "upstream": "collector-ridge"
+      },
+      "layers": [
+        {
+          "id": "ridge-sample",
+          "patch": {
+            "sampling": 95
+          },
+          "priority": 10,
+          "when": {
+            "site": "ridge"
+          }
+        },
+        {
+          "id": "modern-sample-new",
+          "patch": {
+            "sampling": 88
+          },
+          "priority": 30,
+          "when": {
+            "fleet": "modern"
+          }
+        }
+      ],
+      "signature": "6f9ce9bcfa626d3a107f2811f5b08ddc1c6cce86bccdd2e2e5140213c92f1919",
+      "sealed_ms": 1764600240000
+    },
+    {
+      "id": 3,
+      "slug": "r051-legacy-receipt",
+      "title": "候选·旧柜叠层压缩（预览新值）",
+      "generation": 1,
+      "source_id": null,
+      "base": {
+        "burst": 24,
+        "flush_ms": 8000,
+        "inflight": 64,
+        "poll_ms": 2000,
+        "sampling": 100,
+        "upstream": "collector-ridge"
+      },
+      "layers": [
+        {
+          "id": "combo-ridge-window",
+          "patch": {
+            "flush_ms": 12000
+          },
+          "priority": 10,
+          "when": {
+            "site": "ridge"
+          }
+        },
+        {
+          "id": "legacy-cabinet-compress",
+          "patch": {
+            "compression": "gzip"
+          },
+          "priority": 20,
+          "when": {
+            "cabinet": "old-relay",
+            "fleet": "legacy"
+          }
+        }
+      ],
+      "signature": null,
+      "sealed_ms": null
+    },
+    {
+      "id": 4,
+      "slug": "r051-legacy-receipt",
+      "title": "候选·旧柜叠层修复（压缩关回）",
+      "generation": 1,
+      "source_id": null,
+      "base": {
+        "burst": 24,
+        "flush_ms": 8000,
+        "inflight": 64,
+        "poll_ms": 2000,
+        "sampling": 100,
+        "upstream": "collector-ridge"
+      },
+      "layers": [
+        {
+          "id": "combo-ridge-window",
+          "patch": {
+            "flush_ms": 12000
+          },
+          "priority": 10,
+          "when": {
+            "site": "ridge"
+          }
+        },
+        {
+          "id": "legacy-cabinet-compress",
+          "patch": {
+            "compression": "gzip"
+          },
+          "priority": 20,
+          "when": {
+            "cabinet": "old-relay",
+            "fleet": "legacy"
+          }
+        },
+        {
+          "id": "legacy-cabinet-safe",
+          "patch": {
+            "compression": "off"
+          },
+          "priority": 90,
+          "when": {
+            "cabinet": "old-relay",
+            "fleet": "legacy"
+          }
+        }
+      ],
+      "signature": "a6ab91ae8812c3b0c81dffb2fdfd62cd6a84e96a7f161f831467f1a4a40cdd40",
+      "sealed_ms": 1764600480000
+    }
+  ],
+  "releases": [
+    {
+      "id": 1,
+      "slug": "r051-legacy-receipt",
+      "revision": 1,
+      "fraction": 100,
+      "stage": "stable",
+      "started_ms": 1764600120000,
+      "widened_ms": 1764600120000,
+      "ended_ms": 1764600120000
+    },
+    {
+      "id": 2,
+      "slug": "r051-legacy-receipt",
+      "revision": 2,
+      "fraction": 100,
+      "stage": "trial",
+      "started_ms": 1764600240000,
+      "widened_ms": null,
+      "ended_ms": null
+    }
+  ],
+  "seats": [
+    {
+      "release": 1,
+      "slug": "r051-legacy-receipt",
+      "node": "old-relay-11",
+      "rank": 1,
+      "trial": 1
+    },
+    {
+      "release": 1,
+      "slug": "r051-legacy-receipt",
+      "node": "new-relay-09",
+      "rank": 2,
+      "trial": 1
+    },
+    {
+      "release": 1,
+      "slug": "r051-legacy-receipt",
+      "node": "old-relay-07",
+      "rank": 3,
+      "trial": 1
+    },
+    {
+      "release": 2,
+      "slug": "r051-legacy-receipt",
+      "node": "old-relay-07",
+      "rank": 1,
+      "trial": 1
+    },
+    {
+      "release": 2,
+      "slug": "r051-legacy-receipt",
+      "node": "new-relay-09",
+      "rank": 2,
+      "trial": 1
+    },
+    {
+      "release": 2,
+      "slug": "r051-legacy-receipt",
+      "node": "old-relay-11",
+      "rank": 3,
+      "trial": 1
+    }
+  ],
+  "offers": [
+    {
+      "seq": 1,
+      "slug": "r051-legacy-receipt",
+      "node": "old-relay-07",
+      "release": 1,
+      "sha256": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f",
+      "issued_ms": 1764600120000,
+      "expires_ms": 1764603720000,
+      "state": "applied",
+      "payload_b64": "eyJidXJzdCI6MjQsImZsdXNoX3MiOjgsImluZmxpZ2h0Ijo2NCwicG9sbF9zIjoyLCJzYW1wbGluZyI6OTUsInVwc3RyZWFtIjoiY29sbGVjdG9yLXJpZGdlIn0="
+    },
+    {
+      "seq": 2,
+      "slug": "r051-legacy-receipt",
+      "node": "old-relay-11",
+      "release": 1,
+      "sha256": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f",
+      "issued_ms": 1764600120000,
+      "expires_ms": 1764603720000,
+      "state": "applied",
+      "payload_b64": "eyJidXJzdCI6MjQsImZsdXNoX3MiOjgsImluZmxpZ2h0Ijo2NCwicG9sbF9zIjoyLCJzYW1wbGluZyI6OTUsInVwc3RyZWFtIjoiY29sbGVjdG9yLXJpZGdlIn0="
+    },
+    {
+      "seq": 3,
+      "slug": "r051-legacy-receipt",
+      "node": "new-relay-09",
+      "release": 1,
+      "sha256": "64b78a179cb9eb4645d3a6a4f748815f75893a2ec07ef23cb0546b35cdd50aa8",
+      "issued_ms": 1764600120000,
+      "expires_ms": 1764603720000,
+      "state": "applied",
+      "payload_b64": "eyJidXJzdCI6MjQsImNvbXByZXNzaW9uIjoib2ZmIiwiZmx1c2hfbXMiOjgwMDAsImluZmxpZ2h0Ijo2NCwicG9sbF9tcyI6MjAwMCwic2FtcGxpbmciOjk1LCJ1cHN0cmVhbSI6ImNvbGxlY3Rvci1yaWRnZSJ9"
+    },
+    {
+      "seq": 4,
+      "slug": "r051-legacy-receipt",
+      "node": "old-relay-07",
+      "release": 2,
+      "sha256": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f",
+      "issued_ms": 1764600240000,
+      "expires_ms": 1764603840000,
+      "state": "applied",
+      "payload_b64": "eyJidXJzdCI6MjQsImZsdXNoX3MiOjgsImluZmxpZ2h0Ijo2NCwicG9sbF9zIjoyLCJzYW1wbGluZyI6OTUsInVwc3RyZWFtIjoiY29sbGVjdG9yLXJpZGdlIn0="
+    }
+  ],
+  "receipts": [
+    {
+      "seq": 1,
+      "sha256": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f",
+      "result": "applied",
+      "reason": null,
+      "received_ms": 1764600120000
+    },
+    {
+      "seq": 2,
+      "sha256": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f",
+      "result": "applied",
+      "reason": null,
+      "received_ms": 1764600120000
+    },
+    {
+      "seq": 3,
+      "sha256": "64b78a179cb9eb4645d3a6a4f748815f75893a2ec07ef23cb0546b35cdd50aa8",
+      "result": "applied",
+      "reason": null,
+      "received_ms": 1764600120000
+    },
+    {
+      "seq": 4,
+      "sha256": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f",
+      "result": "applied",
+      "reason": null,
+      "received_ms": 1764600240000
+    }
+  ],
+  "events": [
+    {
+      "id": 1,
+      "slug": "r051-legacy-receipt",
+      "at_ms": 1764600000000,
+      "kind": "channel_created",
+      "detail": {}
+    },
+    {
+      "id": 2,
+      "slug": "r051-legacy-receipt",
+      "at_ms": 1764600000000,
+      "kind": "subscriber_registered",
+      "detail": {
+        "node": "old-relay-07",
+        "tags": {
+          "cabinet": "old-relay",
+          "fleet": "legacy",
+          "site": "ridge"
+        },
+        "wire": 1
+      }
+    },
+    {
+      "id": 3,
+      "slug": "r051-legacy-receipt",
+      "at_ms": 1764600000000,
+      "kind": "subscriber_registered",
+      "detail": {
+        "node": "old-relay-11",
+        "tags": {
+          "cabinet": "rack-b",
+          "fleet": "legacy",
+          "site": "ridge"
+        },
+        "wire": 1
+      }
+    },
+    {
+      "id": 4,
+      "slug": "r051-legacy-receipt",
+      "at_ms": 1764600000000,
+      "kind": "subscriber_registered",
+      "detail": {
+        "node": "new-relay-09",
+        "tags": {
+          "cabinet": "new-relay",
+          "fleet": "modern",
+          "site": "ridge"
+        },
+        "wire": 2
+      }
+    },
+    {
+      "id": 5,
+      "slug": "r051-legacy-receipt",
+      "at_ms": 1764600120000,
+      "kind": "draft_created",
+      "detail": {
+        "revision": 1,
+        "source": null
+      }
+    },
+    {
+      "id": 6,
+      "slug": "r051-legacy-receipt",
+      "at_ms": 1764600120000,
+      "kind": "revision_sealed",
+      "detail": {
+        "checked": 3,
+        "revision": 1,
+        "signature": "75fcad7f18f1615e4051560dbcb05d31eec2cff0db6c024738cb6a72d982276c"
+      }
+    },
+    {
+      "id": 7,
+      "slug": "r051-legacy-receipt",
+      "at_ms": 1764600120000,
+      "kind": "release_started",
+      "detail": {
+        "release": 1,
+        "revision": 1,
+        "total": 3,
+        "trial": 3
+      }
+    },
+    {
+      "id": 8,
+      "slug": "r051-legacy-receipt",
+      "at_ms": 1764600120000,
+      "kind": "offer_issued",
+      "detail": {
+        "node": "old-relay-07",
+        "release": 1,
+        "revision": 1,
+        "seq": 1
+      }
+    },
+    {
+      "id": 9,
+      "slug": "r051-legacy-receipt",
+      "at_ms": 1764600120000,
+      "kind": "receipt_recorded",
+      "detail": {
+        "node": "old-relay-07",
+        "release": 1,
+        "result": "applied",
+        "seq": 1
+      }
+    },
+    {
+      "id": 10,
+      "slug": "r051-legacy-receipt",
+      "at_ms": 1764600120000,
+      "kind": "offer_issued",
+      "detail": {
+        "node": "old-relay-11",
+        "release": 1,
+        "revision": 1,
+        "seq": 2
+      }
+    },
+    {
+      "id": 11,
+      "slug": "r051-legacy-receipt",
+      "at_ms": 1764600120000,
+      "kind": "receipt_recorded",
+      "detail": {
+        "node": "old-relay-11",
+        "release": 1,
+        "result": "applied",
+        "seq": 2
+      }
+    },
+    {
+      "id": 12,
+      "slug": "r051-legacy-receipt",
+      "at_ms": 1764600120000,
+      "kind": "offer_issued",
+      "detail": {
+        "node": "new-relay-09",
+        "release": 1,
+        "revision": 1,
+        "seq": 3
+      }
+    },
+    {
+      "id": 13,
+      "slug": "r051-legacy-receipt",
+      "at_ms": 1764600120000,
+      "kind": "receipt_recorded",
+      "detail": {
+        "node": "new-relay-09",
+        "release": 1,
+        "result": "applied",
+        "seq": 3
+      }
+    },
+    {
+      "id": 14,
+      "slug": "r051-legacy-receipt",
+      "at_ms": 1764600120000,
+      "kind": "release_wide",
+      "detail": {
+        "confirmed": 3,
+        "release": 1,
+        "required": 3
+      }
+    },
+    {
+      "id": 15,
+      "slug": "r051-legacy-receipt",
+      "at_ms": 1764600120000,
+      "kind": "release_stable",
+      "detail": {
+        "confirmed": 3,
+        "release": 1,
+        "required": 3
+      }
+    },
+    {
+      "id": 16,
+      "slug": "r051-legacy-receipt",
+      "at_ms": 1764600240000,
+      "kind": "draft_created",
+      "detail": {
+        "revision": 2,
+        "source": null
+      }
+    },
+    {
+      "id": 17,
+      "slug": "r051-legacy-receipt",
+      "at_ms": 1764600240000,
+      "kind": "revision_sealed",
+      "detail": {
+        "checked": 3,
+        "revision": 2,
+        "signature": "6f9ce9bcfa626d3a107f2811f5b08ddc1c6cce86bccdd2e2e5140213c92f1919"
+      }
+    },
+    {
+      "id": 18,
+      "slug": "r051-legacy-receipt",
+      "at_ms": 1764600240000,
+      "kind": "release_started",
+      "detail": {
+        "release": 2,
+        "revision": 2,
+        "total": 3,
+        "trial": 3
+      }
+    },
+    {
+      "id": 19,
+      "slug": "r051-legacy-receipt",
+      "at_ms": 1764600240000,
+      "kind": "offer_issued",
+      "detail": {
+        "node": "old-relay-07",
+        "release": 2,
+        "revision": 2,
+        "seq": 4
+      }
+    },
+    {
+      "id": 20,
+      "slug": "r051-legacy-receipt",
+      "at_ms": 1764600240000,
+      "kind": "receipt_recorded",
+      "detail": {
+        "node": "old-relay-07",
+        "release": 2,
+        "result": "applied",
+        "seq": 4
+      }
+    },
+    {
+      "id": 21,
+      "slug": "r051-legacy-receipt",
+      "at_ms": 1764600360000,
+      "kind": "draft_created",
+      "detail": {
+        "revision": 3,
+        "source": null
+      }
+    },
+    {
+      "id": 22,
+      "slug": "r051-legacy-receipt",
+      "at_ms": 1764600480000,
+      "kind": "draft_created",
+      "detail": {
+        "revision": 4,
+        "source": null
+      }
+    },
+    {
+      "id": 23,
+      "slug": "r051-legacy-receipt",
+      "at_ms": 1764600480000,
+      "kind": "revision_sealed",
+      "detail": {
+        "checked": 3,
+        "revision": 4,
+        "signature": "a6ab91ae8812c3b0c81dffb2fdfd62cd6a84e96a7f161f831467f1a4a40cdd40"
+      }
+    }
+  ],
+  "candidates": [
+    {
+      "key": "candidate-blocked",
+      "title": "候选·旧柜叠层压缩（预览新值）",
+      "revision_id": 3,
+      "base": {
+        "poll_ms": 2000,
+        "flush_ms": 8000,
+        "inflight": 64,
+        "burst": 24,
+        "upstream": "collector-ridge",
+        "sampling": 100
+      },
+      "layers": [
+        {
+          "id": "combo-ridge-window",
+          "priority": 10,
+          "when": {
+            "site": "ridge"
+          },
+          "patch": {
+            "flush_ms": 12000
+          }
+        },
+        {
+          "id": "legacy-cabinet-compress",
+          "priority": 20,
+          "when": {
+            "fleet": "legacy",
+            "cabinet": "old-relay"
+          },
+          "patch": {
+            "compression": "gzip"
+          }
+        }
+      ],
+      "preflight": {
+        "checked": 3,
+        "failures": [
+          {
+            "node": "old-relay-07",
+            "error": "legacy_compression",
+            "message": "代际 1 无法表达配置指定的压缩方式"
+          }
+        ]
+      },
+      "seal_attempt": {
+        "ok": false,
+        "code": "compatibility_blocked",
+        "error": "compatibility_blocked",
+        "message": "old-relay-07无法封存：代际 1 无法表达配置指定的压缩方式",
+        "status": 409
+      }
+    },
+    {
+      "key": "candidate-repaired",
+      "title": "候选·旧柜叠层修复（压缩关回）",
+      "revision_id": 4,
+      "base": {
+        "poll_ms": 2000,
+        "flush_ms": 8000,
+        "inflight": 64,
+        "burst": 24,
+        "upstream": "collector-ridge",
+        "sampling": 100
+      },
+      "layers": [
+        {
+          "id": "combo-ridge-window",
+          "priority": 10,
+          "when": {
+            "site": "ridge"
+          },
+          "patch": {
+            "flush_ms": 12000
+          }
+        },
+        {
+          "id": "legacy-cabinet-compress",
+          "priority": 20,
+          "when": {
+            "fleet": "legacy",
+            "cabinet": "old-relay"
+          },
+          "patch": {
+            "compression": "gzip"
+          }
+        },
+        {
+          "id": "legacy-cabinet-safe",
+          "priority": 90,
+          "when": {
+            "fleet": "legacy",
+            "cabinet": "old-relay"
+          },
+          "patch": {
+            "compression": "off"
+          }
+        }
+      ],
+      "seal_result": {
+        "ok": true,
+        "signature": "a6ab91ae8812c3b0c81dffb2fdfd62cd6a84e96a7f161f831467f1a4a40cdd40",
+        "sealed_ms": 1764600480000
+      }
+    }
+  ],
+  "sample_ground_truth": {
+    "brief_digest": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f",
+    "target_node": "old-relay-07",
+    "collision_release_ids": [
+      1,
+      2
+    ],
+    "collision_revision_ids": [
+      1,
+      2
+    ],
+    "degraded_summary_origin": {
+      "seq": 4,
+      "release_id": 2,
+      "revision_id": 2,
+      "note": "样本设定：遗失 seq 的那张回单来自 R2 旧端领取件；R1 也有同摘要回执 seq=1"
+    },
+    "round1_target_seq": 1,
+    "round2_target_seq": 4,
+    "blocked_candidate_revision_id": 3,
+    "repaired_candidate_revision_id": 4
+  },
+  "artifact_files": [
+    {
+      "release_id": 1,
+      "revision_id": 1,
+      "bin": "artifacts/old-relay-07-round1.bin",
+      "sha256": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f",
+      "bytes": 92
+    },
+    {
+      "release_id": 2,
+      "revision_id": 2,
+      "bin": "artifacts/old-relay-07-round2.bin",
+      "sha256": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f",
+      "bytes": 92
+    }
+  ]
+}

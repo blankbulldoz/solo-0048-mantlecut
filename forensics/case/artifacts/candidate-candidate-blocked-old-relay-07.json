@@ -1,0 +1,163 @@
+{
+  "key": "candidate-blocked",
+  "title": "候选·旧柜叠层压缩（预览新值）",
+  "revision_id": 3,
+  "base": {
+    "poll_ms": 2000,
+    "flush_ms": 8000,
+    "inflight": 64,
+    "burst": 24,
+    "upstream": "collector-ridge",
+    "sampling": 100
+  },
+  "layers": [
+    {
+      "id": "combo-ridge-window",
+      "priority": 10,
+      "when": {
+        "site": "ridge"
+      },
+      "patch": {
+        "flush_ms": 12000
+      }
+    },
+    {
+      "id": "legacy-cabinet-compress",
+      "priority": 20,
+      "when": {
+        "fleet": "legacy",
+        "cabinet": "old-relay"
+      },
+      "patch": {
+        "compression": "gzip"
+      }
+    }
+  ],
+  "target_node": "old-relay-07",
+  "target_evaluation": {
+    "node": "old-relay-07",
+    "wire": 1,
+    "tags": {
+      "cabinet": "old-relay",
+      "fleet": "legacy",
+      "site": "ridge"
+    },
+    "compatible": false,
+    "generatable": false,
+    "error": "legacy_compression",
+    "message": "代际 1 无法表达配置指定的压缩方式",
+    "effective": {
+      "poll_ms": 2000,
+      "flush_ms": 12000,
+      "inflight": 64,
+      "burst": 24,
+      "upstream": "collector-ridge",
+      "sampling": 100,
+      "compression": "gzip"
+    },
+    "matched": [
+      "combo-ridge-window",
+      "legacy-cabinet-compress"
+    ]
+  },
+  "all_nodes": [
+    {
+      "node": "new-relay-09",
+      "wire": 2,
+      "tags": {
+        "cabinet": "new-relay",
+        "fleet": "modern",
+        "site": "ridge"
+      },
+      "compatible": true,
+      "generatable": true,
+      "effective": {
+        "poll_ms": 2000,
+        "flush_ms": 12000,
+        "inflight": 64,
+        "burst": 24,
+        "upstream": "collector-ridge",
+        "sampling": 100,
+        "compression": "off"
+      },
+      "matched": [
+        "combo-ridge-window"
+      ],
+      "sha256": "33b07a8365ba0f684e88cc9a35634745ae5b5a39f5f6a55d5f1dad54bb2d9dec",
+      "payload_text": "{\"burst\":24,\"compression\":\"off\",\"flush_ms\":12000,\"inflight\":64,\"poll_ms\":2000,\"sampling\":100,\"upstream\":\"collector-ridge\"}"
+    },
+    {
+      "node": "old-relay-07",
+      "wire": 1,
+      "tags": {
+        "cabinet": "old-relay",
+        "fleet": "legacy",
+        "site": "ridge"
+      },
+      "compatible": false,
+      "generatable": false,
+      "error": "legacy_compression",
+      "message": "代际 1 无法表达配置指定的压缩方式",
+      "effective": {
+        "poll_ms": 2000,
+        "flush_ms": 12000,
+        "inflight": 64,
+        "burst": 24,
+        "upstream": "collector-ridge",
+        "sampling": 100,
+        "compression": "gzip"
+      },
+      "matched": [
+        "combo-ridge-window",
+        "legacy-cabinet-compress"
+      ]
+    },
+    {
+      "node": "old-relay-11",
+      "wire": 1,
+      "tags": {
+        "cabinet": "rack-b",
+        "fleet": "legacy",
+        "site": "ridge"
+      },
+      "compatible": true,
+      "generatable": true,
+      "effective": {
+        "poll_ms": 2000,
+        "flush_ms": 12000,
+        "inflight": 64,
+        "burst": 24,
+        "upstream": "collector-ridge",
+        "sampling": 100,
+        "compression": "off"
+      },
+      "matched": [
+        "combo-ridge-window"
+      ],
+      "sha256": "242bec150075391f36a2b3a09872a2b5660f7765feb425f2ac7511091ea3e609",
+      "payload_text": "{\"burst\":24,\"flush_s\":12,\"inflight\":64,\"poll_s\":2,\"sampling\":100,\"upstream\":\"collector-ridge\"}"
+    }
+  ],
+  "exclusive_combo": {
+    "matched_layers_on_target": [
+      "combo-ridge-window",
+      "legacy-cabinet-compress"
+    ],
+    "new_value_layers": [
+      "combo-ridge-window",
+      "legacy-cabinet-compress"
+    ],
+    "nodes_with_identical_combo": [
+      "old-relay-07"
+    ],
+    "unique_to_target": true
+  },
+  "seal_attempt": {
+    "ok": false,
+    "code": "compatibility_blocked",
+    "error": "compatibility_blocked",
+    "message": "old-relay-07无法封存：代际 1 无法表达配置指定的压缩方式",
+    "status": 409
+  },
+  "seal_result": null
+}

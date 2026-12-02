@@ -1,0 +1,8 @@
+{
+  "burst": 24,
+  "flush_s": 8,
+  "inflight": 64,
+  "poll_s": 2,
+  "sampling": 95,
+  "upstream": "collector-ridge"
+}

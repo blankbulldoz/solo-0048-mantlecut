@@ -69,6 +69,10 @@
     {
       "workflow_id": "reopen",
       "command": "python3 -m examples.walkthrough reopen"
+    },
+    {
+      "workflow_id": "forensic-r051-brief-diagnosis",
+      "command": "python3 -m forensics.cli run"
     }
   ]
 }

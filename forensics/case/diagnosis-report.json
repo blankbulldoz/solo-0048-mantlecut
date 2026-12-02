@@ -1,0 +1,2026 @@
+{
+  "case_id": "r051-run-fxuxvaxz",
+  "generated_by": "forensics.builder",
+  "clock_start_ms": 1764600000000,
+  "brief": {
+    "schema": "mantlecut-forensics-brief/1",
+    "case_id": "r051-run-fxuxvaxz",
+    "channel_slug": "r051-legacy-receipt",
+    "channel_title": "旧端回单·两轮同字节取证样本",
+    "node": "old-relay-07",
+    "source": "旧代理回单导出摘要 + 值班记录",
+    "receipt_summary": {
+      "kind": "package_digest_only",
+      "sha256": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f",
+      "note": "旧代理的回单原件只剩这一个包摘要，取件序号与轮次绑定已遗失"
+    },
+    "duty_log": [
+      {
+        "at_ms": 1764600360000,
+        "actor": "值班员",
+        "text": "预览里看到了新值",
+        "context": "在配置预览中选择旧端 old-relay-07 时看到叠层合成出的新值"
+      }
+    ],
+    "question": "旧代理回单只剩一个包摘要：应找改稿人，还是继续查取件？"
+  },
+  "checks": [
+    {
+      "id": "A1-two-rounds-same-bytes",
+      "ok": true,
+      "detail": "R1/R2 对 old-relay-07 的字节同为 325fcd701045ff6b0adf… 且逐字节相等"
+    },
+    {
+      "id": "A2-rounds-are-distinct",
+      "ok": true,
+      "detail": "两轮 release/revision 不同；目标端同摘要领取 seq 分别为 [1] 与 [4]"
+    },
+    {
+      "id": "B1-blocked-candidate-un-generatable",
+      "ok": true,
+      "detail": "独占叠层候选在 old-relay-07 编码被拒：legacy_compression 代际 1 无法表达配置指定的压缩方式"
+    },
+    {
+      "id": "B2-combo-hits-only-target",
+      "ok": true,
+      "detail": "叠层组合 ['combo-ridge-window', 'legacy-cabinet-compress'] 命中端 = ['old-relay-07']"
+    },
+    {
+      "id": "B3-seal-gate-blocks-candidate",
+      "ok": true,
+      "detail": "封存被真实门禁拒绝：compatibility_blocked"
+    },
+    {
+      "id": "B4-repaired-candidate-generatable",
+      "ok": true,
+      "detail": "修复候选在旧端可编码 sha=242bec150075391f36a2b3a09872a2b5660f7765feb425f2ac7511091ea3e609 且封存成功"
+    },
+    {
+      "id": "B5-value-expressible-on-protocol2",
+      "ok": true,
+      "detail": "同一规范值按代际 2 编码成功：{\"burst\":24,\"compression\":\"gzip\",\"flush_ms\":12000,\"inflight\":64,\"poll_ms\":2000,\"sampling\":100,\"upstream\":\"coll…；证明不可下发源于 old-relay-07 的代际 1 表达边界"
+    },
+    {
+      "id": "D1-degraded-verdict-ambiguous",
+      "ok": true,
+      "detail": "仅摘要层判定：ambiguous_round"
+    },
+    {
+      "id": "D2-recovered-seq-attributes-round",
+      "ok": true,
+      "detail": "找回 seq=1 → R1；seq=4 → R2；seq 是同字节下的唯一轮次判别键"
+    },
+    {
+      "id": "R1-routing-covers-both-owners",
+      "ok": true,
+      "detail": "交接路由包含 ['editor', 'pickup']：取件线与改稿线各有明确去向"
+    }
+  ],
+  "diagnosis": {
+    "degraded": {
+      "schema": "mantlecut-forensics-report/1",
+      "case_id": "r051-run-fxuxvaxz",
+      "brief": {
+        "schema": "mantlecut-forensics-brief/1",
+        "case_id": "r051-run-fxuxvaxz",
+        "channel_slug": "r051-legacy-receipt",
+        "channel_title": "旧端回单·两轮同字节取证样本",
+        "node": "old-relay-07",
+        "source": "旧代理回单导出摘要 + 值班记录",
+        "receipt_summary": {
+          "kind": "package_digest_only",
+          "sha256": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f",
+          "note": "旧代理的回单原件只剩这一个包摘要，取件序号与轮次绑定已遗失"
+        },
+        "duty_log": [
+          {
+            "at_ms": 1764600360000,
+            "actor": "值班员",
+            "text": "预览里看到了新值",
+            "context": "在配置预览中选择旧端 old-relay-07 时看到叠层合成出的新值"
+          }
+        ],
+        "question": "旧代理回单只剩一个包摘要：应找改稿人，还是继续查取件？"
+      },
+      "target_node": "old-relay-07",
+      "digest": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f",
+      "round_catalog": [
+        {
+          "release_id": 1,
+          "revision_id": 1,
+          "revision_title": "第一轮 · 全线采样 95",
+          "release_stage": "stable",
+          "fraction": 100,
+          "started_ms": 1764600120000,
+          "sealed_signature": "75fcad7f18f1615e4051560dbcb05d31eec2cff0db6c024738cb6a72d982276c",
+          "synthesis": {
+            "compatible": true,
+            "sha256": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f",
+            "payload_text": "{\"burst\":24,\"flush_s\":8,\"inflight\":64,\"poll_s\":2,\"sampling\":95,\"upstream\":\"collector-ridge\"}",
+            "effective": {
+              "burst": 24,
+              "flush_ms": 8000,
+              "inflight": 64,
+              "poll_ms": 2000,
+              "sampling": 95,
+              "upstream": "collector-ridge",
+              "compression": "off"
+            },
+            "matched": [
+              "ridge-sample"
+            ],
+            "error": null,
+            "message": null
+          },
+          "offers": [
+            {
+              "seq": 1,
+              "sha256": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f",
+              "state": "applied",
+              "issued_ms": 1764600120000,
+              "expires_ms": 1764603720000,
+              "payload_matches_recompute": true,
+              "receipt": {
+                "seq": 1,
+                "sha256": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f",
+                "result": "applied",
+                "reason": null,
+                "received_ms": 1764600120000,
+                "digest_matches_offer": true
+              },
+              "events": [
+                {
+                  "id": 8,
+                  "kind": "offer_issued",
+                  "at_ms": 1764600120000,
+                  "detail": {
+                    "node": "old-relay-07",
+                    "release": 1,
+                    "revision": 1,
+                    "seq": 1
+                  }
+                },
+                {
+                  "id": 9,
+                  "kind": "receipt_recorded",
+                  "at_ms": 1764600120000,
+                  "detail": {
+                    "node": "old-relay-07",
+                    "release": 1,
+                    "result": "applied",
+                    "seq": 1
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "release_id": 2,
+          "revision_id": 2,
+          "revision_title": "第二轮 · 现代端采样新值 88",
+          "release_stage": "trial",
+          "fraction": 100,
+          "started_ms": 1764600240000,
+          "sealed_signature": "6f9ce9bcfa626d3a107f2811f5b08ddc1c6cce86bccdd2e2e5140213c92f1919",
+          "synthesis": {
+            "compatible": true,
+            "sha256": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f",
+            "payload_text": "{\"burst\":24,\"flush_s\":8,\"inflight\":64,\"poll_s\":2,\"sampling\":95,\"upstream\":\"collector-ridge\"}",
+            "effective": {
+              "burst": 24,
+              "flush_ms": 8000,
+              "inflight": 64,
+              "poll_ms": 2000,
+              "sampling": 95,
+              "upstream": "collector-ridge",
+              "compression": "off"
+            },
+            "matched": [
+              "ridge-sample"
+            ],
+            "error": null,
+            "message": null
+          },
+          "offers": [
+            {
+              "seq": 4,
+              "sha256": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f",
+              "state": "applied",
+              "issued_ms": 1764600240000,
+              "expires_ms": 1764603840000,
+              "payload_matches_recompute": true,
+              "receipt": {
+                "seq": 4,
+                "sha256": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f",
+                "result": "applied",
+                "reason": null,
+                "received_ms": 1764600240000,
+                "digest_matches_offer": true
+              },
+              "events": [
+                {
+                  "id": 19,
+                  "kind": "offer_issued",
+                  "at_ms": 1764600240000,
+                  "detail": {
+                    "node": "old-relay-07",
+                    "release": 2,
+                    "revision": 2,
+                    "seq": 4
+                  }
+                },
+                {
+                  "id": 20,
+                  "kind": "receipt_recorded",
+                  "at_ms": 1764600240000,
+                  "detail": {
+                    "node": "old-relay-07",
+                    "release": 2,
+                    "result": "applied",
+                    "seq": 4
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "hash_attribution": {
+        "verdict": "ambiguous_round",
+        "statement": "摘要 H 同时等于 2 轮发布对 old-relay-07 的合成字节（release [1, 2]）；两轮内容字节完全相同，包摘要本身无法把包认到具体一轮。",
+        "matching_rounds": [
+          {
+            "release_id": 1,
+            "revision_id": 1,
+            "revision_title": "第一轮 · 全线采样 95",
+            "release_stage": "stable",
+            "sha256": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f"
+          },
+          {
+            "release_id": 2,
+            "revision_id": 2,
+            "revision_title": "第二轮 · 现代端采样新值 88",
+            "release_stage": "trial",
+            "sha256": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f"
+          }
+        ],
+        "byte_collision": true,
+        "seq_bindings": [
+          {
+            "seq": 1,
+            "release_id": 1,
+            "revision_id": 1,
+            "result": "applied",
+            "received_ms": 1764600120000,
+            "digest_cross_checked": true
+          },
+          {
+            "seq": 4,
+            "release_id": 2,
+            "revision_id": 2,
+            "result": "applied",
+            "received_ms": 1764600240000,
+            "digest_cross_checked": true
+          }
+        ]
+      },
+      "chain": {
+        "verdict": "not_provided",
+        "seq": null,
+        "checks": [],
+        "attribution": null,
+        "note": "简讯中没有 seq；未提供找回的领取序号，本轮只做摘要层与候选层诊断。"
+      },
+      "candidates": [
+        {
+          "key": "candidate-blocked",
+          "title": "候选·旧柜叠层压缩（预览新值）",
+          "revision_id": 3,
+          "base": {
+            "poll_ms": 2000,
+            "flush_ms": 8000,
+            "inflight": 64,
+            "burst": 24,
+            "upstream": "collector-ridge",
+            "sampling": 100
+          },
+          "layers": [
+            {
+              "id": "combo-ridge-window",
+              "priority": 10,
+              "when": {
+                "site": "ridge"
+              },
+              "patch": {
+                "flush_ms": 12000
+              }
+            },
+            {
+              "id": "legacy-cabinet-compress",
+              "priority": 20,
+              "when": {
+                "fleet": "legacy",
+                "cabinet": "old-relay"
+              },
+              "patch": {
+                "compression": "gzip"
+              }
+            }
+          ],
+          "target_node": "old-relay-07",
+          "target_evaluation": {
+            "node": "old-relay-07",
+            "wire": 1,
+            "tags": {
+              "cabinet": "old-relay",
+              "fleet": "legacy",
+              "site": "ridge"
+            },
+            "compatible": false,
+            "generatable": false,
+            "error": "legacy_compression",
+            "message": "代际 1 无法表达配置指定的压缩方式",
+            "effective": {
+              "poll_ms": 2000,
+              "flush_ms": 12000,
+              "inflight": 64,
+              "burst": 24,
+              "upstream": "collector-ridge",
+              "sampling": 100,
+              "compression": "gzip"
+            },
+            "matched": [
+              "combo-ridge-window",
+              "legacy-cabinet-compress"
+            ]
+          },
+          "all_nodes": [
+            {
+              "node": "new-relay-09",
+              "wire": 2,
+              "tags": {
+                "cabinet": "new-relay",
+                "fleet": "modern",
+                "site": "ridge"
+              },
+              "compatible": true,
+              "generatable": true,
+              "effective": {
+                "poll_ms": 2000,
+                "flush_ms": 12000,
+                "inflight": 64,
+                "burst": 24,
+                "upstream": "collector-ridge",
+                "sampling": 100,
+                "compression": "off"
+              },
+              "matched": [
+                "combo-ridge-window"
+              ],
+              "sha256": "33b07a8365ba0f684e88cc9a35634745ae5b5a39f5f6a55d5f1dad54bb2d9dec",
+              "payload_text": "{\"burst\":24,\"compression\":\"off\",\"flush_ms\":12000,\"inflight\":64,\"poll_ms\":2000,\"sampling\":100,\"upstream\":\"collector-ridge\"}"
+            },
+            {
+              "node": "old-relay-07",
+              "wire": 1,
+              "tags": {
+                "cabinet": "old-relay",
+                "fleet": "legacy",
+                "site": "ridge"
+              },
+              "compatible": false,
+              "generatable": false,
+              "error": "legacy_compression",
+              "message": "代际 1 无法表达配置指定的压缩方式",
+              "effective": {
+                "poll_ms": 2000,
+                "flush_ms": 12000,
+                "inflight": 64,
+                "burst": 24,
+                "upstream": "collector-ridge",
+                "sampling": 100,
+                "compression": "gzip"
+              },
+              "matched": [
+                "combo-ridge-window",
+                "legacy-cabinet-compress"
+              ]
+            },
+            {
+              "node": "old-relay-11",
+              "wire": 1,
+              "tags": {
+                "cabinet": "rack-b",
+                "fleet": "legacy",
+                "site": "ridge"
+              },
+              "compatible": true,
+              "generatable": true,
+              "effective": {
+                "poll_ms": 2000,
+                "flush_ms": 12000,
+                "inflight": 64,
+                "burst": 24,
+                "upstream": "collector-ridge",
+                "sampling": 100,
+                "compression": "off"
+              },
+              "matched": [
+                "combo-ridge-window"
+              ],
+              "sha256": "242bec150075391f36a2b3a09872a2b5660f7765feb425f2ac7511091ea3e609",
+              "payload_text": "{\"burst\":24,\"flush_s\":12,\"inflight\":64,\"poll_s\":2,\"sampling\":100,\"upstream\":\"collector-ridge\"}"
+            }
+          ],
+          "exclusive_combo": {
+            "matched_layers_on_target": [
+              "combo-ridge-window",
+              "legacy-cabinet-compress"
+            ],
+            "new_value_layers": [
+              "combo-ridge-window",
+              "legacy-cabinet-compress"
+            ],
+            "nodes_with_identical_combo": [
+              "old-relay-07"
+            ],
+            "unique_to_target": true
+          },
+          "seal_attempt": {
+            "ok": false,
+            "code": "compatibility_blocked",
+            "error": "compatibility_blocked",
+            "message": "old-relay-07无法封存：代际 1 无法表达配置指定的压缩方式",
+            "status": 409
+          },
+          "seal_result": null
+        },
+        {
+          "key": "candidate-repaired",
+          "title": "候选·旧柜叠层修复（压缩关回）",
+          "revision_id": 4,
+          "base": {
+            "poll_ms": 2000,
+            "flush_ms": 8000,
+            "inflight": 64,
+            "burst": 24,
+            "upstream": "collector-ridge",
+            "sampling": 100
+          },
+          "layers": [
+            {
+              "id": "combo-ridge-window",
+              "priority": 10,
+              "when": {
+                "site": "ridge"
+              },
+              "patch": {
+                "flush_ms": 12000
+              }
+            },
+            {
+              "id": "legacy-cabinet-compress",
+              "priority": 20,
+              "when": {
+                "fleet": "legacy",
+                "cabinet": "old-relay"
+              },
+              "patch": {
+                "compression": "gzip"
+              }
+            },
+            {
+              "id": "legacy-cabinet-safe",
+              "priority": 90,
+              "when": {
+                "fleet": "legacy",
+                "cabinet": "old-relay"
+              },
+              "patch": {
+                "compression": "off"
+              }
+            }
+          ],
+          "target_node": "old-relay-07",
+          "target_evaluation": {
+            "node": "old-relay-07",
+            "wire": 1,
+            "tags": {
+              "cabinet": "old-relay",
+              "fleet": "legacy",
+              "site": "ridge"
+            },
+            "compatible": true,
+            "generatable": true,
+            "effective": {
+              "poll_ms": 2000,
+              "flush_ms": 12000,
+              "inflight": 64,
+              "burst": 24,
+              "upstream": "collector-ridge",
+              "sampling": 100,
+              "compression": "off"
+            },
+            "matched": [
+              "combo-ridge-window",
+              "legacy-cabinet-compress",
+              "legacy-cabinet-safe"
+            ],
+            "sha256": "242bec150075391f36a2b3a09872a2b5660f7765feb425f2ac7511091ea3e609",
+            "payload_text": "{\"burst\":24,\"flush_s\":12,\"inflight\":64,\"poll_s\":2,\"sampling\":100,\"upstream\":\"collector-ridge\"}"
+          },
+          "all_nodes": [
+            {
+              "node": "new-relay-09",
+              "wire": 2,
+              "tags": {
+                "cabinet": "new-relay",
+                "fleet": "modern",
+                "site": "ridge"
+              },
+              "compatible": true,
+              "generatable": true,
+              "effective": {
+                "poll_ms": 2000,
+                "flush_ms": 12000,
+                "inflight": 64,
+                "burst": 24,
+                "upstream": "collector-ridge",
+                "sampling": 100,
+                "compression": "off"
+              },
+              "matched": [
+                "combo-ridge-window"
+              ],
+              "sha256": "33b07a8365ba0f684e88cc9a35634745ae5b5a39f5f6a55d5f1dad54bb2d9dec",
+              "payload_text": "{\"burst\":24,\"compression\":\"off\",\"flush_ms\":12000,\"inflight\":64,\"poll_ms\":2000,\"sampling\":100,\"upstream\":\"collector-ridge\"}"
+            },
+            {
+              "node": "old-relay-07",
+              "wire": 1,
+              "tags": {
+                "cabinet": "old-relay",
+                "fleet": "legacy",
+                "site": "ridge"
+              },
+              "compatible": true,
+              "generatable": true,
+              "effective": {
+                "poll_ms": 2000,
+                "flush_ms": 12000,
+                "inflight": 64,
+                "burst": 24,
+                "upstream": "collector-ridge",
+                "sampling": 100,
+                "compression": "off"
+              },
+              "matched": [
+                "combo-ridge-window",
+                "legacy-cabinet-compress",
+                "legacy-cabinet-safe"
+              ],
+              "sha256": "242bec150075391f36a2b3a09872a2b5660f7765feb425f2ac7511091ea3e609",
+              "payload_text": "{\"burst\":24,\"flush_s\":12,\"inflight\":64,\"poll_s\":2,\"sampling\":100,\"upstream\":\"collector-ridge\"}"
+            },
+            {
+              "node": "old-relay-11",
+              "wire": 1,
+              "tags": {
+                "cabinet": "rack-b",
+                "fleet": "legacy",
+                "site": "ridge"
+              },
+              "compatible": true,
+              "generatable": true,
+              "effective": {
+                "poll_ms": 2000,
+                "flush_ms": 12000,
+                "inflight": 64,
+                "burst": 24,
+                "upstream": "collector-ridge",
+                "sampling": 100,
+                "compression": "off"
+              },
+              "matched": [
+                "combo-ridge-window"
+              ],
+              "sha256": "242bec150075391f36a2b3a09872a2b5660f7765feb425f2ac7511091ea3e609",
+              "payload_text": "{\"burst\":24,\"flush_s\":12,\"inflight\":64,\"poll_s\":2,\"sampling\":100,\"upstream\":\"collector-ridge\"}"
+            }
+          ],
+          "exclusive_combo": {
+            "matched_layers_on_target": [
+              "combo-ridge-window",
+              "legacy-cabinet-compress",
+              "legacy-cabinet-safe"
+            ],
+            "new_value_layers": [
+              "combo-ridge-window",
+              "legacy-cabinet-compress",
+              "legacy-cabinet-safe"
+            ],
+            "nodes_with_identical_combo": [
+              "old-relay-07"
+            ],
+            "unique_to_target": true
+          },
+          "seal_attempt": null,
+          "seal_result": {
+            "ok": true,
+            "signature": "a6ab91ae8812c3b0c81dffb2fdfd62cd6a84e96a7f161f831467f1a4a40cdd40",
+            "sealed_ms": 1764600480000
+          }
+        }
+      ],
+      "routing": {
+        "primary_owner": "pickup",
+        "summary": "当前证据只能证明 H 是两轮同字节的共享内容、轮次不可由摘要认定；第一棒交给取件调查找回 seq 绑定。与此同时，预览新值候选已被证明在独占叠层下无法对该旧端生成，第二棒交给改稿人修稿——两条线互不阻塞。",
+        "handoffs": [
+          {
+            "question": "包摘要 325fcd701045… 对应的包到底是哪一轮发布？",
+            "owner": "pickup",
+            "owner_label": "取件调查（代理拉取 / offers / receipts / 审计链）",
+            "basis": [
+              "摘要 H=325fcd701045ff6b… 同时等于 R1(rev#1)、R2(rev#2) 对该旧端的确定字节（两轮字节完全相同）",
+              "SHA-256 只绑定字节内容，不绑定发布轮次；H 相同则字节层认轮不可行",
+              "平台侧仍有带 seq 的领取/回执记录：[1, 4]（同一 H 对应多个 seq，单凭 H 仍不能选）"
+            ],
+            "evidence_needed": [
+              "丢失的取件序号 seq（代理日志、原始回单、领取响应存档任一）",
+              "或带 seq 的回执导出；平台 SQLite 中 offers/receipts/events 需保持一致"
+            ],
+            "next_actions": [
+              "向旧代理运维/代理本机取应用日志，找回这张回单对应的取件序号 seq",
+              "用 seq 在 offers/receipts/events 中做绑定校验（本工具 `diagnose --recovered-seq <seq>` 可直接复算）",
+              "核对回单导出链路，确认遗失的是 seq 字段而非整条回执"
+            ]
+          },
+          {
+            "question": "值班记录“预览里看到了新值”所指的候选，对该旧端能否生成并下发？",
+            "owner": "editor",
+            "owner_label": "改稿人（配置线草稿 / 标签叠层作者）",
+            "basis": [
+              "值班看到的新值对应候选《候选·旧柜叠层压缩（预览新值）》：旧端合成有效值含 compression=gzip",
+              "该叠层组合的命中清单 ['combo-ridge-window', 'legacy-cabinet-compress'] 在全样本仅命中 ['old-relay-07']（独占性已证明）",
+              "真实管线编码被拒：legacy_compression —— 代际 1 无法表达配置指定的压缩方式；代际 1 只能表达整数秒且 compression=off",
+              "封存预检失败并阻止封存（compatibility_blocked），系统中不存在该候选的任何制品字节",
+              "结论：只能证明该候选“不能生成/不能下发”，它不可能产出回单里的 H"
+            ],
+            "evidence_needed": [
+              "候选草稿代数与叠层 ID",
+              "该端标签集与协议代际（登记起固定）",
+              "改稿人确认期望的旧端取值"
+            ],
+            "next_actions": [
+              "改稿人修改叠层：为该旧端追加更高优先序的 compression=off（或 null 删除）回退层，或把压缩/毫秒值改成代际 1 可表达形式",
+              "或为 old-relay-07 升级协议代际到 2 后再保留 gzip/毫秒字段（登记时协议固定，需走端身份变更流程）",
+              "修改后用该端预览确认 compatible=true 再封存；可对照样本中的 candidate-repaired",
+              "在值班记录上补注：预览同时给出 compatible=false 与错误码，“看到新值”不等于“可下发”"
+            ]
+          }
+        ]
+      }
+    },
+    "chain_demonstrations": [
+      {
+        "recovered_seq": 1,
+        "report": {
+          "schema": "mantlecut-forensics-report/1",
+          "case_id": "r051-run-fxuxvaxz",
+          "brief": {
+            "schema": "mantlecut-forensics-brief/1",
+            "case_id": "r051-run-fxuxvaxz",
+            "channel_slug": "r051-legacy-receipt",
+            "channel_title": "旧端回单·两轮同字节取证样本",
+            "node": "old-relay-07",
+            "source": "旧代理回单导出摘要 + 值班记录",
+            "receipt_summary": {
+              "kind": "package_digest_only",
+              "sha256": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f",
+              "note": "旧代理的回单原件只剩这一个包摘要，取件序号与轮次绑定已遗失"
+            },
+            "duty_log": [
+              {
+                "at_ms": 1764600360000,
+                "actor": "值班员",
+                "text": "预览里看到了新值",
+                "context": "在配置预览中选择旧端 old-relay-07 时看到叠层合成出的新值"
+              }
+            ],
+            "question": "旧代理回单只剩一个包摘要：应找改稿人，还是继续查取件？"
+          },
+          "target_node": "old-relay-07",
+          "digest": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f",
+          "round_catalog": [
+            {
+              "release_id": 1,
+              "revision_id": 1,
+              "revision_title": "第一轮 · 全线采样 95",
+              "release_stage": "stable",
+              "fraction": 100,
+              "started_ms": 1764600120000,
+              "sealed_signature": "75fcad7f18f1615e4051560dbcb05d31eec2cff0db6c024738cb6a72d982276c",
+              "synthesis": {
+                "compatible": true,
+                "sha256": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f",
+                "payload_text": "{\"burst\":24,\"flush_s\":8,\"inflight\":64,\"poll_s\":2,\"sampling\":95,\"upstream\":\"collector-ridge\"}",
+                "effective": {
+                  "burst": 24,
+                  "flush_ms": 8000,
+                  "inflight": 64,
+                  "poll_ms": 2000,
+                  "sampling": 95,
+                  "upstream": "collector-ridge",
+                  "compression": "off"
+                },
+                "matched": [
+                  "ridge-sample"
+                ],
+                "error": null,
+                "message": null
+              },
+              "offers": [
+                {
+                  "seq": 1,
+                  "sha256": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f",
+                  "state": "applied",
+                  "issued_ms": 1764600120000,
+                  "expires_ms": 1764603720000,
+                  "payload_matches_recompute": true,
+                  "receipt": {
+                    "seq": 1,
+                    "sha256": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f",
+                    "result": "applied",
+                    "reason": null,
+                    "received_ms": 1764600120000,
+                    "digest_matches_offer": true
+                  },
+                  "events": [
+                    {
+                      "id": 8,
+                      "kind": "offer_issued",
+                      "at_ms": 1764600120000,
+                      "detail": {
+                        "node": "old-relay-07",
+                        "release": 1,
+                        "revision": 1,
+                        "seq": 1
+                      }
+                    },
+                    {
+                      "id": 9,
+                      "kind": "receipt_recorded",
+                      "at_ms": 1764600120000,
+                      "detail": {
+                        "node": "old-relay-07",
+                        "release": 1,
+                        "result": "applied",
+                        "seq": 1
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "release_id": 2,
+              "revision_id": 2,
+              "revision_title": "第二轮 · 现代端采样新值 88",
+              "release_stage": "trial",
+              "fraction": 100,
+              "started_ms": 1764600240000,
+              "sealed_signature": "6f9ce9bcfa626d3a107f2811f5b08ddc1c6cce86bccdd2e2e5140213c92f1919",
+              "synthesis": {
+                "compatible": true,
+                "sha256": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f",
+                "payload_text": "{\"burst\":24,\"flush_s\":8,\"inflight\":64,\"poll_s\":2,\"sampling\":95,\"upstream\":\"collector-ridge\"}",
+                "effective": {
+                  "burst": 24,
+                  "flush_ms": 8000,
+                  "inflight": 64,
+                  "poll_ms": 2000,
+                  "sampling": 95,
+                  "upstream": "collector-ridge",
+                  "compression": "off"
+                },
+                "matched": [
+                  "ridge-sample"
+                ],
+                "error": null,
+                "message": null
+              },
+              "offers": [
+                {
+                  "seq": 4,
+                  "sha256": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f",
+                  "state": "applied",
+                  "issued_ms": 1764600240000,
+                  "expires_ms": 1764603840000,
+                  "payload_matches_recompute": true,
+                  "receipt": {
+                    "seq": 4,
+                    "sha256": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f",
+                    "result": "applied",
+                    "reason": null,
+                    "received_ms": 1764600240000,
+                    "digest_matches_offer": true
+                  },
+                  "events": [
+                    {
+                      "id": 19,
+                      "kind": "offer_issued",
+                      "at_ms": 1764600240000,
+                      "detail": {
+                        "node": "old-relay-07",
+                        "release": 2,
+                        "revision": 2,
+                        "seq": 4
+                      }
+                    },
+                    {
+                      "id": 20,
+                      "kind": "receipt_recorded",
+                      "at_ms": 1764600240000,
+                      "detail": {
+                        "node": "old-relay-07",
+                        "release": 2,
+                        "result": "applied",
+                        "seq": 4
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "hash_attribution": {
+            "verdict": "ambiguous_round",
+            "statement": "摘要 H 同时等于 2 轮发布对 old-relay-07 的合成字节（release [1, 2]）；两轮内容字节完全相同，包摘要本身无法把包认到具体一轮。",
+            "matching_rounds": [
+              {
+                "release_id": 1,
+                "revision_id": 1,
+                "revision_title": "第一轮 · 全线采样 95",
+                "release_stage": "stable",
+                "sha256": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f"
+              },
+              {
+                "release_id": 2,
+                "revision_id": 2,
+                "revision_title": "第二轮 · 现代端采样新值 88",
+                "release_stage": "trial",
+                "sha256": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f"
+              }
+            ],
+            "byte_collision": true,
+            "seq_bindings": [
+              {
+                "seq": 1,
+                "release_id": 1,
+                "revision_id": 1,
+                "result": "applied",
+                "received_ms": 1764600120000,
+                "digest_cross_checked": true
+              },
+              {
+                "seq": 4,
+                "release_id": 2,
+                "revision_id": 2,
+                "result": "applied",
+                "received_ms": 1764600240000,
+                "digest_cross_checked": true
+              }
+            ]
+          },
+          "chain": {
+            "verdict": "specific_round",
+            "seq": 1,
+            "checks": [
+              {
+                "check": "offer_exists_for_node_seq",
+                "ok": true,
+                "detail": "offers 中存在 old-relay-07 seq=1"
+              },
+              {
+                "check": "offer_digest_matches_brief",
+                "ok": true,
+                "detail": "offer.sha256=325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f，简讯摘要=325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f"
+              },
+              {
+                "check": "receipt_exists_for_seq",
+                "ok": true,
+                "detail": "receipts 中存在 seq=1 终态回执"
+              },
+              {
+                "check": "receipt_digest_binds_summary",
+                "ok": true,
+                "detail": "receipt.sha256=325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f，与 offer/简讯三方一致"
+              },
+              {
+                "check": "receipt_is_applied",
+                "ok": true,
+                "detail": "回执结果=applied"
+              },
+              {
+                "check": "offer_binds_release",
+                "ok": true,
+                "detail": "offer.release=1 → releases.id"
+              },
+              {
+                "check": "release_binds_sealed_revision",
+                "ok": true,
+                "detail": "release=1 绑定封存版 revision=1（signature=75fcad7f18f1615e…）"
+              },
+              {
+                "check": "recompute_bytes_matches",
+                "ok": true,
+                "detail": "按封存版 1 与端标签重新合成的摘要=325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f"
+              },
+              {
+                "check": "audit_offer_issued",
+                "ok": true,
+                "detail": "事件 8 offer_issued 绑定 release=1"
+              },
+              {
+                "check": "audit_receipt_recorded",
+                "ok": true,
+                "detail": "事件 9 receipt_recorded 绑定 release=1"
+              }
+            ],
+            "attribution": {
+              "node": "old-relay-07",
+              "seq": 1,
+              "release_id": 1,
+              "revision_id": 1,
+              "revision_title": "第一轮 · 全线采样 95",
+              "release_stage": "stable",
+              "offer_state": "applied",
+              "receipt_result": "applied",
+              "event_ids": [
+                8,
+                9
+              ]
+            }
+          },
+          "candidates": [
+            {
+              "key": "candidate-blocked",
+              "title": "候选·旧柜叠层压缩（预览新值）",
+              "revision_id": 3,
+              "base": {
+                "poll_ms": 2000,
+                "flush_ms": 8000,
+                "inflight": 64,
+                "burst": 24,
+                "upstream": "collector-ridge",
+                "sampling": 100
+              },
+              "layers": [
+                {
+                  "id": "combo-ridge-window",
+                  "priority": 10,
+                  "when": {
+                    "site": "ridge"
+                  },
+                  "patch": {
+                    "flush_ms": 12000
+                  }
+                },
+                {
+                  "id": "legacy-cabinet-compress",
+                  "priority": 20,
+                  "when": {
+                    "fleet": "legacy",
+                    "cabinet": "old-relay"
+                  },
+                  "patch": {
+                    "compression": "gzip"
+                  }
+                }
+              ],
+              "target_node": "old-relay-07",
+              "target_evaluation": {
+                "node": "old-relay-07",
+                "wire": 1,
+                "tags": {
+                  "cabinet": "old-relay",
+                  "fleet": "legacy",
+                  "site": "ridge"
+                },
+                "compatible": false,
+                "generatable": false,
+                "error": "legacy_compression",
+                "message": "代际 1 无法表达配置指定的压缩方式",
+                "effective": {
+                  "poll_ms": 2000,
+                  "flush_ms": 12000,
+                  "inflight": 64,
+                  "burst": 24,
+                  "upstream": "collector-ridge",
+                  "sampling": 100,
+                  "compression": "gzip"
+                },
+                "matched": [
+                  "combo-ridge-window",
+                  "legacy-cabinet-compress"
+                ]
+              },
+              "all_nodes": [
+                {
+                  "node": "new-relay-09",
+                  "wire": 2,
+                  "tags": {
+                    "cabinet": "new-relay",
+                    "fleet": "modern",
+                    "site": "ridge"
+                  },
+                  "compatible": true,
+                  "generatable": true,
+                  "effective": {
+                    "poll_ms": 2000,
+                    "flush_ms": 12000,
+                    "inflight": 64,
+                    "burst": 24,
+                    "upstream": "collector-ridge",
+                    "sampling": 100,
+                    "compression": "off"
+                  },
+                  "matched": [
+                    "combo-ridge-window"
+                  ],
+                  "sha256": "33b07a8365ba0f684e88cc9a35634745ae5b5a39f5f6a55d5f1dad54bb2d9dec",
+                  "payload_text": "{\"burst\":24,\"compression\":\"off\",\"flush_ms\":12000,\"inflight\":64,\"poll_ms\":2000,\"sampling\":100,\"upstream\":\"collector-ridge\"}"
+                },
+                {
+                  "node": "old-relay-07",
+                  "wire": 1,
+                  "tags": {
+                    "cabinet": "old-relay",
+                    "fleet": "legacy",
+                    "site": "ridge"
+                  },
+                  "compatible": false,
+                  "generatable": false,
+                  "error": "legacy_compression",
+                  "message": "代际 1 无法表达配置指定的压缩方式",
+                  "effective": {
+                    "poll_ms": 2000,
+                    "flush_ms": 12000,
+                    "inflight": 64,
+                    "burst": 24,
+                    "upstream": "collector-ridge",
+                    "sampling": 100,
+                    "compression": "gzip"
+                  },
+                  "matched": [
+                    "combo-ridge-window",
+                    "legacy-cabinet-compress"
+                  ]
+                },
+                {
+                  "node": "old-relay-11",
+                  "wire": 1,
+                  "tags": {
+                    "cabinet": "rack-b",
+                    "fleet": "legacy",
+                    "site": "ridge"
+                  },
+                  "compatible": true,
+                  "generatable": true,
+                  "effective": {
+                    "poll_ms": 2000,
+                    "flush_ms": 12000,
+                    "inflight": 64,
+                    "burst": 24,
+                    "upstream": "collector-ridge",
+                    "sampling": 100,
+                    "compression": "off"
+                  },
+                  "matched": [
+                    "combo-ridge-window"
+                  ],
+                  "sha256": "242bec150075391f36a2b3a09872a2b5660f7765feb425f2ac7511091ea3e609",
+                  "payload_text": "{\"burst\":24,\"flush_s\":12,\"inflight\":64,\"poll_s\":2,\"sampling\":100,\"upstream\":\"collector-ridge\"}"
+                }
+              ],
+              "exclusive_combo": {
+                "matched_layers_on_target": [
+                  "combo-ridge-window",
+                  "legacy-cabinet-compress"
+                ],
+                "new_value_layers": [
+                  "combo-ridge-window",
+                  "legacy-cabinet-compress"
+                ],
+                "nodes_with_identical_combo": [
+                  "old-relay-07"
+                ],
+                "unique_to_target": true
+              },
+              "seal_attempt": {
+                "ok": false,
+                "code": "compatibility_blocked",
+                "error": "compatibility_blocked",
+                "message": "old-relay-07无法封存：代际 1 无法表达配置指定的压缩方式",
+                "status": 409
+              },
+              "seal_result": null
+            },
+            {
+              "key": "candidate-repaired",
+              "title": "候选·旧柜叠层修复（压缩关回）",
+              "revision_id": 4,
+              "base": {
+                "poll_ms": 2000,
+                "flush_ms": 8000,
+                "inflight": 64,
+                "burst": 24,
+                "upstream": "collector-ridge",
+                "sampling": 100
+              },
+              "layers": [
+                {
+                  "id": "combo-ridge-window",
+                  "priority": 10,
+                  "when": {
+                    "site": "ridge"
+                  },
+                  "patch": {
+                    "flush_ms": 12000
+                  }
+                },
+                {
+                  "id": "legacy-cabinet-compress",
+                  "priority": 20,
+                  "when": {
+                    "fleet": "legacy",
+                    "cabinet": "old-relay"
+                  },
+                  "patch": {
+                    "compression": "gzip"
+                  }
+                },
+                {
+                  "id": "legacy-cabinet-safe",
+                  "priority": 90,
+                  "when": {
+                    "fleet": "legacy",
+                    "cabinet": "old-relay"
+                  },
+                  "patch": {
+                    "compression": "off"
+                  }
+                }
+              ],
+              "target_node": "old-relay-07",
+              "target_evaluation": {
+                "node": "old-relay-07",
+                "wire": 1,
+                "tags": {
+                  "cabinet": "old-relay",
+                  "fleet": "legacy",
+                  "site": "ridge"
+                },
+                "compatible": true,
+                "generatable": true,
+                "effective": {
+                  "poll_ms": 2000,
+                  "flush_ms": 12000,
+                  "inflight": 64,
+                  "burst": 24,
+                  "upstream": "collector-ridge",
+                  "sampling": 100,
+                  "compression": "off"
+                },
+                "matched": [
+                  "combo-ridge-window",
+                  "legacy-cabinet-compress",
+                  "legacy-cabinet-safe"
+                ],
+                "sha256": "242bec150075391f36a2b3a09872a2b5660f7765feb425f2ac7511091ea3e609",
+                "payload_text": "{\"burst\":24,\"flush_s\":12,\"inflight\":64,\"poll_s\":2,\"sampling\":100,\"upstream\":\"collector-ridge\"}"
+              },
+              "all_nodes": [
+                {
+                  "node": "new-relay-09",
+                  "wire": 2,
+                  "tags": {
+                    "cabinet": "new-relay",
+                    "fleet": "modern",
+                    "site": "ridge"
+                  },
+                  "compatible": true,
+                  "generatable": true,
+                  "effective": {
+                    "poll_ms": 2000,
+                    "flush_ms": 12000,
+                    "inflight": 64,
+                    "burst": 24,
+                    "upstream": "collector-ridge",
+                    "sampling": 100,
+                    "compression": "off"
+                  },
+                  "matched": [
+                    "combo-ridge-window"
+                  ],
+                  "sha256": "33b07a8365ba0f684e88cc9a35634745ae5b5a39f5f6a55d5f1dad54bb2d9dec",
+                  "payload_text": "{\"burst\":24,\"compression\":\"off\",\"flush_ms\":12000,\"inflight\":64,\"poll_ms\":2000,\"sampling\":100,\"upstream\":\"collector-ridge\"}"
+                },
+                {
+                  "node": "old-relay-07",
+                  "wire": 1,
+                  "tags": {
+                    "cabinet": "old-relay",
+                    "fleet": "legacy",
+                    "site": "ridge"
+                  },
+                  "compatible": true,
+                  "generatable": true,
+                  "effective": {
+                    "poll_ms": 2000,
+                    "flush_ms": 12000,
+                    "inflight": 64,
+                    "burst": 24,
+                    "upstream": "collector-ridge",
+                    "sampling": 100,
+                    "compression": "off"
+                  },
+                  "matched": [
+                    "combo-ridge-window",
+                    "legacy-cabinet-compress",
+                    "legacy-cabinet-safe"
+                  ],
+                  "sha256": "242bec150075391f36a2b3a09872a2b5660f7765feb425f2ac7511091ea3e609",
+                  "payload_text": "{\"burst\":24,\"flush_s\":12,\"inflight\":64,\"poll_s\":2,\"sampling\":100,\"upstream\":\"collector-ridge\"}"
+                },
+                {
+                  "node": "old-relay-11",
+                  "wire": 1,
+                  "tags": {
+                    "cabinet": "rack-b",
+                    "fleet": "legacy",
+                    "site": "ridge"
+                  },
+                  "compatible": true,
+                  "generatable": true,
+                  "effective": {
+                    "poll_ms": 2000,
+                    "flush_ms": 12000,
+                    "inflight": 64,
+                    "burst": 24,
+                    "upstream": "collector-ridge",
+                    "sampling": 100,
+                    "compression": "off"
+                  },
+                  "matched": [
+                    "combo-ridge-window"
+                  ],
+                  "sha256": "242bec150075391f36a2b3a09872a2b5660f7765feb425f2ac7511091ea3e609",
+                  "payload_text": "{\"burst\":24,\"flush_s\":12,\"inflight\":64,\"poll_s\":2,\"sampling\":100,\"upstream\":\"collector-ridge\"}"
+                }
+              ],
+              "exclusive_combo": {
+                "matched_layers_on_target": [
+                  "combo-ridge-window",
+                  "legacy-cabinet-compress",
+                  "legacy-cabinet-safe"
+                ],
+                "new_value_layers": [
+                  "combo-ridge-window",
+                  "legacy-cabinet-compress",
+                  "legacy-cabinet-safe"
+                ],
+                "nodes_with_identical_combo": [
+                  "old-relay-07"
+                ],
+                "unique_to_target": true
+              },
+              "seal_attempt": null,
+              "seal_result": {
+                "ok": true,
+                "signature": "a6ab91ae8812c3b0c81dffb2fdfd62cd6a84e96a7f161f831467f1a4a40cdd40",
+                "sealed_ms": 1764600480000
+              }
+            }
+          ],
+          "routing": {
+            "primary_owner": "pickup",
+            "summary": "轮次已凭 seq 链认到具体一轮，取件线可闭环；预览新值候选被证明对旧端不可生成，仍需改稿人修叠层（独立工作流）。",
+            "handoffs": [
+              {
+                "question": "包摘要 325fcd701045… 对应的包到底是哪一轮发布？",
+                "owner": "pickup",
+                "owner_label": "取件调查（代理拉取 / offers / receipts / 审计链）",
+                "basis": [
+                  "找回的 seq=1 经三方复算与审计校验，唯一绑定 release #1（封存版 #1《第一轮 · 全线采样 95》）",
+                  "两轮同字节并未阻碍认轮：seq 是字节之外的绑定键"
+                ],
+                "evidence_needed": [
+                  "（已齐全）seq、offers/receipts 持久行、events 审计链"
+                ],
+                "next_actions": [
+                  "取件调查侧归档该 seq 的代理本机日志/原始回单，确认应用的就是该轮制品",
+                  "追查回单导出为何丢失 seq 绑定（导出表/迁移口径），修正摘要留存格式",
+                  "无需因“新旧值”问题改动该轮发布内容：该轮对旧端的字节本就不含候选新值"
+                ]
+              },
+              {
+                "question": "值班记录“预览里看到了新值”所指的候选，对该旧端能否生成并下发？",
+                "owner": "editor",
+                "owner_label": "改稿人（配置线草稿 / 标签叠层作者）",
+                "basis": [
+                  "值班看到的新值对应候选《候选·旧柜叠层压缩（预览新值）》：旧端合成有效值含 compression=gzip",
+                  "该叠层组合的命中清单 ['combo-ridge-window', 'legacy-cabinet-compress'] 在全样本仅命中 ['old-relay-07']（独占性已证明）",
+                  "真实管线编码被拒：legacy_compression —— 代际 1 无法表达配置指定的压缩方式；代际 1 只能表达整数秒且 compression=off",
+                  "封存预检失败并阻止封存（compatibility_blocked），系统中不存在该候选的任何制品字节",
+                  "结论：只能证明该候选“不能生成/不能下发”，它不可能产出回单里的 H"
+                ],
+                "evidence_needed": [
+                  "候选草稿代数与叠层 ID",
+                  "该端标签集与协议代际（登记起固定）",
+                  "改稿人确认期望的旧端取值"
+                ],
+                "next_actions": [
+                  "改稿人修改叠层：为该旧端追加更高优先序的 compression=off（或 null 删除）回退层，或把压缩/毫秒值改成代际 1 可表达形式",
+                  "或为 old-relay-07 升级协议代际到 2 后再保留 gzip/毫秒字段（登记时协议固定，需走端身份变更流程）",
+                  "修改后用该端预览确认 compatible=true 再封存；可对照样本中的 candidate-repaired",
+                  "在值班记录上补注：预览同时给出 compatible=false 与错误码，“看到新值”不等于“可下发”"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "recovered_seq": 4,
+        "report": {
+          "schema": "mantlecut-forensics-report/1",
+          "case_id": "r051-run-fxuxvaxz",
+          "brief": {
+            "schema": "mantlecut-forensics-brief/1",
+            "case_id": "r051-run-fxuxvaxz",
+            "channel_slug": "r051-legacy-receipt",
+            "channel_title": "旧端回单·两轮同字节取证样本",
+            "node": "old-relay-07",
+            "source": "旧代理回单导出摘要 + 值班记录",
+            "receipt_summary": {
+              "kind": "package_digest_only",
+              "sha256": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f",
+              "note": "旧代理的回单原件只剩这一个包摘要，取件序号与轮次绑定已遗失"
+            },
+            "duty_log": [
+              {
+                "at_ms": 1764600360000,
+                "actor": "值班员",
+                "text": "预览里看到了新值",
+                "context": "在配置预览中选择旧端 old-relay-07 时看到叠层合成出的新值"
+              }
+            ],
+            "question": "旧代理回单只剩一个包摘要：应找改稿人，还是继续查取件？"
+          },
+          "target_node": "old-relay-07",
+          "digest": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f",
+          "round_catalog": [
+            {
+              "release_id": 1,
+              "revision_id": 1,
+              "revision_title": "第一轮 · 全线采样 95",
+              "release_stage": "stable",
+              "fraction": 100,
+              "started_ms": 1764600120000,
+              "sealed_signature": "75fcad7f18f1615e4051560dbcb05d31eec2cff0db6c024738cb6a72d982276c",
+              "synthesis": {
+                "compatible": true,
+                "sha256": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f",
+                "payload_text": "{\"burst\":24,\"flush_s\":8,\"inflight\":64,\"poll_s\":2,\"sampling\":95,\"upstream\":\"collector-ridge\"}",
+                "effective": {
+                  "burst": 24,
+                  "flush_ms": 8000,
+                  "inflight": 64,
+                  "poll_ms": 2000,
+                  "sampling": 95,
+                  "upstream": "collector-ridge",
+                  "compression": "off"
+                },
+                "matched": [
+                  "ridge-sample"
+                ],
+                "error": null,
+                "message": null
+              },
+              "offers": [
+                {
+                  "seq": 1,
+                  "sha256": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f",
+                  "state": "applied",
+                  "issued_ms": 1764600120000,
+                  "expires_ms": 1764603720000,
+                  "payload_matches_recompute": true,
+                  "receipt": {
+                    "seq": 1,
+                    "sha256": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f",
+                    "result": "applied",
+                    "reason": null,
+                    "received_ms": 1764600120000,
+                    "digest_matches_offer": true
+                  },
+                  "events": [
+                    {
+                      "id": 8,
+                      "kind": "offer_issued",
+                      "at_ms": 1764600120000,
+                      "detail": {
+                        "node": "old-relay-07",
+                        "release": 1,
+                        "revision": 1,
+                        "seq": 1
+                      }
+                    },
+                    {
+                      "id": 9,
+                      "kind": "receipt_recorded",
+                      "at_ms": 1764600120000,
+                      "detail": {
+                        "node": "old-relay-07",
+                        "release": 1,
+                        "result": "applied",
+                        "seq": 1
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "release_id": 2,
+              "revision_id": 2,
+              "revision_title": "第二轮 · 现代端采样新值 88",
+              "release_stage": "trial",
+              "fraction": 100,
+              "started_ms": 1764600240000,
+              "sealed_signature": "6f9ce9bcfa626d3a107f2811f5b08ddc1c6cce86bccdd2e2e5140213c92f1919",
+              "synthesis": {
+                "compatible": true,
+                "sha256": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f",
+                "payload_text": "{\"burst\":24,\"flush_s\":8,\"inflight\":64,\"poll_s\":2,\"sampling\":95,\"upstream\":\"collector-ridge\"}",
+                "effective": {
+                  "burst": 24,
+                  "flush_ms": 8000,
+                  "inflight": 64,
+                  "poll_ms": 2000,
+                  "sampling": 95,
+                  "upstream": "collector-ridge",
+                  "compression": "off"
+                },
+                "matched": [
+                  "ridge-sample"
+                ],
+                "error": null,
+                "message": null
+              },
+              "offers": [
+                {
+                  "seq": 4,
+                  "sha256": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f",
+                  "state": "applied",
+                  "issued_ms": 1764600240000,
+                  "expires_ms": 1764603840000,
+                  "payload_matches_recompute": true,
+                  "receipt": {
+                    "seq": 4,
+                    "sha256": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f",
+                    "result": "applied",
+                    "reason": null,
+                    "received_ms": 1764600240000,
+                    "digest_matches_offer": true
+                  },
+                  "events": [
+                    {
+                      "id": 19,
+                      "kind": "offer_issued",
+                      "at_ms": 1764600240000,
+                      "detail": {
+                        "node": "old-relay-07",
+                        "release": 2,
+                        "revision": 2,
+                        "seq": 4
+                      }
+                    },
+                    {
+                      "id": 20,
+                      "kind": "receipt_recorded",
+                      "at_ms": 1764600240000,
+                      "detail": {
+                        "node": "old-relay-07",
+                        "release": 2,
+                        "result": "applied",
+                        "seq": 4
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "hash_attribution": {
+            "verdict": "ambiguous_round",
+            "statement": "摘要 H 同时等于 2 轮发布对 old-relay-07 的合成字节（release [1, 2]）；两轮内容字节完全相同，包摘要本身无法把包认到具体一轮。",
+            "matching_rounds": [
+              {
+                "release_id": 1,
+                "revision_id": 1,
+                "revision_title": "第一轮 · 全线采样 95",
+                "release_stage": "stable",
+                "sha256": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f"
+              },
+              {
+                "release_id": 2,
+                "revision_id": 2,
+                "revision_title": "第二轮 · 现代端采样新值 88",
+                "release_stage": "trial",
+                "sha256": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f"
+              }
+            ],
+            "byte_collision": true,
+            "seq_bindings": [
+              {
+                "seq": 1,
+                "release_id": 1,
+                "revision_id": 1,
+                "result": "applied",
+                "received_ms": 1764600120000,
+                "digest_cross_checked": true
+              },
+              {
+                "seq": 4,
+                "release_id": 2,
+                "revision_id": 2,
+                "result": "applied",
+                "received_ms": 1764600240000,
+                "digest_cross_checked": true
+              }
+            ]
+          },
+          "chain": {
+            "verdict": "specific_round",
+            "seq": 4,
+            "checks": [
+              {
+                "check": "offer_exists_for_node_seq",
+                "ok": true,
+                "detail": "offers 中存在 old-relay-07 seq=4"
+              },
+              {
+                "check": "offer_digest_matches_brief",
+                "ok": true,
+                "detail": "offer.sha256=325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f，简讯摘要=325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f"
+              },
+              {
+                "check": "receipt_exists_for_seq",
+                "ok": true,
+                "detail": "receipts 中存在 seq=4 终态回执"
+              },
+              {
+                "check": "receipt_digest_binds_summary",
+                "ok": true,
+                "detail": "receipt.sha256=325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f，与 offer/简讯三方一致"
+              },
+              {
+                "check": "receipt_is_applied",
+                "ok": true,
+                "detail": "回执结果=applied"
+              },
+              {
+                "check": "offer_binds_release",
+                "ok": true,
+                "detail": "offer.release=2 → releases.id"
+              },
+              {
+                "check": "release_binds_sealed_revision",
+                "ok": true,
+                "detail": "release=2 绑定封存版 revision=2（signature=6f9ce9bcfa626d3a…）"
+              },
+              {
+                "check": "recompute_bytes_matches",
+                "ok": true,
+                "detail": "按封存版 2 与端标签重新合成的摘要=325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f"
+              },
+              {
+                "check": "audit_offer_issued",
+                "ok": true,
+                "detail": "事件 19 offer_issued 绑定 release=2"
+              },
+              {
+                "check": "audit_receipt_recorded",
+                "ok": true,
+                "detail": "事件 20 receipt_recorded 绑定 release=2"
+              }
+            ],
+            "attribution": {
+              "node": "old-relay-07",
+              "seq": 4,
+              "release_id": 2,
+              "revision_id": 2,
+              "revision_title": "第二轮 · 现代端采样新值 88",
+              "release_stage": "trial",
+              "offer_state": "applied",
+              "receipt_result": "applied",
+              "event_ids": [
+                19,
+                20
+              ]
+            }
+          },
+          "candidates": [
+            {
+              "key": "candidate-blocked",
+              "title": "候选·旧柜叠层压缩（预览新值）",
+              "revision_id": 3,
+              "base": {
+                "poll_ms": 2000,
+                "flush_ms": 8000,
+                "inflight": 64,
+                "burst": 24,
+                "upstream": "collector-ridge",
+                "sampling": 100
+              },
+              "layers": [
+                {
+                  "id": "combo-ridge-window",
+                  "priority": 10,
+                  "when": {
+                    "site": "ridge"
+                  },
+                  "patch": {
+                    "flush_ms": 12000
+                  }
+                },
+                {
+                  "id": "legacy-cabinet-compress",
+                  "priority": 20,
+                  "when": {
+                    "fleet": "legacy",
+                    "cabinet": "old-relay"
+                  },
+                  "patch": {
+                    "compression": "gzip"
+                  }
+                }
+              ],
+              "target_node": "old-relay-07",
+              "target_evaluation": {
+                "node": "old-relay-07",
+                "wire": 1,
+                "tags": {
+                  "cabinet": "old-relay",
+                  "fleet": "legacy",
+                  "site": "ridge"
+                },
+                "compatible": false,
+                "generatable": false,
+                "error": "legacy_compression",
+                "message": "代际 1 无法表达配置指定的压缩方式",
+                "effective": {
+                  "poll_ms": 2000,
+                  "flush_ms": 12000,
+                  "inflight": 64,
+                  "burst": 24,
+                  "upstream": "collector-ridge",
+                  "sampling": 100,
+                  "compression": "gzip"
+                },
+                "matched": [
+                  "combo-ridge-window",
+                  "legacy-cabinet-compress"
+                ]
+              },
+              "all_nodes": [
+                {
+                  "node": "new-relay-09",
+                  "wire": 2,
+                  "tags": {
+                    "cabinet": "new-relay",
+                    "fleet": "modern",
+                    "site": "ridge"
+                  },
+                  "compatible": true,
+                  "generatable": true,
+                  "effective": {
+                    "poll_ms": 2000,
+                    "flush_ms": 12000,
+                    "inflight": 64,
+                    "burst": 24,
+                    "upstream": "collector-ridge",
+                    "sampling": 100,
+                    "compression": "off"
+                  },
+                  "matched": [
+                    "combo-ridge-window"
+                  ],
+                  "sha256": "33b07a8365ba0f684e88cc9a35634745ae5b5a39f5f6a55d5f1dad54bb2d9dec",
+                  "payload_text": "{\"burst\":24,\"compression\":\"off\",\"flush_ms\":12000,\"inflight\":64,\"poll_ms\":2000,\"sampling\":100,\"upstream\":\"collector-ridge\"}"
+                },
+                {
+                  "node": "old-relay-07",
+                  "wire": 1,
+                  "tags": {
+                    "cabinet": "old-relay",
+                    "fleet": "legacy",
+                    "site": "ridge"
+                  },
+                  "compatible": false,
+                  "generatable": false,
+                  "error": "legacy_compression",
+                  "message": "代际 1 无法表达配置指定的压缩方式",
+                  "effective": {
+                    "poll_ms": 2000,
+                    "flush_ms": 12000,
+                    "inflight": 64,
+                    "burst": 24,
+                    "upstream": "collector-ridge",
+                    "sampling": 100,
+                    "compression": "gzip"
+                  },
+                  "matched": [
+                    "combo-ridge-window",
+                    "legacy-cabinet-compress"
+                  ]
+                },
+                {
+                  "node": "old-relay-11",
+                  "wire": 1,
+                  "tags": {
+                    "cabinet": "rack-b",
+                    "fleet": "legacy",
+                    "site": "ridge"
+                  },
+                  "compatible": true,
+                  "generatable": true,
+                  "effective": {
+                    "poll_ms": 2000,
+                    "flush_ms": 12000,
+                    "inflight": 64,
+                    "burst": 24,
+                    "upstream": "collector-ridge",
+                    "sampling": 100,
+                    "compression": "off"
+                  },
+                  "matched": [
+                    "combo-ridge-window"
+                  ],
+                  "sha256": "242bec150075391f36a2b3a09872a2b5660f7765feb425f2ac7511091ea3e609",
+                  "payload_text": "{\"burst\":24,\"flush_s\":12,\"inflight\":64,\"poll_s\":2,\"sampling\":100,\"upstream\":\"collector-ridge\"}"
+                }
+              ],
+              "exclusive_combo": {
+                "matched_layers_on_target": [
+                  "combo-ridge-window",
+                  "legacy-cabinet-compress"
+                ],
+                "new_value_layers": [
+                  "combo-ridge-window",
+                  "legacy-cabinet-compress"
+                ],
+                "nodes_with_identical_combo": [
+                  "old-relay-07"
+                ],
+                "unique_to_target": true
+              },
+              "seal_attempt": {
+                "ok": false,
+                "code": "compatibility_blocked",
+                "error": "compatibility_blocked",
+                "message": "old-relay-07无法封存：代际 1 无法表达配置指定的压缩方式",
+                "status": 409
+              },
+              "seal_result": null
+            },
+            {
+              "key": "candidate-repaired",
+              "title": "候选·旧柜叠层修复（压缩关回）",
+              "revision_id": 4,
+              "base": {
+                "poll_ms": 2000,
+                "flush_ms": 8000,
+                "inflight": 64,
+                "burst": 24,
+                "upstream": "collector-ridge",
+                "sampling": 100
+              },
+              "layers": [
+                {
+                  "id": "combo-ridge-window",
+                  "priority": 10,
+                  "when": {
+                    "site": "ridge"
+                  },
+                  "patch": {
+                    "flush_ms": 12000
+                  }
+                },
+                {
+                  "id": "legacy-cabinet-compress",
+                  "priority": 20,
+                  "when": {
+                    "fleet": "legacy",
+                    "cabinet": "old-relay"
+                  },
+                  "patch": {
+                    "compression": "gzip"
+                  }
+                },
+                {
+                  "id": "legacy-cabinet-safe",
+                  "priority": 90,
+                  "when": {
+                    "fleet": "legacy",
+                    "cabinet": "old-relay"
+                  },
+                  "patch": {
+                    "compression": "off"
+                  }
+                }
+              ],
+              "target_node": "old-relay-07",
+              "target_evaluation": {
+                "node": "old-relay-07",
+                "wire": 1,
+                "tags": {
+                  "cabinet": "old-relay",
+                  "fleet": "legacy",
+                  "site": "ridge"
+                },
+                "compatible": true,
+                "generatable": true,
+                "effective": {
+                  "poll_ms": 2000,
+                  "flush_ms": 12000,
+                  "inflight": 64,
+                  "burst": 24,
+                  "upstream": "collector-ridge",
+                  "sampling": 100,
+                  "compression": "off"
+                },
+                "matched": [
+                  "combo-ridge-window",
+                  "legacy-cabinet-compress",
+                  "legacy-cabinet-safe"
+                ],
+                "sha256": "242bec150075391f36a2b3a09872a2b5660f7765feb425f2ac7511091ea3e609",
+                "payload_text": "{\"burst\":24,\"flush_s\":12,\"inflight\":64,\"poll_s\":2,\"sampling\":100,\"upstream\":\"collector-ridge\"}"
+              },
+              "all_nodes": [
+                {
+                  "node": "new-relay-09",
+                  "wire": 2,
+                  "tags": {
+                    "cabinet": "new-relay",
+                    "fleet": "modern",
+                    "site": "ridge"
+                  },
+                  "compatible": true,
+                  "generatable": true,
+                  "effective": {
+                    "poll_ms": 2000,
+                    "flush_ms": 12000,
+                    "inflight": 64,
+                    "burst": 24,
+                    "upstream": "collector-ridge",
+                    "sampling": 100,
+                    "compression": "off"
+                  },
+                  "matched": [
+                    "combo-ridge-window"
+                  ],
+                  "sha256": "33b07a8365ba0f684e88cc9a35634745ae5b5a39f5f6a55d5f1dad54bb2d9dec",
+                  "payload_text": "{\"burst\":24,\"compression\":\"off\",\"flush_ms\":12000,\"inflight\":64,\"poll_ms\":2000,\"sampling\":100,\"upstream\":\"collector-ridge\"}"
+                },
+                {
+                  "node": "old-relay-07",
+                  "wire": 1,
+                  "tags": {
+                    "cabinet": "old-relay",
+                    "fleet": "legacy",
+                    "site": "ridge"
+                  },
+                  "compatible": true,
+                  "generatable": true,
+                  "effective": {
+                    "poll_ms": 2000,
+                    "flush_ms": 12000,
+                    "inflight": 64,
+                    "burst": 24,
+                    "upstream": "collector-ridge",
+                    "sampling": 100,
+                    "compression": "off"
+                  },
+                  "matched": [
+                    "combo-ridge-window",
+                    "legacy-cabinet-compress",
+                    "legacy-cabinet-safe"
+                  ],
+                  "sha256": "242bec150075391f36a2b3a09872a2b5660f7765feb425f2ac7511091ea3e609",
+                  "payload_text": "{\"burst\":24,\"flush_s\":12,\"inflight\":64,\"poll_s\":2,\"sampling\":100,\"upstream\":\"collector-ridge\"}"
+                },
+                {
+                  "node": "old-relay-11",
+                  "wire": 1,
+                  "tags": {
+                    "cabinet": "rack-b",
+                    "fleet": "legacy",
+                    "site": "ridge"
+                  },
+                  "compatible": true,
+                  "generatable": true,
+                  "effective": {
+                    "poll_ms": 2000,
+                    "flush_ms": 12000,
+                    "inflight": 64,
+                    "burst": 24,
+                    "upstream": "collector-ridge",
+                    "sampling": 100,
+                    "compression": "off"
+                  },
+                  "matched": [
+                    "combo-ridge-window"
+                  ],
+                  "sha256": "242bec150075391f36a2b3a09872a2b5660f7765feb425f2ac7511091ea3e609",
+                  "payload_text": "{\"burst\":24,\"flush_s\":12,\"inflight\":64,\"poll_s\":2,\"sampling\":100,\"upstream\":\"collector-ridge\"}"
+                }
+              ],
+              "exclusive_combo": {
+                "matched_layers_on_target": [
+                  "combo-ridge-window",
+                  "legacy-cabinet-compress",
+                  "legacy-cabinet-safe"
+                ],
+                "new_value_layers": [
+                  "combo-ridge-window",
+                  "legacy-cabinet-compress",
+                  "legacy-cabinet-safe"
+                ],
+                "nodes_with_identical_combo": [
+                  "old-relay-07"
+                ],
+                "unique_to_target": true
+              },
+              "seal_attempt": null,
+              "seal_result": {
+                "ok": true,
+                "signature": "a6ab91ae8812c3b0c81dffb2fdfd62cd6a84e96a7f161f831467f1a4a40cdd40",
+                "sealed_ms": 1764600480000
+              }
+            }
+          ],
+          "routing": {
+            "primary_owner": "pickup",
+            "summary": "轮次已凭 seq 链认到具体一轮，取件线可闭环；预览新值候选被证明对旧端不可生成，仍需改稿人修叠层（独立工作流）。",
+            "handoffs": [
+              {
+                "question": "包摘要 325fcd701045… 对应的包到底是哪一轮发布？",
+                "owner": "pickup",
+                "owner_label": "取件调查（代理拉取 / offers / receipts / 审计链）",
+                "basis": [
+                  "找回的 seq=4 经三方复算与审计校验，唯一绑定 release #2（封存版 #2《第二轮 · 现代端采样新值 88》）",
+                  "两轮同字节并未阻碍认轮：seq 是字节之外的绑定键"
+                ],
+                "evidence_needed": [
+                  "（已齐全）seq、offers/receipts 持久行、events 审计链"
+                ],
+                "next_actions": [
+                  "取件调查侧归档该 seq 的代理本机日志/原始回单，确认应用的就是该轮制品",
+                  "追查回单导出为何丢失 seq 绑定（导出表/迁移口径），修正摘要留存格式",
+                  "无需因“新旧值”问题改动该轮发布内容：该轮对旧端的字节本就不含候选新值"
+                ]
+              },
+              {
+                "question": "值班记录“预览里看到了新值”所指的候选，对该旧端能否生成并下发？",
+                "owner": "editor",
+                "owner_label": "改稿人（配置线草稿 / 标签叠层作者）",
+                "basis": [
+                  "值班看到的新值对应候选《候选·旧柜叠层压缩（预览新值）》：旧端合成有效值含 compression=gzip",
+                  "该叠层组合的命中清单 ['combo-ridge-window', 'legacy-cabinet-compress'] 在全样本仅命中 ['old-relay-07']（独占性已证明）",
+                  "真实管线编码被拒：legacy_compression —— 代际 1 无法表达配置指定的压缩方式；代际 1 只能表达整数秒且 compression=off",
+                  "封存预检失败并阻止封存（compatibility_blocked），系统中不存在该候选的任何制品字节",
+                  "结论：只能证明该候选“不能生成/不能下发”，它不可能产出回单里的 H"
+                ],
+                "evidence_needed": [
+                  "候选草稿代数与叠层 ID",
+                  "该端标签集与协议代际（登记起固定）",
+                  "改稿人确认期望的旧端取值"
+                ],
+                "next_actions": [
+                  "改稿人修改叠层：为该旧端追加更高优先序的 compression=off（或 null 删除）回退层，或把压缩/毫秒值改成代际 1 可表达形式",
+                  "或为 old-relay-07 升级协议代际到 2 后再保留 gzip/毫秒字段（登记时协议固定，需走端身份变更流程）",
+                  "修改后用该端预览确认 compatible=true 再封存；可对照样本中的 candidate-repaired",
+                  "在值班记录上补注：预览同时给出 compatible=false 与错误码，“看到新值”不等于“可下发”"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

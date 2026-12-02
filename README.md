@@ -27,3 +27,14 @@ python3 -m examples.walkthrough
 代理调用 `/agents/<slug>/<node>/pull` 和 `/agents/<slug>/<node>/receipts`，请求携带 `Authorization: Bearer <领取密钥>`。领取响应包含 `seq`、`revision`、`release`、`expires_ms`、`sha256` 及 Base64 制品 `body_b64`。代理核验 Base64 解码后 UTF-8 字节的摘要，应用后以 `seq`、`sha256` 和 `applied` 提交回执，也可提交 `rejected` 和原因。`idle` 表示当前无待应用领取件。
 
 自动化测试延后。`python3 -m compileall -q mantlecut examples` 执行离线构建检查，场景复走启动真实 HTTP 服务并使用临时 SQLite 状态。
+
+## 取证诊断样本（r051 旧端回单）
+
+`forensics/` 留有一份可运行的取证诊断样本与中文取证说明，复现“旧代理回单只剩包摘要、值班记录称预览看到新值”的排障场景：同一旧端两轮发布产出逐字节相同的制品（摘要无法认轮），以及一个只在该端命中的叠层组合下无法通过代际 1 编码、被封存门禁拒绝的候选。
+
+```sh
+python3 -m forensics.cli run        # 临时库重建案情并跑 10 项自证检查
+python3 -m forensics.cli diagnose    # 用 forensics/brief.json 的同一份简讯做一轮诊断
+```
+
+判定矩阵、seq 绑定链校验、以及“找改稿人还是查取件”的交接规程见 [forensics/README.md](forensics/README.md)。

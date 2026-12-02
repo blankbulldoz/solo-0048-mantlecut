@@ -1,0 +1,22 @@
+{
+  "schema": "mantlecut-forensics-brief/1",
+  "case_id": "r051-run-fxuxvaxz",
+  "channel_slug": "r051-legacy-receipt",
+  "channel_title": "旧端回单·两轮同字节取证样本",
+  "node": "old-relay-07",
+  "source": "旧代理回单导出摘要 + 值班记录",
+  "receipt_summary": {
+    "kind": "package_digest_only",
+    "sha256": "325fcd701045ff6b0adfad6151287b0af6c680242ffb280611e4e8352ddb5e6f",
+    "note": "旧代理的回单原件只剩这一个包摘要，取件序号与轮次绑定已遗失"
+  },
+  "duty_log": [
+    {
+      "at_ms": 1764600360000,
+      "actor": "值班员",
+      "text": "预览里看到了新值",
+      "context": "在配置预览中选择旧端 old-relay-07 时看到叠层合成出的新值"
+    }
+  ],
+  "question": "旧代理回单只剩一个包摘要：应找改稿人，还是继续查取件？"
+}
