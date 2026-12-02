@@ -35,7 +35,7 @@ class Demo:
         self.url = url
         self.demo_time = demo_time
 
-    def request(self, path, data=None, *, token=None, status=200):
+    def request(self, path, data=None, *, token=None, status=200, timeout=6):
         headers = {"Authorization": f"Bearer {token}"} if token is not None else {}
         body = None
         if isinstance(data, dict):
@@ -45,7 +45,7 @@ class Demo:
             body = data.encode("utf-8")
             headers["Content-Type"] = "application/x-www-form-urlencoded"
         try:
-            response = urlopen(Request(self.url + path, data=body, headers=headers), timeout=6)
+            response = urlopen(Request(self.url + path, data=body, headers=headers), timeout=timeout)
         except HTTPError as exc:
             response = exc
         with response:
@@ -285,11 +285,20 @@ def reopen(path, demo_time):
         require(demo.status()["confirmed"] == 2, "发布门槛应从持久回执恢复")
 
 
+def long_wait(demo):
+    # 长轮询等待的完整现场核验在 examples.long_wait 中实现：它会在自己的临时
+    # 实例上复走“同机房两个等待端 / 扩大进候选 / 后登记端等稳态 / 撤回落在
+    # 重新等待交界 / 控制面等待期间可用”，这里作为走查场景统一入口。
+    from examples.long_wait import run_checks
+    run_checks()
+
+
 SCENARIOS = {
     "agent-enroll": agent_enroll, "draft-edit": draft_edit, "layered-preview": layered_preview, "seal-check": seal_check,
     "trial-roster": trial_roster, "wire-pull": wire_pull, "pause-resume": pause_resume, "signed-receipt": signed_receipt,
     "widen-settle": widen_and_settle, "withdraw": withdraw, "expire-reject": expire_and_reject,
     "concurrent-receipt": concurrent_receipt, "audit-cursor": audit_cursor, "html-console": html_console, "reopen": reopen,
+    "long-wait": long_wait,
 }
 
 

@@ -24,6 +24,10 @@ python3 -m mantlecut --seed
 python3 -m examples.walkthrough
 ```
 
+其中 `long-wait` 场景（也可直接运行 `python3 -m examples.long_wait`）用同一机房两个等待端复走扩大进候选、后登记端继续等稳态、撤回落在重新等待交界的完整核验。
+
 代理调用 `/agents/<slug>/<node>/pull` 和 `/agents/<slug>/<node>/receipts`，请求携带 `Authorization: Bearer <领取密钥>`。领取响应包含 `seq`、`revision`、`release`、`expires_ms`、`sha256` 及 Base64 制品 `body_b64`。代理核验 Base64 解码后 UTF-8 字节的摘要，应用后以 `seq`、`sha256` 和 `applied` 提交回执，也可提交 `rejected` 和原因。`idle` 表示当前无待应用领取件。
+
+不想增加空请求的升级代理可在拉取时带上等待意愿：`POST .../pull` 的 JSON 体传 `{"wait_ms": 20000}`（或 `{"wait": true}` 使用默认 20 秒；查询参数 `?wait_ms=`、`?wait=` 与 `X-Wait-Ms`、`X-Long-Poll` 头同样有效）。没有可立即交付的件时，请求会挂起至适用目标变化（扩大、切稳、撤回重选稳态）或等待时限到达，并直接返回新目标的领取件；不带该参数的旧客户端仍立即得到原有响应。等待在服务端线程内完成，不占用数据库写事务，控制面在等待期间可正常操作。完整样例见 [API 样例](examples/requests.md)。
 
 自动化测试延后。`python3 -m compileall -q mantlecut examples` 执行离线构建检查，场景复走启动真实 HTTP 服务并使用临时 SQLite 状态。

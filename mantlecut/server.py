@@ -4,9 +4,10 @@ import secrets
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import agent_api, control_api, forms, http_input, pages
+from . import agent_api, control_api, forms, http_input, longpoll, pages
 from .errors import Rejected, missing
 from .view import page, render, text
+from .waitbus import WaitHub
 
 
 class Server(ThreadingHTTPServer):
@@ -16,6 +17,7 @@ class Server(ThreadingHTTPServer):
         self.storage = storage
         self.token = secrets.token_hex(24)
         self.ttl_ms = ttl_ms
+        self.hub = WaitHub()
         super().__init__(("127.0.0.1", port), Handler)
         self.hosts = {f"127.0.0.1:{self.server_port}", f"localhost:{self.server_port}"}
 
@@ -91,13 +93,37 @@ class Handler(BaseHTTPRequestHandler):
         if not write and path[0] != "api":
             raise missing("接口")
         body = http_input.read_data(self, "application/json") if write else None
+        # 升级代理的可选等待：挂起循环自行管理短事务，不能包在下面的请求
+        # 写事务里，否则等待期间会持有写锁，控制面无法提交。
+        if len(path) == 4 and path[0] == "agents" and path[3] == "pull":
+            options = longpoll.parse_wait(query, body, self.headers)
+            if options is not None:
+                scheme, _, key = self.headers.get("Authorization", "").partition(" ")
+                return agent_api.pull_wait(
+                    self.server.storage, self.server.hub, self.server.ttl_ms,
+                    path[1], path[2], key if scheme.lower() == "bearer" else "", options,
+                )
         with self.server.storage.transaction(write=write) as (db, now):
             if path[0] == "agents":
                 scheme, _, key = self.headers.get("Authorization", "").partition(" ")
-                return agent_api.change(db, now, path[1:], key if scheme.lower() == "bearer" else "", body, self.server.ttl_ms)
-            if write:
-                return control_api.change(db, now, path[1:], body)
-            return control_api.read(db, now, path[1:], query)
+                reply = agent_api.change(db, now, path[1:], key if scheme.lower() == "bearer" else "", body, self.server.ttl_ms)
+            elif write:
+                reply = control_api.change(db, now, path[1:], body)
+            else:
+                reply = control_api.read(db, now, path[1:], query)
+        # 事务已提交：唤醒该配置线上正在等待目标变化的领取请求。
+        # 代理路径为 ["agents", <slug>, <node>, ...]；控制面路径为
+        # ["api", "channels", <slug>, ...]，两者配置线位置不同。
+        if write and path:
+            if path[0] == "agents" and len(path) >= 2:
+                hub_slug = path[1]
+            elif path[0] == "api" and len(path) >= 3 and path[1] == "channels":
+                hub_slug = path[2]
+            else:
+                hub_slug = None
+            if hub_slug:
+                self.server.hub.publish(hub_slug)
+        return reply
 
     def _form(self, path):
         if not path or path[0] != "lines":
@@ -109,6 +135,8 @@ class Handler(BaseHTTPRequestHandler):
         with self.server.storage.transaction(write=True) as (db, now):
             result = control_api.change(db, now, route, data)
         url, message = pages.form_result(route, result)
+        if len(route) >= 2:
+            self.server.hub.publish(route[1])
         return self._html(message) if message else self._redirect(url)
 
     def do_GET(self):
