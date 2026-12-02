@@ -1,0 +1,1766 @@
+{
+  "anonymization": "端名、站点名、配置线 ID 均为匿名假名；领取密钥在复跑时临时生成，不写入交接记录，包内不含任何密钥材料；原库不随包提供，复跑在临时目录现场重建同等状态",
+  "case": "灰度误判复查 · 匿名交接包",
+  "clock_note": "复跑时钟固定在演示时刻，记录内所有时间戳确定，逐字节可复现",
+  "events": [
+    {
+      "at_ms": 1760000000000,
+      "detail": {},
+      "id": 1,
+      "kind": "channel_created"
+    },
+    {
+      "at_ms": 1760000000000,
+      "detail": {
+        "node": "node-1",
+        "tags": {
+          "site": "site-a",
+          "tier": "edge"
+        },
+        "wire": 1
+      },
+      "id": 2,
+      "kind": "subscriber_registered"
+    },
+    {
+      "at_ms": 1760000000000,
+      "detail": {
+        "node": "node-2",
+        "tags": {
+          "site": "site-a",
+          "tier": "edge"
+        },
+        "wire": 2
+      },
+      "id": 3,
+      "kind": "subscriber_registered"
+    },
+    {
+      "at_ms": 1760000000000,
+      "detail": {
+        "node": "node-4",
+        "tags": {
+          "site": "site-b",
+          "tier": "core"
+        },
+        "wire": 1
+      },
+      "id": 4,
+      "kind": "subscriber_registered"
+    },
+    {
+      "at_ms": 1760000000000,
+      "detail": {
+        "revision": 1,
+        "source": null
+      },
+      "id": 5,
+      "kind": "draft_created"
+    },
+    {
+      "at_ms": 1760000000000,
+      "detail": {
+        "checked": 3,
+        "revision": 1,
+        "signature": "b6636d4ba31f1a2f8b2b73511cbf1d71e20935f49b139501989f52d179459b9a"
+      },
+      "id": 6,
+      "kind": "revision_sealed"
+    },
+    {
+      "at_ms": 1760000000000,
+      "detail": {
+        "release": 1,
+        "revision": 1,
+        "total": 3,
+        "trial": 3
+      },
+      "id": 7,
+      "kind": "release_started"
+    },
+    {
+      "at_ms": 1760000000000,
+      "detail": {
+        "node": "node-1",
+        "release": 1,
+        "revision": 1,
+        "seq": 1
+      },
+      "id": 8,
+      "kind": "offer_issued"
+    },
+    {
+      "at_ms": 1760000000000,
+      "detail": {
+        "node": "node-1",
+        "release": 1,
+        "result": "applied",
+        "seq": 1
+      },
+      "id": 9,
+      "kind": "receipt_recorded"
+    },
+    {
+      "at_ms": 1760000000000,
+      "detail": {
+        "node": "node-2",
+        "release": 1,
+        "revision": 1,
+        "seq": 2
+      },
+      "id": 10,
+      "kind": "offer_issued"
+    },
+    {
+      "at_ms": 1760000000000,
+      "detail": {
+        "node": "node-2",
+        "release": 1,
+        "result": "applied",
+        "seq": 2
+      },
+      "id": 11,
+      "kind": "receipt_recorded"
+    },
+    {
+      "at_ms": 1760000000000,
+      "detail": {
+        "node": "node-4",
+        "release": 1,
+        "revision": 1,
+        "seq": 3
+      },
+      "id": 12,
+      "kind": "offer_issued"
+    },
+    {
+      "at_ms": 1760000000000,
+      "detail": {
+        "node": "node-4",
+        "release": 1,
+        "result": "applied",
+        "seq": 3
+      },
+      "id": 13,
+      "kind": "receipt_recorded"
+    },
+    {
+      "at_ms": 1760000000000,
+      "detail": {
+        "confirmed": 3,
+        "release": 1,
+        "required": 3
+      },
+      "id": 14,
+      "kind": "release_wide"
+    },
+    {
+      "at_ms": 1760000000000,
+      "detail": {
+        "confirmed": 3,
+        "release": 1,
+        "required": 3
+      },
+      "id": 15,
+      "kind": "release_stable"
+    },
+    {
+      "at_ms": 1760000000000,
+      "detail": {
+        "node": "node-3",
+        "tags": {
+          "site": "site-b",
+          "tier": "core"
+        },
+        "wire": 2
+      },
+      "id": 16,
+      "kind": "subscriber_registered"
+    },
+    {
+      "at_ms": 1760000000000,
+      "detail": {
+        "node": "node-3",
+        "release": 1,
+        "revision": 1,
+        "seq": 4
+      },
+      "id": 17,
+      "kind": "offer_issued"
+    },
+    {
+      "at_ms": 1760000000000,
+      "detail": {
+        "node": "node-3",
+        "release": 1,
+        "result": "rejected",
+        "seq": 4
+      },
+      "id": 18,
+      "kind": "receipt_recorded"
+    },
+    {
+      "at_ms": 1760000000000,
+      "detail": {
+        "revision": 2,
+        "source": null
+      },
+      "id": 19,
+      "kind": "draft_created"
+    },
+    {
+      "at_ms": 1760000000000,
+      "detail": {
+        "checked": 4,
+        "revision": 2,
+        "signature": "301770a43a2d0594d691c7480c09d9f83672c9d91708d3abed553366d86e72b9"
+      },
+      "id": 20,
+      "kind": "revision_sealed"
+    },
+    {
+      "at_ms": 1760000000000,
+      "detail": {
+        "release": 2,
+        "revision": 2,
+        "total": 4,
+        "trial": 1
+      },
+      "id": 21,
+      "kind": "release_started"
+    },
+    {
+      "at_ms": 1760000000000,
+      "detail": {
+        "node": "node-3",
+        "release": 2,
+        "revision": 2,
+        "seq": 5
+      },
+      "id": 22,
+      "kind": "offer_issued"
+    },
+    {
+      "at_ms": 1760000000000,
+      "detail": {
+        "node": "node-3",
+        "release": 2,
+        "result": "applied",
+        "seq": 5
+      },
+      "id": 23,
+      "kind": "receipt_recorded"
+    },
+    {
+      "at_ms": 1760000000000,
+      "detail": {
+        "confirmed": 1,
+        "release": 2,
+        "required": 1
+      },
+      "id": 24,
+      "kind": "release_wide"
+    }
+  ],
+  "expect": {
+    "gate_status": 200
+  },
+  "format": "mantlecut-handoff-record/1",
+  "fraction": 25,
+  "gate": {
+    "blockers": [
+      "node-1",
+      "node-2",
+      "node-4"
+    ],
+    "confirmed": 1,
+    "ended_ms": null,
+    "fraction": 25,
+    "id": 2,
+    "required": 4,
+    "revision": 2,
+    "seats": [
+      {
+        "applied_seq": 5,
+        "latest": "applied",
+        "node": "node-3",
+        "paused": false,
+        "rank": 1,
+        "trial": true
+      },
+      {
+        "applied_seq": null,
+        "latest": null,
+        "node": "node-1",
+        "paused": false,
+        "rank": 2,
+        "trial": false
+      },
+      {
+        "applied_seq": null,
+        "latest": null,
+        "node": "node-2",
+        "paused": false,
+        "rank": 3,
+        "trial": false
+      },
+      {
+        "applied_seq": null,
+        "latest": null,
+        "node": "node-4",
+        "paused": false,
+        "rank": 4,
+        "trial": false
+      }
+    ],
+    "slug": "line-01",
+    "stage": "wide",
+    "started_ms": 1760000000000,
+    "widened_ms": 1760000000000
+  },
+  "names": {
+    "A1": "node-1",
+    "A2": "node-2",
+    "B1": "node-3",
+    "B2": "node-4"
+  },
+  "offers": [
+    {
+      "expires_ms": 1760000045000,
+      "issued_ms": 1760000000000,
+      "node": "node-1",
+      "payload": {
+        "burst": 24,
+        "flush_s": 8,
+        "inflight": 64,
+        "poll_s": 2,
+        "sampling": 100,
+        "upstream": "upstream-a"
+      },
+      "release": 1,
+      "seq": 1,
+      "sha256": "0a7bbccb3da55014952227a7db10ac3dcd280de915f587a831d5a3b790e6c741",
+      "state": "applied"
+    },
+    {
+      "expires_ms": 1760000045000,
+      "issued_ms": 1760000000000,
+      "node": "node-2",
+      "payload": {
+        "burst": 24,
+        "compression": "off",
+        "flush_ms": 8000,
+        "inflight": 64,
+        "poll_ms": 2000,
+        "sampling": 100,
+        "upstream": "upstream-a"
+      },
+      "release": 1,
+      "seq": 2,
+      "sha256": "7048b24d910ccda1fafd88b5fb2116e7f3ad60d411d696ce5326e56ad730b10d",
+      "state": "applied"
+    },
+    {
+      "expires_ms": 1760000045000,
+      "issued_ms": 1760000000000,
+      "node": "node-4",
+      "payload": {
+        "burst": 24,
+        "flush_s": 8,
+        "inflight": 64,
+        "poll_s": 2,
+        "sampling": 100,
+        "upstream": "upstream-a"
+      },
+      "release": 1,
+      "seq": 3,
+      "sha256": "0a7bbccb3da55014952227a7db10ac3dcd280de915f587a831d5a3b790e6c741",
+      "state": "applied"
+    },
+    {
+      "expires_ms": 1760000045000,
+      "issued_ms": 1760000000000,
+      "node": "node-3",
+      "payload": {
+        "burst": 24,
+        "compression": "off",
+        "flush_ms": 8000,
+        "inflight": 64,
+        "poll_ms": 2000,
+        "sampling": 100,
+        "upstream": "upstream-a"
+      },
+      "release": 1,
+      "seq": 4,
+      "sha256": "7048b24d910ccda1fafd88b5fb2116e7f3ad60d411d696ce5326e56ad730b10d",
+      "state": "rejected"
+    },
+    {
+      "expires_ms": 1760000045000,
+      "issued_ms": 1760000000000,
+      "node": "node-3",
+      "payload": {
+        "burst": 24,
+        "compression": "off",
+        "flush_ms": 8000,
+        "inflight": 64,
+        "poll_ms": 2000,
+        "sampling": 100,
+        "upstream": "upstream-a"
+      },
+      "release": 2,
+      "seq": 5,
+      "sha256": "7048b24d910ccda1fafd88b5fb2116e7f3ad60d411d696ce5326e56ad730b10d",
+      "state": "applied"
+    }
+  ],
+  "previews": {
+    "A1": {
+      "compatible": true,
+      "effective": {
+        "burst": 24,
+        "compression": "off",
+        "flush_ms": 12000,
+        "inflight": 64,
+        "poll_ms": 2000,
+        "sampling": 70,
+        "upstream": "upstream-a"
+      },
+      "matched": [
+        "layer-site-a"
+      ],
+      "node": "node-1",
+      "payload": {
+        "burst": 24,
+        "flush_s": 12,
+        "inflight": 64,
+        "poll_s": 2,
+        "sampling": 70,
+        "upstream": "upstream-a"
+      },
+      "revision": 2,
+      "sha256": "d4032de2883beca8cfa99dbbd00ac0a39a83d7cfc4218fcf6bfc97f02e5f508f",
+      "wire": 1
+    },
+    "A2": {
+      "compatible": true,
+      "effective": {
+        "burst": 24,
+        "compression": "off",
+        "flush_ms": 12000,
+        "inflight": 64,
+        "poll_ms": 2000,
+        "sampling": 70,
+        "upstream": "upstream-a"
+      },
+      "matched": [
+        "layer-site-a"
+      ],
+      "node": "node-2",
+      "payload": {
+        "burst": 24,
+        "compression": "off",
+        "flush_ms": 12000,
+        "inflight": 64,
+        "poll_ms": 2000,
+        "sampling": 70,
+        "upstream": "upstream-a"
+      },
+      "revision": 2,
+      "sha256": "873fa73954e07b14070b93f52e0bc770838aec310097b6de3a3af9b842ccae32",
+      "wire": 2
+    }
+  },
+  "receipts": [
+    {
+      "node": "node-1",
+      "reason": null,
+      "received_ms": 1760000000000,
+      "result": "applied",
+      "seq": 1,
+      "sha256": "0a7bbccb3da55014952227a7db10ac3dcd280de915f587a831d5a3b790e6c741"
+    },
+    {
+      "node": "node-2",
+      "reason": null,
+      "received_ms": 1760000000000,
+      "result": "applied",
+      "seq": 2,
+      "sha256": "7048b24d910ccda1fafd88b5fb2116e7f3ad60d411d696ce5326e56ad730b10d"
+    },
+    {
+      "node": "node-4",
+      "reason": null,
+      "received_ms": 1760000000000,
+      "result": "applied",
+      "seq": 3,
+      "sha256": "0a7bbccb3da55014952227a7db10ac3dcd280de915f587a831d5a3b790e6c741"
+    },
+    {
+      "node": "node-3",
+      "reason": "本地缓冲目录只读，拒绝应用新版本",
+      "received_ms": 1760000000000,
+      "result": "rejected",
+      "seq": 4,
+      "sha256": "7048b24d910ccda1fafd88b5fb2116e7f3ad60d411d696ce5326e56ad730b10d"
+    },
+    {
+      "node": "node-3",
+      "reason": null,
+      "received_ms": 1760000000000,
+      "result": "applied",
+      "seq": 5,
+      "sha256": "7048b24d910ccda1fafd88b5fb2116e7f3ad60d411d696ce5326e56ad730b10d"
+    }
+  ],
+  "reject_cause": "本地缓冲目录只读，拒绝应用新版本",
+  "release_status": {
+    "blockers": [
+      "node-1",
+      "node-2",
+      "node-4"
+    ],
+    "confirmed": 1,
+    "ended_ms": null,
+    "fraction": 25,
+    "id": 2,
+    "required": 4,
+    "revision": 2,
+    "seats": [
+      {
+        "applied_seq": 5,
+        "latest": "applied",
+        "node": "node-3",
+        "paused": false,
+        "rank": 1,
+        "trial": true
+      },
+      {
+        "applied_seq": null,
+        "latest": null,
+        "node": "node-1",
+        "paused": false,
+        "rank": 2,
+        "trial": false
+      },
+      {
+        "applied_seq": null,
+        "latest": null,
+        "node": "node-2",
+        "paused": false,
+        "rank": 3,
+        "trial": false
+      },
+      {
+        "applied_seq": null,
+        "latest": null,
+        "node": "node-4",
+        "paused": false,
+        "rank": 4,
+        "trial": false
+      }
+    ],
+    "slug": "line-01",
+    "stage": "wide",
+    "started_ms": 1760000000000,
+    "widened_ms": 1760000000000
+  },
+  "releases": [
+    {
+      "ended_ms": 1760000000000,
+      "fraction": 100,
+      "id": 1,
+      "revision": 1,
+      "stage": "stable",
+      "started_ms": 1760000000000,
+      "widened_ms": 1760000000000
+    },
+    {
+      "ended_ms": null,
+      "fraction": 25,
+      "id": 2,
+      "revision": 2,
+      "stage": "wide",
+      "started_ms": 1760000000000,
+      "widened_ms": 1760000000000
+    }
+  ],
+  "revisions": [
+    {
+      "base": {
+        "burst": 24,
+        "flush_ms": 8000,
+        "inflight": 64,
+        "poll_ms": 2000,
+        "sampling": 100,
+        "upstream": "upstream-a"
+      },
+      "generation": 1,
+      "id": 1,
+      "layers": [],
+      "sealed_ms": 1760000000000,
+      "signature": "b6636d4ba31f1a2f8b2b73511cbf1d71e20935f49b139501989f52d179459b9a",
+      "source_id": null,
+      "title": "基线运行参数"
+    },
+    {
+      "base": {
+        "burst": 24,
+        "flush_ms": 8000,
+        "inflight": 64,
+        "poll_ms": 2000,
+        "sampling": 100,
+        "upstream": "upstream-a"
+      },
+      "generation": 1,
+      "id": 2,
+      "layers": [
+        {
+          "id": "layer-site-a",
+          "patch": {
+            "flush_ms": 12000,
+            "sampling": 70
+          },
+          "priority": 10,
+          "when": {
+            "site": "site-a"
+          }
+        }
+      ],
+      "sealed_ms": 1760000000000,
+      "signature": "301770a43a2d0594d691c7480c09d9f83672c9d91708d3abed553366d86e72b9",
+      "source_id": null,
+      "title": "站点 a 采样与批量窗口调整"
+    }
+  ],
+  "roles": {
+    "A1": {
+      "tags": {
+        "site": "site-a",
+        "tier": "edge"
+      },
+      "wire": 1
+    },
+    "A2": {
+      "tags": {
+        "site": "site-a",
+        "tier": "edge"
+      },
+      "wire": 2
+    },
+    "B1": {
+      "tags": {
+        "site": "site-b",
+        "tier": "core"
+      },
+      "wire": 2
+    },
+    "B2": {
+      "tags": {
+        "site": "site-b",
+        "tier": "core"
+      },
+      "wire": 1
+    }
+  },
+  "sample": "alt-seq",
+  "sample_note": "替代样本：端名按顺序换成 node-1..4 后，试发席位落到站外端 node-3，站点 a 无人进试发，试发无拒绝，扩大直接放行",
+  "seat_rule": "试发席位 = 全部启用端按 sha256('{slug}/{发布 id}/{端名}') 升序排列，取前 ⌈端数 × 试发百分比⌉ 名，发布启动时冻结",
+  "seat_table": [
+    {
+      "digest_input": "line-01/2/node-3",
+      "node": "node-3",
+      "rank": 1,
+      "sha256": "0a3b8672d3eb88d79e803ee417029e960c0b35c94ab2860af324a7ff0b02c163",
+      "trial": true
+    },
+    {
+      "digest_input": "line-01/2/node-1",
+      "node": "node-1",
+      "rank": 2,
+      "sha256": "8649b912e9453121be7b3a4d5b79915979a680da081e13f856038273ae913aec",
+      "trial": false
+    },
+    {
+      "digest_input": "line-01/2/node-2",
+      "node": "node-2",
+      "rank": 3,
+      "sha256": "8d6f53cc1654d5b0e6ebdacfd6a72735c731ccf6404b48cb2e1a1f8ec0ebc060",
+      "trial": false
+    },
+    {
+      "digest_input": "line-01/2/node-4",
+      "node": "node-4",
+      "rank": 4,
+      "sha256": "a5ecb2ee0450b8afe2177f88f73d72b94594ab9ab48f3e35d45591b90812d1d9",
+      "trial": false
+    }
+  ],
+  "seats": [
+    {
+      "node": "node-1",
+      "rank": 1,
+      "release": 1,
+      "trial": true
+    },
+    {
+      "node": "node-2",
+      "rank": 2,
+      "release": 1,
+      "trial": true
+    },
+    {
+      "node": "node-4",
+      "rank": 3,
+      "release": 1,
+      "trial": true
+    },
+    {
+      "node": "node-3",
+      "rank": 1,
+      "release": 2,
+      "trial": true
+    },
+    {
+      "node": "node-1",
+      "rank": 2,
+      "release": 2,
+      "trial": false
+    },
+    {
+      "node": "node-2",
+      "rank": 3,
+      "release": 2,
+      "trial": false
+    },
+    {
+      "node": "node-4",
+      "rank": 4,
+      "release": 2,
+      "trial": false
+    }
+  ],
+  "slug": "line-01",
+  "subscribers": [
+    {
+      "node": "node-1",
+      "paused": false,
+      "tags": {
+        "site": "site-a",
+        "tier": "edge"
+      },
+      "wire": 1
+    },
+    {
+      "node": "node-2",
+      "paused": false,
+      "tags": {
+        "site": "site-a",
+        "tier": "edge"
+      },
+      "wire": 2
+    },
+    {
+      "node": "node-3",
+      "paused": false,
+      "tags": {
+        "site": "site-b",
+        "tier": "core"
+      },
+      "wire": 2
+    },
+    {
+      "node": "node-4",
+      "paused": false,
+      "tags": {
+        "site": "site-b",
+        "tier": "core"
+      },
+      "wire": 1
+    }
+  ],
+  "transcript": [
+    {
+      "actor": "ops",
+      "method": "POST",
+      "path": "/api/channels",
+      "request": {
+        "slug": "line-01",
+        "title": "匿名灰度线 01"
+      },
+      "response": {
+        "slug": "line-01",
+        "stable_release": null,
+        "title": "匿名灰度线 01"
+      },
+      "seq": 1,
+      "status": 200,
+      "step": "建配置线"
+    },
+    {
+      "actor": "ops",
+      "method": "POST",
+      "path": "/api/channels/line-01/subscribers",
+      "request": {
+        "node": "node-1",
+        "tags": {
+          "site": "site-a",
+          "tier": "edge"
+        },
+        "wire": 1
+      },
+      "response": {
+        "node": "node-1",
+        "paused": false,
+        "slug": "line-01",
+        "tags": {
+          "site": "site-a",
+          "tier": "edge"
+        },
+        "wire": 1
+      },
+      "seq": 2,
+      "status": 200,
+      "step": "登记订阅端 node-1（代际 1）"
+    },
+    {
+      "actor": "ops",
+      "method": "POST",
+      "path": "/api/channels/line-01/subscribers",
+      "request": {
+        "node": "node-2",
+        "tags": {
+          "site": "site-a",
+          "tier": "edge"
+        },
+        "wire": 2
+      },
+      "response": {
+        "node": "node-2",
+        "paused": false,
+        "slug": "line-01",
+        "tags": {
+          "site": "site-a",
+          "tier": "edge"
+        },
+        "wire": 2
+      },
+      "seq": 3,
+      "status": 200,
+      "step": "登记订阅端 node-2（代际 2）"
+    },
+    {
+      "actor": "ops",
+      "method": "POST",
+      "path": "/api/channels/line-01/subscribers",
+      "request": {
+        "node": "node-4",
+        "tags": {
+          "site": "site-b",
+          "tier": "core"
+        },
+        "wire": 1
+      },
+      "response": {
+        "node": "node-4",
+        "paused": false,
+        "slug": "line-01",
+        "tags": {
+          "site": "site-b",
+          "tier": "core"
+        },
+        "wire": 1
+      },
+      "seq": 4,
+      "status": 200,
+      "step": "登记订阅端 node-4（代际 1）"
+    },
+    {
+      "actor": "ops",
+      "method": "POST",
+      "path": "/api/channels/line-01/revisions",
+      "request": {
+        "base": {
+          "burst": 24,
+          "flush_ms": 8000,
+          "inflight": 64,
+          "poll_ms": 2000,
+          "sampling": 100,
+          "upstream": "upstream-a"
+        },
+        "layers": [],
+        "title": "基线运行参数"
+      },
+      "response": {
+        "base": {
+          "burst": 24,
+          "flush_ms": 8000,
+          "inflight": 64,
+          "poll_ms": 2000,
+          "sampling": 100,
+          "upstream": "upstream-a"
+        },
+        "generation": 1,
+        "id": 1,
+        "layers": [],
+        "sealed_ms": null,
+        "signature": null,
+        "slug": "line-01",
+        "source_id": null,
+        "title": "基线运行参数"
+      },
+      "seq": 5,
+      "status": 200,
+      "step": "建基线草稿"
+    },
+    {
+      "actor": "ops",
+      "method": "POST",
+      "path": "/api/channels/line-01/revisions/1/seal",
+      "request": {
+        "generation": 1
+      },
+      "response": {
+        "base": {
+          "burst": 24,
+          "flush_ms": 8000,
+          "inflight": 64,
+          "poll_ms": 2000,
+          "sampling": 100,
+          "upstream": "upstream-a"
+        },
+        "generation": 1,
+        "id": 1,
+        "layers": [],
+        "sealed_ms": 1760000000000,
+        "signature": "b6636d4ba31f1a2f8b2b73511cbf1d71e20935f49b139501989f52d179459b9a",
+        "slug": "line-01",
+        "source_id": null,
+        "title": "基线运行参数"
+      },
+      "seq": 6,
+      "status": 200,
+      "step": "封存基线"
+    },
+    {
+      "actor": "ops",
+      "method": "POST",
+      "path": "/api/channels/line-01/releases",
+      "request": {
+        "fraction": 100,
+        "revision": 1
+      },
+      "response": {
+        "blockers": [
+          "node-1",
+          "node-2",
+          "node-4"
+        ],
+        "confirmed": 0,
+        "ended_ms": null,
+        "fraction": 100,
+        "id": 1,
+        "required": 3,
+        "revision": 1,
+        "seats": [
+          {
+            "applied_seq": null,
+            "latest": null,
+            "node": "node-1",
+            "paused": false,
+            "rank": 1,
+            "trial": true
+          },
+          {
+            "applied_seq": null,
+            "latest": null,
+            "node": "node-2",
+            "paused": false,
+            "rank": 2,
+            "trial": true
+          },
+          {
+            "applied_seq": null,
+            "latest": null,
+            "node": "node-4",
+            "paused": false,
+            "rank": 3,
+            "trial": true
+          }
+        ],
+        "slug": "line-01",
+        "stage": "trial",
+        "started_ms": 1760000000000,
+        "widened_ms": null
+      },
+      "seq": 7,
+      "status": 200,
+      "step": "启动基线发布"
+    },
+    {
+      "actor": "node-1",
+      "method": "POST",
+      "path": "/agents/line-01/node-1/pull",
+      "request": {},
+      "response": {
+        "expires_ms": 1760000045000,
+        "kind": "offer",
+        "payload": {
+          "burst": 24,
+          "flush_s": 8,
+          "inflight": 64,
+          "poll_s": 2,
+          "sampling": 100,
+          "upstream": "upstream-a"
+        },
+        "release": 1,
+        "revision": 1,
+        "seq": 1,
+        "sha256": "0a7bbccb3da55014952227a7db10ac3dcd280de915f587a831d5a3b790e6c741"
+      },
+      "seq": 8,
+      "status": 200,
+      "step": "node-1 领取基线"
+    },
+    {
+      "actor": "node-1",
+      "method": "POST",
+      "path": "/agents/line-01/node-1/receipts",
+      "request": {
+        "result": "applied",
+        "seq": 1,
+        "sha256": "0a7bbccb3da55014952227a7db10ac3dcd280de915f587a831d5a3b790e6c741"
+      },
+      "response": {
+        "reason": null,
+        "received_ms": 1760000000000,
+        "replayed": false,
+        "result": "applied",
+        "seq": 1,
+        "sha256": "0a7bbccb3da55014952227a7db10ac3dcd280de915f587a831d5a3b790e6c741"
+      },
+      "seq": 9,
+      "status": 200,
+      "step": "node-1 签收基线"
+    },
+    {
+      "actor": "node-2",
+      "method": "POST",
+      "path": "/agents/line-01/node-2/pull",
+      "request": {},
+      "response": {
+        "expires_ms": 1760000045000,
+        "kind": "offer",
+        "payload": {
+          "burst": 24,
+          "compression": "off",
+          "flush_ms": 8000,
+          "inflight": 64,
+          "poll_ms": 2000,
+          "sampling": 100,
+          "upstream": "upstream-a"
+        },
+        "release": 1,
+        "revision": 1,
+        "seq": 2,
+        "sha256": "7048b24d910ccda1fafd88b5fb2116e7f3ad60d411d696ce5326e56ad730b10d"
+      },
+      "seq": 10,
+      "status": 200,
+      "step": "node-2 领取基线"
+    },
+    {
+      "actor": "node-2",
+      "method": "POST",
+      "path": "/agents/line-01/node-2/receipts",
+      "request": {
+        "result": "applied",
+        "seq": 2,
+        "sha256": "7048b24d910ccda1fafd88b5fb2116e7f3ad60d411d696ce5326e56ad730b10d"
+      },
+      "response": {
+        "reason": null,
+        "received_ms": 1760000000000,
+        "replayed": false,
+        "result": "applied",
+        "seq": 2,
+        "sha256": "7048b24d910ccda1fafd88b5fb2116e7f3ad60d411d696ce5326e56ad730b10d"
+      },
+      "seq": 11,
+      "status": 200,
+      "step": "node-2 签收基线"
+    },
+    {
+      "actor": "node-4",
+      "method": "POST",
+      "path": "/agents/line-01/node-4/pull",
+      "request": {},
+      "response": {
+        "expires_ms": 1760000045000,
+        "kind": "offer",
+        "payload": {
+          "burst": 24,
+          "flush_s": 8,
+          "inflight": 64,
+          "poll_s": 2,
+          "sampling": 100,
+          "upstream": "upstream-a"
+        },
+        "release": 1,
+        "revision": 1,
+        "seq": 3,
+        "sha256": "0a7bbccb3da55014952227a7db10ac3dcd280de915f587a831d5a3b790e6c741"
+      },
+      "seq": 12,
+      "status": 200,
+      "step": "node-4 领取基线"
+    },
+    {
+      "actor": "node-4",
+      "method": "POST",
+      "path": "/agents/line-01/node-4/receipts",
+      "request": {
+        "result": "applied",
+        "seq": 3,
+        "sha256": "0a7bbccb3da55014952227a7db10ac3dcd280de915f587a831d5a3b790e6c741"
+      },
+      "response": {
+        "reason": null,
+        "received_ms": 1760000000000,
+        "replayed": false,
+        "result": "applied",
+        "seq": 3,
+        "sha256": "0a7bbccb3da55014952227a7db10ac3dcd280de915f587a831d5a3b790e6c741"
+      },
+      "seq": 13,
+      "status": 200,
+      "step": "node-4 签收基线"
+    },
+    {
+      "actor": "ops",
+      "method": "POST",
+      "path": "/api/channels/line-01/releases/1/widen",
+      "request": {},
+      "response": {
+        "blockers": [],
+        "confirmed": 3,
+        "ended_ms": null,
+        "fraction": 100,
+        "id": 1,
+        "required": 3,
+        "revision": 1,
+        "seats": [
+          {
+            "applied_seq": 1,
+            "latest": "applied",
+            "node": "node-1",
+            "paused": false,
+            "rank": 1,
+            "trial": true
+          },
+          {
+            "applied_seq": 2,
+            "latest": "applied",
+            "node": "node-2",
+            "paused": false,
+            "rank": 2,
+            "trial": true
+          },
+          {
+            "applied_seq": 3,
+            "latest": "applied",
+            "node": "node-4",
+            "paused": false,
+            "rank": 3,
+            "trial": true
+          }
+        ],
+        "slug": "line-01",
+        "stage": "wide",
+        "started_ms": 1760000000000,
+        "widened_ms": 1760000000000
+      },
+      "seq": 14,
+      "status": 200,
+      "step": "扩大基线"
+    },
+    {
+      "actor": "ops",
+      "method": "POST",
+      "path": "/api/channels/line-01/releases/1/settle",
+      "request": {},
+      "response": {
+        "blockers": [],
+        "confirmed": 3,
+        "ended_ms": 1760000000000,
+        "fraction": 100,
+        "id": 1,
+        "required": 3,
+        "revision": 1,
+        "seats": [
+          {
+            "applied_seq": 1,
+            "latest": "applied",
+            "node": "node-1",
+            "paused": false,
+            "rank": 1,
+            "trial": true
+          },
+          {
+            "applied_seq": 2,
+            "latest": "applied",
+            "node": "node-2",
+            "paused": false,
+            "rank": 2,
+            "trial": true
+          },
+          {
+            "applied_seq": 3,
+            "latest": "applied",
+            "node": "node-4",
+            "paused": false,
+            "rank": 3,
+            "trial": true
+          }
+        ],
+        "slug": "line-01",
+        "stage": "stable",
+        "started_ms": 1760000000000,
+        "widened_ms": 1760000000000
+      },
+      "seq": 15,
+      "status": 200,
+      "step": "基线切稳"
+    },
+    {
+      "actor": "ops",
+      "method": "POST",
+      "path": "/api/channels/line-01/subscribers",
+      "request": {
+        "node": "node-3",
+        "tags": {
+          "site": "site-b",
+          "tier": "core"
+        },
+        "wire": 2
+      },
+      "response": {
+        "node": "node-3",
+        "paused": false,
+        "slug": "line-01",
+        "tags": {
+          "site": "site-b",
+          "tier": "core"
+        },
+        "wire": 2
+      },
+      "seq": 16,
+      "status": 200,
+      "step": "登记订阅端 node-3（切稳后登记，留在稳态）"
+    },
+    {
+      "actor": "node-3",
+      "method": "POST",
+      "path": "/agents/line-01/node-3/pull",
+      "request": {},
+      "response": {
+        "expires_ms": 1760000045000,
+        "kind": "offer",
+        "payload": {
+          "burst": 24,
+          "compression": "off",
+          "flush_ms": 8000,
+          "inflight": 64,
+          "poll_ms": 2000,
+          "sampling": 100,
+          "upstream": "upstream-a"
+        },
+        "release": 1,
+        "revision": 1,
+        "seq": 4,
+        "sha256": "7048b24d910ccda1fafd88b5fb2116e7f3ad60d411d696ce5326e56ad730b10d"
+      },
+      "seq": 17,
+      "status": 200,
+      "step": "node-3 领取稳态"
+    },
+    {
+      "actor": "node-3",
+      "method": "POST",
+      "path": "/agents/line-01/node-3/receipts",
+      "request": {
+        "reason": "本地缓冲目录只读，拒绝应用新版本",
+        "result": "rejected",
+        "seq": 4,
+        "sha256": "7048b24d910ccda1fafd88b5fb2116e7f3ad60d411d696ce5326e56ad730b10d"
+      },
+      "response": {
+        "reason": "本地缓冲目录只读，拒绝应用新版本",
+        "received_ms": 1760000000000,
+        "replayed": false,
+        "result": "rejected",
+        "seq": 4,
+        "sha256": "7048b24d910ccda1fafd88b5fb2116e7f3ad60d411d696ce5326e56ad730b10d"
+      },
+      "seq": 18,
+      "status": 200,
+      "step": "node-3 拒绝稳态（站外同因拒绝）"
+    },
+    {
+      "actor": "node-3",
+      "method": "POST",
+      "path": "/agents/line-01/node-3/pull",
+      "request": {},
+      "response": {
+        "kind": "idle",
+        "reason": "rejected",
+        "release": 1
+      },
+      "seq": 19,
+      "status": 200,
+      "step": "node-3 再次领取（拒绝为终局）"
+    },
+    {
+      "actor": "ops",
+      "method": "POST",
+      "path": "/api/channels/line-01/revisions",
+      "request": {
+        "base": {
+          "burst": 24,
+          "flush_ms": 8000,
+          "inflight": 64,
+          "poll_ms": 2000,
+          "sampling": 100,
+          "upstream": "upstream-a"
+        },
+        "layers": [
+          {
+            "id": "layer-site-a",
+            "patch": {
+              "flush_ms": 12000,
+              "sampling": 70
+            },
+            "priority": 10,
+            "when": {
+              "site": "site-a"
+            }
+          }
+        ],
+        "title": "站点 a 采样与批量窗口调整"
+      },
+      "response": {
+        "base": {
+          "burst": 24,
+          "flush_ms": 8000,
+          "inflight": 64,
+          "poll_ms": 2000,
+          "sampling": 100,
+          "upstream": "upstream-a"
+        },
+        "generation": 1,
+        "id": 2,
+        "layers": [
+          {
+            "id": "layer-site-a",
+            "patch": {
+              "flush_ms": 12000,
+              "sampling": 70
+            },
+            "priority": 10,
+            "when": {
+              "site": "site-a"
+            }
+          }
+        ],
+        "sealed_ms": null,
+        "signature": null,
+        "slug": "line-01",
+        "source_id": null,
+        "title": "站点 a 采样与批量窗口调整"
+      },
+      "seq": 20,
+      "status": 200,
+      "step": "建试发草稿"
+    },
+    {
+      "actor": "ops",
+      "method": "POST",
+      "path": "/api/channels/line-01/revisions/2/seal",
+      "request": {
+        "generation": 1
+      },
+      "response": {
+        "base": {
+          "burst": 24,
+          "flush_ms": 8000,
+          "inflight": 64,
+          "poll_ms": 2000,
+          "sampling": 100,
+          "upstream": "upstream-a"
+        },
+        "generation": 1,
+        "id": 2,
+        "layers": [
+          {
+            "id": "layer-site-a",
+            "patch": {
+              "flush_ms": 12000,
+              "sampling": 70
+            },
+            "priority": 10,
+            "when": {
+              "site": "site-a"
+            }
+          }
+        ],
+        "sealed_ms": 1760000000000,
+        "signature": "301770a43a2d0594d691c7480c09d9f83672c9d91708d3abed553366d86e72b9",
+        "slug": "line-01",
+        "source_id": null,
+        "title": "站点 a 采样与批量窗口调整"
+      },
+      "seq": 21,
+      "status": 200,
+      "step": "封存试发版"
+    },
+    {
+      "actor": "ops",
+      "method": "POST",
+      "path": "/api/channels/line-01/releases",
+      "request": {
+        "fraction": 25,
+        "revision": 2
+      },
+      "response": {
+        "blockers": [
+          "node-3"
+        ],
+        "confirmed": 0,
+        "ended_ms": null,
+        "fraction": 25,
+        "id": 2,
+        "required": 1,
+        "revision": 2,
+        "seats": [
+          {
+            "applied_seq": null,
+            "latest": null,
+            "node": "node-3",
+            "paused": false,
+            "rank": 1,
+            "trial": true
+          },
+          {
+            "applied_seq": null,
+            "latest": null,
+            "node": "node-1",
+            "paused": false,
+            "rank": 2,
+            "trial": false
+          },
+          {
+            "applied_seq": null,
+            "latest": null,
+            "node": "node-2",
+            "paused": false,
+            "rank": 3,
+            "trial": false
+          },
+          {
+            "applied_seq": null,
+            "latest": null,
+            "node": "node-4",
+            "paused": false,
+            "rank": 4,
+            "trial": false
+          }
+        ],
+        "slug": "line-01",
+        "stage": "trial",
+        "started_ms": 1760000000000,
+        "widened_ms": null
+      },
+      "seq": 22,
+      "status": 200,
+      "step": "启动试发"
+    },
+    {
+      "actor": "ops",
+      "method": "GET",
+      "path": "/api/channels/line-01/revisions/2/preview?node=node-1",
+      "response": {
+        "compatible": true,
+        "effective": {
+          "burst": 24,
+          "compression": "off",
+          "flush_ms": 12000,
+          "inflight": 64,
+          "poll_ms": 2000,
+          "sampling": 70,
+          "upstream": "upstream-a"
+        },
+        "matched": [
+          "layer-site-a"
+        ],
+        "node": "node-1",
+        "payload": {
+          "burst": 24,
+          "flush_s": 12,
+          "inflight": 64,
+          "poll_s": 2,
+          "sampling": 70,
+          "upstream": "upstream-a"
+        },
+        "revision": 2,
+        "sha256": "d4032de2883beca8cfa99dbbd00ac0a39a83d7cfc4218fcf6bfc97f02e5f508f",
+        "wire": 1
+      },
+      "seq": 23,
+      "status": 200,
+      "step": "预览试发版 node-1（代际 1）"
+    },
+    {
+      "actor": "ops",
+      "method": "GET",
+      "path": "/api/channels/line-01/revisions/2/preview?node=node-2",
+      "response": {
+        "compatible": true,
+        "effective": {
+          "burst": 24,
+          "compression": "off",
+          "flush_ms": 12000,
+          "inflight": 64,
+          "poll_ms": 2000,
+          "sampling": 70,
+          "upstream": "upstream-a"
+        },
+        "matched": [
+          "layer-site-a"
+        ],
+        "node": "node-2",
+        "payload": {
+          "burst": 24,
+          "compression": "off",
+          "flush_ms": 12000,
+          "inflight": 64,
+          "poll_ms": 2000,
+          "sampling": 70,
+          "upstream": "upstream-a"
+        },
+        "revision": 2,
+        "sha256": "873fa73954e07b14070b93f52e0bc770838aec310097b6de3a3af9b842ccae32",
+        "wire": 2
+      },
+      "seq": 24,
+      "status": 200,
+      "step": "预览试发版 node-2（代际 2）"
+    },
+    {
+      "actor": "node-3",
+      "method": "POST",
+      "path": "/agents/line-01/node-3/pull",
+      "request": {},
+      "response": {
+        "expires_ms": 1760000045000,
+        "kind": "offer",
+        "payload": {
+          "burst": 24,
+          "compression": "off",
+          "flush_ms": 8000,
+          "inflight": 64,
+          "poll_ms": 2000,
+          "sampling": 100,
+          "upstream": "upstream-a"
+        },
+        "release": 2,
+        "revision": 2,
+        "seq": 5,
+        "sha256": "7048b24d910ccda1fafd88b5fb2116e7f3ad60d411d696ce5326e56ad730b10d"
+      },
+      "seq": 25,
+      "status": 200,
+      "step": "node-3 领取试发版（试发席位）"
+    },
+    {
+      "actor": "node-3",
+      "method": "POST",
+      "path": "/agents/line-01/node-3/receipts",
+      "request": {
+        "result": "applied",
+        "seq": 5,
+        "sha256": "7048b24d910ccda1fafd88b5fb2116e7f3ad60d411d696ce5326e56ad730b10d"
+      },
+      "response": {
+        "reason": null,
+        "received_ms": 1760000000000,
+        "replayed": false,
+        "result": "applied",
+        "seq": 5,
+        "sha256": "7048b24d910ccda1fafd88b5fb2116e7f3ad60d411d696ce5326e56ad730b10d"
+      },
+      "seq": 26,
+      "status": 200,
+      "step": "node-3 签收试发版"
+    },
+    {
+      "actor": "node-1",
+      "method": "POST",
+      "path": "/agents/line-01/node-1/pull",
+      "request": {},
+      "response": {
+        "kind": "idle",
+        "reason": "current",
+        "release": 1
+      },
+      "seq": 27,
+      "status": 200,
+      "step": "node-1 领取（非试发席位，仍在稳态）"
+    },
+    {
+      "actor": "node-2",
+      "method": "POST",
+      "path": "/agents/line-01/node-2/pull",
+      "request": {},
+      "response": {
+        "kind": "idle",
+        "reason": "current",
+        "release": 1
+      },
+      "seq": 28,
+      "status": 200,
+      "step": "node-2 领取（非试发席位，仍在稳态）"
+    },
+    {
+      "actor": "ops",
+      "method": "POST",
+      "path": "/api/channels/line-01/releases/2/widen",
+      "request": {},
+      "response": {
+        "blockers": [
+          "node-1",
+          "node-2",
+          "node-4"
+        ],
+        "confirmed": 1,
+        "ended_ms": null,
+        "fraction": 25,
+        "id": 2,
+        "required": 4,
+        "revision": 2,
+        "seats": [
+          {
+            "applied_seq": 5,
+            "latest": "applied",
+            "node": "node-3",
+            "paused": false,
+            "rank": 1,
+            "trial": true
+          },
+          {
+            "applied_seq": null,
+            "latest": null,
+            "node": "node-1",
+            "paused": false,
+            "rank": 2,
+            "trial": false
+          },
+          {
+            "applied_seq": null,
+            "latest": null,
+            "node": "node-2",
+            "paused": false,
+            "rank": 3,
+            "trial": false
+          },
+          {
+            "applied_seq": null,
+            "latest": null,
+            "node": "node-4",
+            "paused": false,
+            "rank": 4,
+            "trial": false
+          }
+        ],
+        "slug": "line-01",
+        "stage": "wide",
+        "started_ms": 1760000000000,
+        "widened_ms": 1760000000000
+      },
+      "seq": 29,
+      "status": 200,
+      "step": "尝试扩大试发"
+    },
+    {
+      "actor": "ops",
+      "method": "GET",
+      "path": "/api/channels/line-01/releases/2",
+      "response": {
+        "blockers": [
+          "node-1",
+          "node-2",
+          "node-4"
+        ],
+        "confirmed": 1,
+        "ended_ms": null,
+        "fraction": 25,
+        "id": 2,
+        "required": 4,
+        "revision": 2,
+        "seats": [
+          {
+            "applied_seq": 5,
+            "latest": "applied",
+            "node": "node-3",
+            "paused": false,
+            "rank": 1,
+            "trial": true
+          },
+          {
+            "applied_seq": null,
+            "latest": null,
+            "node": "node-1",
+            "paused": false,
+            "rank": 2,
+            "trial": false
+          },
+          {
+            "applied_seq": null,
+            "latest": null,
+            "node": "node-2",
+            "paused": false,
+            "rank": 3,
+            "trial": false
+          },
+          {
+            "applied_seq": null,
+            "latest": null,
+            "node": "node-4",
+            "paused": false,
+            "rank": 4,
+            "trial": false
+          }
+        ],
+        "slug": "line-01",
+        "stage": "wide",
+        "started_ms": 1760000000000,
+        "widened_ms": 1760000000000
+      },
+      "seq": 30,
+      "status": 200,
+      "step": "读取试发状态"
+    }
+  ],
+  "verdict": {
+    "blocking_rejections": [],
+    "conclusion": "发布 #2 的试发席位没有站点 a 的端，未发生试发拒绝，扩大放行。node-3 的同因拒绝（领取件 #4）仍只见于稳态发布 #1。",
+    "gate_open": true,
+    "steady_state_rejections": [
+      {
+        "node": "node-3",
+        "reason": "本地缓冲目录只读，拒绝应用新版本",
+        "release": 1,
+        "seq": 4
+      }
+    ]
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "format": "mantlecut-handoff-scenario/1",
+  "case": "灰度误判复查 · 匿名交接包",
+  "anonymization": "端名、站点名、配置线 ID 均为匿名假名；领取密钥在复跑时临时生成，不写入交接记录，包内不含任何密钥材料；原库不随包提供，复跑在临时目录现场重建同等状态",
+  "slug": "line-01",
+  "channel_title": "匿名灰度线 01",
+  "clock_start_ms": 1760000000000,
+  "offer_ttl_ms": 45000,
+  "titles": {
+    "baseline": "基线运行参数",
+    "trial": "站点 a 采样与批量窗口调整"
+  },
+  "base_config": {
+    "poll_ms": 2000,
+    "flush_ms": 8000,
+    "inflight": 64,
+    "burst": 24,
+    "upstream": "upstream-a",
+    "sampling": 100
+  },
+  "trial_layer": {
+    "id": "layer-site-a",
+    "priority": 10,
+    "when": {"site": "site-a"},
+    "patch": {"sampling": 70, "flush_ms": 12000}
+  },
+  "reject_cause": "本地缓冲目录只读，拒绝应用新版本",
+  "roles": {
+    "A1": {"wire": 1, "tags": {"site": "site-a", "tier": "edge"}},
+    "A2": {"wire": 2, "tags": {"site": "site-a", "tier": "edge"}},
+    "B1": {"wire": 2, "tags": {"site": "site-b", "tier": "core"}},
+    "B2": {"wire": 1, "tags": {"site": "site-b", "tier": "core"}}
+  },
+  "samples": {
+    "original": {
+      "note": "原案：站点 a 的两台代际端都命中叠层 layer-site-a，只有代际 2 的 ep-a2 进入试发席位并拒绝；站外 ep-b1 的同因拒绝针对稳态版本，不在扩大门槛内",
+      "names": {"A1": "ep-a1", "A2": "ep-a2", "B1": "ep-b1", "B2": "ep-b2"},
+      "fraction": 25,
+      "expect": {"gate_status": 409}
+    },
+    "alt-seq": {
+      "note": "替代样本：端名按顺序换成 node-1..4 后，试发席位落到站外端 node-3，站点 a 无人进试发，试发无拒绝，扩大直接放行",
+      "names": {"A1": "node-1", "A2": "node-2", "B1": "node-3", "B2": "node-4"},
+      "fraction": 25,
+      "expect": {"gate_status": 200}
+    },
+    "alt-plain": {
+      "note": "替代样本：端名换成 alpha..delta 后，试发席位落到站点 a 的另一代际（代际 1 的 alpha），拒绝者、席位和下发制品全部改变",
+      "names": {"A1": "alpha", "A2": "bravo", "B1": "charlie", "B2": "delta"},
+      "fraction": 25,
+      "expect": {"gate_status": 409}
+    }
+  }
+}
